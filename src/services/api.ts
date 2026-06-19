@@ -25,7 +25,43 @@ export const courseService = {
 
 // Payments endpoints
 export const paymentService = {
-  uploadPayment: async (_formData: FormData) => { throw new Error('Not implemented with Supabase yet'); },
+  uploadPayment: async (formData: FormData) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error('Usuario no autenticado.');
+
+    const amountStr = formData.get('amount') as string;
+    const courseTitle = formData.get('courseTitle') as string;
+    const file = formData.get('file') as File | null;
+
+    if (!file) throw new Error('El archivo del comprobante es requerido.');
+
+    let imageUrl: string | null = null;
+    const ext = file.name.split('.').pop();
+    const path = `${user.id}/${Date.now()}.${ext}`;
+
+    const { error: uploadError } = await supabase.storage.from('payment-files').upload(path, file);
+    if (uploadError) throw new Error(`Error al subir comprobante: ${uploadError.message}`);
+
+    const { data: urlData } = supabase.storage.from('payment-files').getPublicUrl(path);
+    imageUrl = urlData.publicUrl;
+
+    const amount = parseFloat(amountStr) || 0;
+
+    const { data, error } = await supabase
+      .from('payments')
+      .insert({
+        user_id: user.id,
+        course_title: courseTitle,
+        amount: amount,
+        voucher_url: imageUrl,
+        status: 'PENDIENTE'
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  },
 
   getPayments: async (): Promise<{ payments: any[] }> => {
     const { data, error } = await supabase.from('payments').select('*').order('created_at', { ascending: false });
