@@ -10,68 +10,12 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   Play, Star, CheckCircle2, MonitorPlay, ChevronDown, ChevronUp,
   Download, ArrowRight, Lock, PlayCircle, ShieldAlert, Activity, BookOpen, FileText, Banknote,
-  Award, GraduationCap, TrendingUp, BarChart2, Clock
+  Award, GraduationCap, TrendingUp, BarChart2, Clock, Video, Calendar, Radio
 } from 'lucide-react';
 import { CheckoutPage } from './CheckoutPage';
-
-const PaymentPendingBox: React.FC<{ submittedAt?: string }> = ({ submittedAt }) => {
-  const [timeLeft, setTimeLeft] = useState('');
-
-  useEffect(() => {
-    const calculateTime = () => {
-      const submittedDate = submittedAt ? new Date(submittedAt) : new Date();
-      const targetDate = new Date(submittedDate.getTime() + 24 * 60 * 60 * 1000);
-      const diff = targetDate.getTime() - Date.now();
-
-      if (diff <= 0) {
-        setTimeLeft('Activación en proceso...');
-        return;
-      }
-
-      const hours = Math.floor(diff / (1000 * 60 * 60));
-      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-      setTimeLeft(
-        `${hours.toString().padStart(2, '0')}:${minutes
-          .toString()
-          .padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
-      );
-    };
-
-    calculateTime();
-    const interval = setInterval(calculateTime, 1000);
-    return () => clearInterval(interval);
-  }, [submittedAt]);
-
-  return (
-    <div style={{
-      padding: '24px',
-      borderRadius: '16px',
-      backgroundColor: 'rgba(245, 158, 11, 0.06)',
-      border: '1px solid rgba(245, 158, 11, 0.25)',
-      color: '#f59e0b',
-      marginBottom: '24px',
-      boxShadow: '0 8px 32px rgba(245, 158, 11, 0.05)'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-        <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b', animation: 'pulse 2s infinite' }}></span>
-        <h4 style={{ margin: 0, fontWeight: 700, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Pago en Revisión
-        </h4>
-      </div>
-      <p style={{ margin: '0 0 16px 0', fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-        El administrador está validando su comprobante. Su acceso será habilitado automáticamente una vez procesado.
-      </p>
-      <div style={{ fontSize: '11px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
-        Tiempo máximo de activación
-      </div>
-      <div style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'monospace', color: '#f59e0b' }}>
-        {timeLeft}
-      </div>
-    </div>
-  );
-};
+import { PaymentPendingBox } from './PaymentPendingBox';
+import { getMergedCourses, resolveCoursePath } from '../types/courses';
+import { openSafeExternalUrl } from '../utils/security';
 
 export const EspecialistaCompliancePage: React.FC = () => {
   const { user } = useAuth();
@@ -158,29 +102,26 @@ export const EspecialistaCompliancePage: React.FC = () => {
 
   useEffect(() => {
     const loadCourseData = () => {
-      const saved = localStorage.getItem('ipc_courses');
-      if (saved) {
-        try {
-          const list = JSON.parse(saved);
-          let found = null;
-          if (courseId) {
-            const num = Number(courseId);
-            if (!isNaN(num)) {
-              found = list.find((c: any) => c.id === num);
-            } else {
-              const cleanParam = courseId.replace(/-/g, ' ').toLowerCase();
-              found = list.find((c: any) => c.title.toLowerCase().includes(cleanParam));
-            }
+      try {
+        const list = getMergedCourses();
+        let found = null;
+        if (courseId) {
+          const num = Number(courseId);
+          if (!isNaN(num)) {
+            found = list.find(c => c.id === num);
+          } else {
+            const cleanParam = courseId.replace(/-/g, ' ').toLowerCase();
+            found = list.find(c => c.title.toLowerCase().includes(cleanParam));
           }
-          if (!found) {
-            found = list.find((c: any) => c.id === 2 || c.title.toLowerCase().includes('compliance'));
-          }
-          if (found) {
-            setCourseData(found);
-          }
-        } catch (e) {
-          console.error(e);
         }
+        if (!found) {
+          found = list.find(c => c.id === 2 || c.title.trim().toLowerCase() === 'especialista en compliance') || list[0];
+        }
+        if (found) {
+          setCourseData(found);
+        }
+      } catch (e) {
+        console.error(e);
       }
     };
     loadCourseData();
@@ -232,6 +173,8 @@ export const EspecialistaCompliancePage: React.FC = () => {
       };
 
       checkAccess();
+      window.addEventListener('storage', checkAccess);
+      return () => window.removeEventListener('storage', checkAccess);
     }
   }, [user, courseData]);
 
@@ -333,46 +276,23 @@ export const EspecialistaCompliancePage: React.FC = () => {
   ];
 
   const otrosCursos = React.useMemo(() => {
-    const saved = localStorage.getItem('ipc_courses');
-    let list: any[] = [];
-    try {
-      list = saved ? JSON.parse(saved) : [];
-    } catch {
-      list = [];
-    }
-    if (list.length === 0) {
-      list = [
-        { id: 1, title: 'Certificación Oficial en OCPD: Protección de Datos Personales', status: 'Publicado', price: 'S/ 750', isComingSoon: false },
-        { id: 2, title: 'Especialista en Compliance', status: 'Publicado', price: 'S/ 890', isComingSoon: false },
-        { id: 3, title: 'Derecho Institucional y Gobierno Corporativo', status: 'Publicado', price: 'S/ 820', isComingSoon: true }
-      ];
-    }
-
+    const list = getMergedCourses();
     const currentId = courseData?.id;
     const currentTitle = (courseData?.title || '').toLowerCase();
 
     return list
-      .filter((c: any) => c.status === 'Publicado')
-      .filter((c: any) => {
+      .filter(c => c.status === 'Publicado')
+      .filter(c => {
         if (currentId && c.id === currentId) return false;
         if (currentTitle && c.title.toLowerCase() === currentTitle) return false;
         return true;
       })
-      .map((c: any) => {
+      .map(c => {
         let priceStr = c.price;
         if (priceStr && !String(priceStr).startsWith('S/') && !String(priceStr).startsWith('$')) {
           priceStr = `S/ ${priceStr}`;
         }
         if (!priceStr) priceStr = 'S/ 750';
-
-        let path = '';
-        if (c.title.toLowerCase().includes('compliance')) {
-          path = '/cursos/compliance';
-        } else if (c.title.toLowerCase().includes('datos') || c.title.toLowerCase().includes('ocpd') || c.title.toLowerCase().includes('odpc')) {
-          path = '/cursos/odpc';
-        } else {
-          path = `/cursos/${c.id}`;
-        }
 
         return {
           id: c.id,
@@ -381,7 +301,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
           price: priceStr,
           thumbnail: c.thumbnail,
           isComingSoon: !!c.isComingSoon,
-          path: path
+          path: resolveCoursePath(c)
         };
       });
   }, [courseData]);
@@ -452,13 +372,40 @@ export const EspecialistaCompliancePage: React.FC = () => {
             <>
               <div className="hacker-course-hero-grid">
                 <div>
-                  <div style={{ fontSize: '10px', color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '16px', display: 'inline-block', border: '1px solid var(--primary)', padding: '4px 8px', borderRadius: '4px' }}>PROGRAMA DE ESPECIALIZACIÓN</div>
+                  {courseData?.itemType === 'event' ? (
+                    <div style={{ fontSize: '10px', color: '#4ade80', backgroundColor: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(74, 222, 128, 0.55)', textTransform: 'uppercase', letterSpacing: '0.12em', fontWeight: 800, marginBottom: '16px', display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 10px', borderRadius: '6px' }}>
+                      <Video size={12} strokeWidth={2.4} /> EVENTO EN VIVO
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '10px', color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '16px', display: 'inline-block', border: '1px solid var(--primary)', padding: '4px 8px', borderRadius: '4px' }}>PROGRAMA DE ESPECIALIZACIÓN</div>
+                  )}
                   <h2 className="course-hero-title" style={{ textTransform: 'uppercase' }}>
-                    {courseData?.title || "ESPECIALISTA EN COMPLIANCE"}: <br/><span style={{ color: 'var(--primary)' }}>DISEÑA E IMPLEMENTA SISTEMAS DE GESTIÓN ALINEADOS A ISO 37301</span>
+                    {(!courseId || courseData?.id === 2) ? (
+                      <>
+                        {courseData?.title || "ESPECIALISTA EN COMPLIANCE"}: <br/><span style={{ color: 'var(--primary)' }}>DISEÑA E IMPLEMENTA SISTEMAS DE GESTIÓN ALINEADOS A ISO 37301</span>
+                      </>
+                    ) : (
+                      courseData?.title
+                    )}
                   </h2>
-                  <p style={{ fontSize: '14px', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '24px' }}>
-                    {courseData?.descriptionTop || "Domina el diseño e implementación de Sistemas de Gestión de Compliance. Obtén las herramientas para proteger tu organización y liderar procesos de integridad alineados a ISO 37301 y la normativa peruana vigente."}
+                  <p style={{ fontSize: '14px', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '20px' }}>
+                    {courseData?.descriptionTop || courseData?.description || "Domina el diseño e implementación de Sistemas de Gestión de Compliance. Obtén las herramientas para proteger tu organización y liderar procesos de integridad alineados a ISO 37301 y la normativa peruana vigente."}
                   </p>
+
+                  {courseData?.itemType === 'event' && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', padding: '12px 16px', borderRadius: '12px', backgroundColor: 'var(--overlay-light)', border: '1px solid rgba(74, 222, 128, 0.25)', marginBottom: '24px', fontSize: '12px' }}>
+                      {courseData.eventDate && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', fontWeight: 600 }}>
+                          <Calendar size={14} color="#4ade80" /> {courseData.eventDate}
+                        </span>
+                      )}
+                      {courseData.location && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)' }}>
+                          <Radio size={14} color="var(--accent)" /> {courseData.location}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '32px' }}>
                     <div style={{ display: 'flex', color: 'var(--primary)' }}>
@@ -562,15 +509,13 @@ export const EspecialistaCompliancePage: React.FC = () => {
                 </h3>
                 <div className="course-benefits-grid">
                   {(() => {
-                    let activeTopics = [];
+                    let parsedTopics: any[] = [];
                     try {
-                      activeTopics = courseData?.topicsJson ? JSON.parse(courseData.topicsJson) : [];
-                    } catch (e) {
-                      activeTopics = [];
+                      parsedTopics = courseData?.topicsJson ? JSON.parse(courseData.topicsJson) : [];
+                    } catch {
+                      parsedTopics = [];
                     }
-                    if (activeTopics.length === 0) {
-                      activeTopics = benefits;
-                    }
+                    const activeTopics = parsedTopics.length > 0 ? parsedTopics : benefits;
                     
                     const getIcon = (iconName: string) => {
                       switch (iconName) {
@@ -804,6 +749,29 @@ export const EspecialistaCompliancePage: React.FC = () => {
           ) : (
             <>
               {/* ACTIVE COURSE VIEW */}
+              {courseData?.itemType === 'event' && (
+                <div className="glass-panel" style={{ padding: '20px 24px', borderRadius: '14px', border: '1px solid rgba(74, 222, 128, 0.35)', backgroundColor: 'rgba(34, 197, 94, 0.08)', marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+                  <div>
+                    <div style={{ fontSize: '10px', fontWeight: 800, color: '#4ade80', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Video size={12} /> {courseData.title}
+                    </div>
+                    <div style={{ fontSize: '13px', color: 'var(--text-muted)', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+                      {courseData.eventDate && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', fontWeight: 600 }}><Calendar size={13} color="#4ade80" /> {courseData.eventDate}</span>}
+                      {courseData.location && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Radio size={13} color="var(--accent)" /> {courseData.location}</span>}
+                    </div>
+                  </div>
+                  {courseData.eventLink && (
+                    <button
+                      type="button"
+                      onClick={() => openSafeExternalUrl(courseData.eventLink)}
+                      className="btn-primary"
+                      style={{ padding: '10px 20px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', border: 'none' }}
+                    >
+                      <Video size={14} /> Abrir Sala en Vivo
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="player-header">
                 <div className="player-header-title-wrap">
                   <span style={{ backgroundColor: 'rgba(0, 78, 187, 0.15)', color: 'var(--primary)', padding: '6px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 800, letterSpacing: '0.1em' }}>LIVE</span>

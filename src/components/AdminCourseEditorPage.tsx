@@ -4,7 +4,8 @@ import {
   GraduationCap, TrendingUp, BarChart2, Clock,
   UploadCloud, File, Trash2, BookOpen, X, Star, Users,
   FolderOpen, Folder, Shield, Award, Image, Banknote,
-  ShieldAlert, Activity, FileText, MonitorPlay, Bold, Italic, List
+  ShieldAlert, Activity, FileText, MonitorPlay, Bold, Italic, List,
+  Calendar, Video, Radio, Link2
 } from 'lucide-react';
 import { initialCourses } from '../types/courses';
 import { demoService } from '../services/api';
@@ -185,6 +186,12 @@ interface CourseListItem {
   topicsJson?: string;
   modulesJson?: string;
   isComingSoon?: boolean;
+  itemType?: 'course' | 'event';
+  eventDate?: string;
+  eventLink?: string;
+  location?: string;
+  instructor?: string;
+  category?: string;
 }
 
 interface CoursePreviewModalProps {
@@ -503,44 +510,48 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
 
   const [coursesList, setCoursesList] = useState<CourseListItem[]>(() => {
     const saved = localStorage.getItem('ipc_courses');
-    let list = [];
-    if (saved) {
-      list = JSON.parse(saved);
-    } else {
-      list = JSON.parse(JSON.stringify(initialCourses));
-    }
+    const list = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(initialCourses));
 
-    const isNew = courseName.trim().toLowerCase() === 'nuevo curso';
-    const hasNew = list.some((c: any) => c.title.toLowerCase().trim() === 'nuevo curso');
+    const normalizedNew = courseName.trim().toLowerCase();
+    const isNewCourse = normalizedNew === 'nuevo curso';
+    const isNewEvent = normalizedNew === 'nuevo evento' || normalizedNew === 'nuevo evento en vivo';
+    const targetTitle = isNewEvent ? 'Nuevo Evento en Vivo' : 'Nuevo Curso';
+    const hasNew = list.some((c: any) => c.title.toLowerCase().trim() === targetTitle.toLowerCase());
 
-    if (isNew && !hasNew) {
+    if ((isNewCourse || isNewEvent) && !hasNew) {
       const newId = Date.now();
       const newCourseObj = {
         id: newId,
-        title: 'Nuevo Curso',
+        title: targetTitle,
+        itemType: isNewEvent ? 'event' : 'course',
         category: 'Legal',
         instructor: 'Instituto Peruano de Compliance',
         students: 0,
-        duration: '12h 00m',
+        duration: isNewEvent ? '2h 00m' : '12h 00m',
         rating: 5.0,
         status: 'Borrador',
-        price: '150.00',
+        price: isNewEvent ? '49.00' : '150.00',
         modules: 1,
         lastUpdated: 'Ahora',
-        icon: 'BookOpen',
-        thumbnail: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=400&q=60',
-        descriptionTop: 'Forma profesionales con el nuevo curso.',
-        descriptionBottom: 'Detalles del nuevo programa de especialización.',
+        icon: isNewEvent ? 'Video' : 'BookOpen',
+        eventDate: isNewEvent ? '28 de Octubre, 2026 - 19:00 hrs' : undefined,
+        eventLink: isNewEvent ? 'https://zoom.us/j/demo-ipc' : undefined,
+        location: isNewEvent ? 'En Vivo vía Zoom' : undefined,
+        thumbnail: isNewEvent
+          ? 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=400&q=60'
+          : 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=400&q=60',
+        descriptionTop: isNewEvent ? 'Masterclass sincrónica en vivo para la comunidad IPC.' : 'Forma profesionales con el nuevo curso.',
+        descriptionBottom: isNewEvent ? 'Detalles del evento en vivo.' : 'Detalles del nuevo programa de especialización.',
         topicsJson: JSON.stringify([
-          { title: "Tema 1", desc: "Descripción del primer tema del nuevo curso.", icon: "BookOpen" }
+          { title: "Tema 1", desc: isNewEvent ? "Descripción del primer tema del evento." : "Descripción del primer tema del nuevo curso.", icon: "BookOpen" }
         ]),
         modulesJson: JSON.stringify([
           {
-            title: "Módulo 1: Introducción",
+            title: isNewEvent ? "Sesión 1: Apertura y Desarrollo" : "Módulo 1: Introducción",
             lessons: 1,
-            description: "Descripción del Módulo 1",
+            description: isNewEvent ? "Agenda de la sesión en vivo" : "Descripción del Módulo 1",
             subModules: [
-              { id: 1, title: "Lección 1.1", description: "Detalle de la lección 1.1" }
+              { id: 1, title: isNewEvent ? "Ponencia Principal" : "Lección 1.1", description: isNewEvent ? "Desarrollo del tema central" : "Detalle de la lección 1.1" }
             ]
           }
         ])
@@ -556,14 +567,20 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
     return list.map((c: any) => ({
       id: c.id,
       name: c.title,
-      icon: c.icon || 'BookOpen',
+      icon: c.icon || ((c.itemType === 'event' || c.title?.toLowerCase().includes('masterclass')) ? 'Video' : 'BookOpen'),
       thumbnail: c.thumbnail || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=400&q=60',
       price: c.price || '$150',
       descriptionTop: c.descriptionTop || '',
       descriptionBottom: c.descriptionBottom || '',
       topicsJson: c.topicsJson || '',
       modulesJson: c.modulesJson || '',
-      isComingSoon: !!c.isComingSoon
+      isComingSoon: !!c.isComingSoon,
+      itemType: (c.itemType === 'event' || c.title?.toLowerCase().includes('masterclass') || c.title?.toLowerCase().includes('evento')) ? 'event' : 'course',
+      eventDate: c.eventDate || ((c.itemType === 'event' || c.title?.toLowerCase().includes('masterclass')) ? '28 de Octubre, 2026 - 19:00 hrs' : ''),
+      eventLink: c.eventLink || ((c.itemType === 'event' || c.title?.toLowerCase().includes('masterclass')) ? 'https://zoom.us/j/123456789' : ''),
+      location: c.location || ((c.itemType === 'event' || c.title?.toLowerCase().includes('masterclass')) ? 'En Vivo vía Zoom' : ''),
+      instructor: c.instructor || 'Instituto Peruano de Compliance',
+      category: c.category || 'Compliance'
     }));
   });
   const [activeCourseId, setActiveCourseId] = useState<number>(() => {
@@ -603,12 +620,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
 
   const handleSave = (preventCollapseGeneral = false, statusOverride?: 'Publicado' | 'Borrador') => {
     const saved = localStorage.getItem('ipc_courses');
-    let list = [];
-    if (saved) {
-      list = JSON.parse(saved);
-    } else {
-      list = [...initialCourses];
-    }
+    const list = saved ? JSON.parse(saved) : [...initialCourses];
     
     const updatedList = [...list];
     const targetStatus = statusOverride !== undefined ? statusOverride : (isPublished ? 'Publicado' : 'Borrador');
@@ -628,27 +640,37 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
           descriptionTop: cl.descriptionTop || '',
           descriptionBottom: cl.descriptionBottom || '',
           topicsJson: cl.topicsJson || '',
-          modulesJson: cl.id === activeCourseId ? JSON.stringify(modules) : (cl.modulesJson || updatedList[index].modulesJson || '')
+          modulesJson: cl.id === activeCourseId ? JSON.stringify(modules) : (cl.modulesJson || updatedList[index].modulesJson || ''),
+          itemType: cl.itemType || 'course',
+          eventDate: cl.eventDate || '',
+          eventLink: cl.eventLink || '',
+          location: cl.location || '',
+          instructor: cl.instructor || updatedList[index].instructor || 'Instituto Peruano de Compliance',
+          category: cl.category || updatedList[index].category || 'Compliance'
         };
       } else {
         updatedList.push({
           id: cl.id,
           title: cl.name,
-          category: 'Finanzas',
-          instructor: 'Instituto Peruano de Compliance',
+          category: cl.category || 'Finanzas',
+          instructor: cl.instructor || 'Instituto Peruano de Compliance',
           price: cl.price || '$150',
           rating: 5,
           students: 0,
           modules: modules.length,
-          duration: '12h 00m',
-          icon: cl.icon || 'BookOpen',
+          duration: cl.itemType === 'event' ? '2h 00m' : '12h 00m',
+          icon: cl.icon || (cl.itemType === 'event' ? 'Video' : 'BookOpen'),
           thumbnail: cl.thumbnail || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=400&q=60',
           status: cl.id === activeCourseId ? targetStatus : 'Borrador',
           isComingSoon: !!cl.isComingSoon,
           descriptionTop: cl.descriptionTop || '',
           descriptionBottom: cl.descriptionBottom || '',
           topicsJson: cl.topicsJson || '',
-          modulesJson: cl.id === activeCourseId ? JSON.stringify(modules) : ''
+          modulesJson: cl.id === activeCourseId ? JSON.stringify(modules) : '',
+          itemType: cl.itemType || 'course',
+          eventDate: cl.eventDate || '',
+          eventLink: cl.eventLink || '',
+          location: cl.location || ''
         });
       }
     });
@@ -746,7 +768,30 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
           {/* Breadcrumb Category & Back Button */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--text-muted)' }}>
-              <span onClick={onBack} style={{ cursor: 'pointer', color: 'var(--text-muted)', transition: 'color 0.2s' }} onMouseEnter={e => e.currentTarget.style.color = 'var(--text-main)'} onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}>MIS CURSOS</span> <ChevronRightIcon /> <span style={{ color: 'var(--text-main)', textTransform: 'uppercase' }}>{activeCourse.name}</span>
+              <span onClick={onBack} style={{ cursor: 'pointer', color: 'var(--text-muted)', transition: 'color 0.2s' }} onMouseEnter={e => e.currentTarget.style.color = 'var(--text-main)'} onMouseLeave={e => e.currentTarget.style.color = 'var(--text-muted)'}>
+                {activeCourse.itemType === 'event' ? 'MIS EVENTOS' : 'MIS CURSOS'}
+              </span> 
+              <ChevronRightIcon /> 
+              <span style={{ color: 'var(--text-main)', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {activeCourse.name}
+                <span style={{
+                  fontSize: '9.5px',
+                  fontWeight: 800,
+                  padding: '3px 9px',
+                  borderRadius: '6px',
+                  letterSpacing: '0.07em',
+                  backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)',
+                  color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8',
+                  border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid rgba(56, 189, 248, 0.55)',
+                  boxShadow: activeCourse.itemType === 'event' ? '0 0 10px rgba(74, 222, 128, 0.15)' : '0 0 10px rgba(56, 189, 248, 0.15)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px'
+                }}>
+                  {activeCourse.itemType === 'event' ? <Video size={10} strokeWidth={2.4} /> : <BookOpen size={10} strokeWidth={2.4} />}
+                  {activeCourse.itemType === 'event' ? 'EVENTO' : 'CURSO'}
+                </span>
+              </span>
             </div>
           </div>
 
@@ -776,11 +821,11 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                 >
                   {generalConfigExpanded ? (
                     <div style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '0.15em', color: 'var(--text-muted)', textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
-                      MIS CURSOS
+                      MIS CURSOS Y EVENTOS
                     </div>
                   ) : (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{ color: 'var(--primary)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                      <div style={{ color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                         {(() => {
                           if (activeCourse.icon === 'GraduationCap') return <GraduationCap size={16} />;
                           if (activeCourse.icon === 'TrendingUp') return <TrendingUp size={16} />;
@@ -788,14 +833,17 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                           if (activeCourse.icon === 'BookOpen') return <BookOpen size={16} />;
                           if (activeCourse.icon === 'Shield') return <Shield size={16} />;
                           if (activeCourse.icon === 'Award') return <Award size={16} />;
-                          return <BookOpen size={16} />;
+                          if (activeCourse.icon === 'Video') return <Video size={16} />;
+                          if (activeCourse.icon === 'Calendar') return <Calendar size={16} />;
+                          return activeCourse.itemType === 'event' ? <Video size={16} /> : <BookOpen size={16} />;
                         })()}
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <div style={{ fontSize: '8px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                          MIS CURSOS
+                        <div style={{ fontSize: '8px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          {activeCourse.itemType === 'event' ? <Video size={8} color="#4ade80" /> : <BookOpen size={8} color="#38bdf8" />}
+                          <span>{activeCourse.itemType === 'event' ? 'EVENTO SELECCIONADO' : 'CURSO SELECCIONADO'}</span>
                         </div>
-                        <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 800, color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>
                           {activeCourse.name}
                         </div>
                       </div>
@@ -808,14 +856,17 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                   <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', borderTop: '1px solid var(--overlay-light)' }}>
                     {coursesList.map((courseItem) => {
                       const isSelected = courseItem.id === activeCourseId;
+                      const isEvent = courseItem.itemType === 'event';
                       const IconComponent = (() => {
-                        if (courseItem.icon === 'GraduationCap') return <GraduationCap size={16} />;
-                        if (courseItem.icon === 'TrendingUp') return <TrendingUp size={16} />;
-                        if (courseItem.icon === 'BarChart2') return <BarChart2 size={16} />;
-                        if (courseItem.icon === 'BookOpen') return <BookOpen size={16} />;
-                        if (courseItem.icon === 'Shield') return <Shield size={16} />;
-                        if (courseItem.icon === 'Award') return <Award size={16} />;
-                        return <BookOpen size={16} />;
+                        if (courseItem.icon === 'GraduationCap') return <GraduationCap size={15} />;
+                        if (courseItem.icon === 'TrendingUp') return <TrendingUp size={15} />;
+                        if (courseItem.icon === 'BarChart2') return <BarChart2 size={15} />;
+                        if (courseItem.icon === 'BookOpen') return <BookOpen size={15} />;
+                        if (courseItem.icon === 'Shield') return <Shield size={15} />;
+                        if (courseItem.icon === 'Award') return <Award size={15} />;
+                        if (courseItem.icon === 'Calendar') return <Calendar size={15} />;
+                        if (courseItem.icon === 'Video') return <Video size={15} />;
+                        return isEvent ? <Video size={15} /> : <BookOpen size={15} />;
                       })();
                       
                       return (
@@ -825,17 +876,21 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                           style={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: '12px',
+                            gap: '10px',
                             padding: '12px 14px',
                             borderRadius: '10px',
-                            backgroundColor: isSelected ? 'rgba(0, 78, 187, )' : 'var(--overlay-light)',
-                            border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border-color)',
+                            backgroundColor: isSelected 
+                              ? (isEvent ? 'rgba(34, 197, 94, 0.12)' : 'rgba(56, 189, 248, 0.12)') 
+                              : 'var(--overlay-light)',
+                            border: isSelected 
+                              ? (isEvent ? '1px solid #4ade80' : '1px solid #38bdf8') 
+                              : '1px solid var(--border-color)',
                             color: isSelected ? 'var(--text-main)' : 'var(--text-muted)',
                             cursor: 'pointer',
                             transition: 'all 0.2s'
                           }}
                         >
-                          <div style={{ color: isSelected ? 'var(--primary)' : 'var(--text-dim)', display: 'flex', alignItems: 'center' }}>
+                          <div style={{ color: isSelected ? (isEvent ? '#4ade80' : '#38bdf8') : 'var(--text-dim)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                             {IconComponent}
                           </div>
                           {editingCourseId === courseItem.id ? (
@@ -873,26 +928,129 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                 e.stopPropagation();
                                 setEditingCourseId(courseItem.id);
                               }}
-                              style={{ fontSize: '12px', fontWeight: 700, flexGrow: 1 }}
+                              style={{ fontSize: '12px', fontWeight: 700, flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                             >
                               {courseItem.name}
                             </span>
                           )}
+
+                          {/* Distinctive linear pill badge */}
+                          <span style={{
+                            fontSize: '9.5px',
+                            fontWeight: 800,
+                            letterSpacing: '0.07em',
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            flexShrink: 0,
+                            backgroundColor: isEvent ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)',
+                            color: isEvent ? '#4ade80' : '#38bdf8',
+                            border: isEvent ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid rgba(56, 189, 248, 0.55)',
+                            boxShadow: isEvent ? '0 0 10px rgba(74, 222, 128, 0.12)' : '0 0 10px rgba(56, 189, 248, 0.12)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px'
+                          }}>
+                            {isEvent ? <Video size={10} strokeWidth={2.4} /> : <BookOpen size={10} strokeWidth={2.4} />}
+                            {isEvent ? 'EVENTO' : 'CURSO'}
+                          </span>
                         </div>
                       );
                     })}
 
-                    {/* Dashed button to add a new course */}
-                    <button
-                      onClick={() => {
-                        const newId = Date.now();
-                        setCoursesList(prev => [...prev, { id: newId, name: 'Nuevo Curso', icon: 'BookOpen', thumbnail: '' }]);
-                        setActiveCourseId(newId);
-                      }}
-                      className="btn-nuevo-curso-admin"
-                    >
-                      <Plus size={12} /> NUEVO CURSO
-                    </button>
+                    {/* Action buttons to add Course or Event */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '6px' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newId = Date.now();
+                          setCoursesList(prev => [...prev, { 
+                            id: newId, 
+                            name: 'Nuevo Curso', 
+                            icon: 'BookOpen', 
+                            thumbnail: '', 
+                            itemType: 'course',
+                            price: '$150'
+                          }]);
+                          setActiveCourseId(newId);
+                        }}
+                        style={{
+                          padding: '10px 8px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px',
+                          backgroundColor: 'rgba(56, 189, 248, 0.08)',
+                          border: '1px dashed rgba(56, 189, 248, 0.5)',
+                          color: '#38bdf8',
+                          transition: 'all 0.2s ease'
+                        }}
+                        onMouseEnter={e => {
+                          e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.2)';
+                          e.currentTarget.style.borderColor = '#38bdf8';
+                          e.currentTarget.style.color = '#ffffff';
+                        }}
+                        onMouseLeave={e => {
+                          e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.08)';
+                          e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.5)';
+                          e.currentTarget.style.color = '#38bdf8';
+                        }}
+                        title="Crear un nuevo curso asíncrono"
+                      >
+                        <Plus size={13} /> CURSO
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newId = Date.now();
+                          setCoursesList(prev => [...prev, { 
+                            id: newId, 
+                            name: 'Nuevo Evento en Vivo', 
+                            icon: 'Calendar', 
+                            thumbnail: '', 
+                            itemType: 'event',
+                            eventDate: '28 de Octubre, 2026 - 19:00 hrs',
+                            eventLink: 'https://zoom.us/j/demo',
+                            location: 'En Vivo vía Zoom',
+                            instructor: 'Instituto Peruano de Compliance',
+                            price: '$99'
+                          }]);
+                          setActiveCourseId(newId);
+                        }}
+                        style={{ 
+                          padding: '10px 8px', 
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px',
+                          backgroundColor: 'rgba(34, 197, 94, 0.08)',
+                          border: '1px dashed rgba(74, 222, 128, 0.5)',
+                          color: '#4ade80',
+                          transition: 'all 0.2s ease'
+                        }}
+                        onMouseEnter={e => {
+                          e.currentTarget.style.backgroundColor = 'rgba(34, 197, 94, 0.2)';
+                          e.currentTarget.style.borderColor = '#4ade80';
+                          e.currentTarget.style.color = '#ffffff';
+                        }}
+                        onMouseLeave={e => {
+                          e.currentTarget.style.backgroundColor = 'rgba(34, 197, 94, 0.08)';
+                          e.currentTarget.style.borderColor = 'rgba(74, 222, 128, 0.5)';
+                          e.currentTarget.style.color = '#4ade80';
+                        }}
+                        title="Crear una nueva Masterclass o Evento en Vivo"
+                      >
+                        <Plus size={13} /> EVENTO
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -928,12 +1086,12 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                     </div>
                   ) : (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <FolderOpen size={14} color="var(--primary)" />
+                      <FolderOpen size={14} color="#60a5fa" />
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <div style={{ fontSize: '8px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
                           MÓDULOS
                         </div>
-                        <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 800, color: '#60a5fa', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>
                           {activeModule?.title || 'SIN TÍTULO'}
                         </div>
                       </div>
@@ -965,7 +1123,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                 alignItems: 'center',
                                 gap: '8px',
                                 cursor: 'pointer',
-                                color: isModuleActive ? 'var(--primary)' : 'var(--text-main)',
+                                color: isModuleActive ? '#60a5fa' : 'var(--text-main)',
                                 fontSize: '12px',
                                 fontWeight: 700,
                                 textTransform: 'uppercase'
@@ -979,9 +1137,9 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                 style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}
                               >
                                 {mod.expanded ? (
-                                  <FolderOpen size={14} color={isModuleActive ? 'var(--primary)' : 'var(--text-muted)'} />
+                                  <FolderOpen size={14} color={isModuleActive ? '#60a5fa' : 'var(--text-muted)'} />
                                 ) : (
-                                  <Folder size={14} color={isModuleActive ? 'var(--primary)' : 'var(--text-muted)'} />
+                                  <Folder size={14} color={isModuleActive ? '#60a5fa' : 'var(--text-muted)'} />
                                 )}
                               </span>
                               {editingModuleId === mod.id ? (
@@ -1053,8 +1211,8 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                         justifyContent: 'space-between',
                                         padding: '8px 10px',
                                         borderRadius: '6px',
-                                        backgroundColor: isLessonActive ? 'rgba(0, 78, 187, )' : 'transparent',
-                                        color: isLessonActive ? 'var(--primary)' : 'var(--text-muted)',
+                                        backgroundColor: isLessonActive ? 'rgba(96, 165, 250, 0.12)' : 'transparent',
+                                        color: isLessonActive ? '#60a5fa' : 'var(--text-muted)',
                                         fontSize: '11px',
                                         fontWeight: 600,
                                         cursor: 'pointer',
@@ -1062,7 +1220,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                       }}
                                     >
                                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                        <Play size={10} fill={isLessonActive ? 'var(--primary)' : 'none'} color={isLessonActive ? 'var(--primary)' : 'var(--text-dim)'} />
+                                        <Play size={10} fill={isLessonActive ? '#60a5fa' : 'none'} color={isLessonActive ? '#60a5fa' : 'var(--text-dim)'} />
                                         {editingSubModuleId === sub.id ? (
                                           <input
                                             type="text"
@@ -1102,8 +1260,8 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                       <span style={{
                                         fontSize: '8px',
                                         fontWeight: 800,
-                                        backgroundColor: sub.status === 'EDITANDO' ? 'rgba(0, 78, 187, )' : 'rgba(255,255,255,0.05)',
-                                        color: sub.status === 'EDITANDO' ? 'var(--primary)' : 'var(--text-dim)',
+                                        backgroundColor: sub.status === 'EDITANDO' ? 'rgba(96, 165, 250, 0.15)' : 'rgba(255,255,255,0.05)',
+                                        color: sub.status === 'EDITANDO' ? '#93c5fd' : 'var(--text-dim)',
                                         padding: '2px 6px',
                                         borderRadius: '4px',
                                         letterSpacing: '0.05em'
@@ -1140,7 +1298,30 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
               <div className="editor-action-buttons" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: '24px' }}>
                 <button
                   onClick={onBack}
-                  style={{ background: '#eab308', color: '#000000', border: 'none', padding: '12px 24px', borderRadius: '10px', fontSize: '14px', fontWeight: 800, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', boxShadow: '0 8px 20px rgba(234, 179, 8, 0.3)', transition: 'all 0.2s', display: 'flex', alignItems: 'center', gap: '8px' }}
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    color: 'var(--text-main)',
+                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                    padding: '12px 22px',
+                    borderRadius: '10px',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    transition: 'all 0.2s ease',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px'
+                  }}
+                  onMouseEnter={e => {
+                    e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.12)';
+                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.25)';
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.06)';
+                    e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.12)';
+                  }}
                 >
                   <ArrowLeft size={16} /> Volver
                 </button>
@@ -1159,11 +1340,31 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       modules: modules.length,
                       lastUpdated: 'Ahora'
                     })}
-                    style={{ background: 'transparent', border: '2px solid var(--primary)', borderRadius: '10px', color: 'var(--primary)', padding: '12px 24px', fontSize: '14px', fontWeight: 800, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', transition: 'all 0.2s' }}
+                    style={{
+                      background: 'rgba(118, 192, 227, 0.08)',
+                      border: '1px solid rgba(118, 192, 227, 0.4)',
+                      borderRadius: '10px',
+                      color: '#76C0E3',
+                      padding: '12px 22px',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      transition: 'all 0.2s ease'
+                    }}
+                    onMouseEnter={e => {
+                      e.currentTarget.style.backgroundColor = 'rgba(118, 192, 227, 0.18)';
+                      e.currentTarget.style.color = '#ffffff';
+                    }}
+                    onMouseLeave={e => {
+                      e.currentTarget.style.backgroundColor = 'rgba(118, 192, 227, 0.08)';
+                      e.currentTarget.style.color = '#76C0E3';
+                    }}
                   >
                     Vista Previa
                   </button>
-                  <button onClick={() => handleSave()} style={{ background: '#10b981', color: '#ffffff', border: 'none', padding: '12px 32px', borderRadius: '10px', fontSize: '14px', fontWeight: 800, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', boxShadow: '0 8px 20px rgba(16, 185, 129, 0.3)', transition: 'all 0.2s' }}>
+                  <button onClick={() => handleSave()} style={{ background: '#10b981', color: '#ffffff', border: 'none', padding: '12px 28px', borderRadius: '10px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', boxShadow: '0 8px 20px rgba(16, 185, 129, 0.25)', transition: 'all 0.2s' }}>
                     Guardar Cambios
                   </button>
                 </div>
@@ -1203,27 +1404,49 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                   }}
                 >
                   {generalConfigExpanded ? (
-                    <div style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.15em', color: 'var(--primary)', textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
-                      MIS CURSOS / CONFIGURACIÓN GENERAL DEL CURSO
+                    <div style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.15em', color: '#60a5fa', textTransform: 'uppercase', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{
+                        backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)',
+                        color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8',
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        fontSize: '9.5px',
+                        fontWeight: 800,
+                        letterSpacing: '0.07em',
+                        border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid rgba(56, 189, 248, 0.55)',
+                        boxShadow: activeCourse.itemType === 'event' ? '0 0 12px rgba(74, 222, 128, 0.15)' : '0 0 12px rgba(56, 189, 248, 0.15)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px'
+                      }}>
+                        {activeCourse.itemType === 'event' ? <Video size={11} strokeWidth={2.4} /> : <BookOpen size={11} strokeWidth={2.4} />}
+                        {activeCourse.itemType === 'event' ? 'EVENTO EN VIVO' : 'CURSO ASÍNCRONO'}
+                      </span>
+                      <span>
+                        {activeCourse.itemType === 'event' ? 'MIS EVENTOS / CONFIGURACIÓN GENERAL DEL EVENTO' : 'MIS CURSOS / CONFIGURACIÓN GENERAL DEL CURSO'}
+                      </span>
                     </div>
                   ) : (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                       {activeCourse.thumbnail ? (
                         <img 
                           src={activeCourse.thumbnail} 
-                          alt="Curso" 
+                          alt="Miniatura" 
                           style={{ width: '40px', height: '40px', borderRadius: '6px', objectFit: 'cover', border: '1px solid var(--border-color)', flexShrink: 0 }} 
                         />
                       ) : (
                         <div style={{ width: '40px', height: '40px', borderRadius: '6px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          <BookOpen size={16} color="var(--primary)" />
+                          {activeCourse.itemType === 'event' ? <Video size={16} color="#4ade80" /> : <BookOpen size={16} color="#38bdf8" />}
                         </div>
                       )}
                       <div>
-                        <div style={{ fontSize: '9px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '2px' }}>
-                          CONFIGURACIÓN GENERAL
+                        <div style={{ fontSize: '9px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span>CONFIGURACIÓN GENERAL</span>
+                          <span style={{ color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', fontWeight: 800 }}>
+                            {activeCourse.itemType === 'event' ? '• EVENTO EN VIVO' : '• CURSO'}
+                          </span>
                         </div>
-                        <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)' }}>
+                        <div style={{ fontSize: '13px', fontWeight: 800, color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)' }}>
                           {activeCourse.name}
                         </div>
                       </div>
@@ -1235,14 +1458,192 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                 {generalConfigExpanded && (
                   <div className="admin-editor-collapsible-body" style={{ padding: '24px', borderTop: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column', gap: '24px' }}>
                     
+                    {/* ── SELECTOR PRINCIPAL: ¿CURSO O EVENTO? ── */}
+                    <div style={{
+                      padding: '18px 20px',
+                      backgroundColor: 'var(--overlay-light)',
+                      borderRadius: '12px',
+                      border: '1px solid var(--border-color)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: '16px'
+                    }}>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                          <span style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                            TIPO DE PUBLICACIÓN IPC
+                          </span>
+                          <span style={{
+                            fontSize: '9.5px',
+                            fontWeight: 800,
+                            letterSpacing: '0.07em',
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)',
+                            color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8',
+                            border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid rgba(56, 189, 248, 0.55)',
+                            boxShadow: activeCourse.itemType === 'event' ? '0 0 10px rgba(74, 222, 128, 0.15)' : '0 0 10px rgba(56, 189, 248, 0.15)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px'
+                          }}>
+                            {activeCourse.itemType === 'event' ? <Video size={10} strokeWidth={2.4} /> : <BookOpen size={10} strokeWidth={2.4} />}
+                            {activeCourse.itemType === 'event' ? 'SESIÓN EN VIVO' : 'FORMACIÓN ASÍNCRONA'}
+                          </span>
+                        </div>
+                        <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)', maxWidth: '480px' }}>
+                          {activeCourse.itemType === 'event'
+                            ? 'Este programa se visibilizará en el dashboard de Estudiantes como Evento / Masterclass en vivo con fecha, hora y enlace a sala Zoom/Meet.'
+                            : 'Este programa se visibilizará en el catálogo general como Curso Asíncrono estructurado en módulos y lecciones.'}
+                        </p>
+                      </div>
+
+                      {/* Pill toggle */}
+                      <div style={{ display: 'flex', gap: '10px' }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { ...c, itemType: 'course' } : c));
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '10px 18px',
+                            borderRadius: '10px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: activeCourse.itemType !== 'event' ? '2px solid #38bdf8' : '1px solid var(--border-color)',
+                            backgroundColor: activeCourse.itemType !== 'event' ? 'rgba(56, 189, 248, 0.15)' : 'transparent',
+                            color: activeCourse.itemType !== 'event' ? '#38bdf8' : 'var(--text-muted)',
+                            boxShadow: activeCourse.itemType !== 'event' ? '0 0 12px rgba(56, 189, 248, 0.2)' : 'none',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          <BookOpen size={14} strokeWidth={2.4} /> Curso Asíncrono
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { 
+                              ...c, 
+                              itemType: 'event',
+                              eventDate: c.eventDate || '28 de Octubre, 2026 - 19:00 hrs',
+                              eventLink: c.eventLink || 'https://zoom.us/j/demo-ipc',
+                              location: c.location || 'En Vivo vía Zoom',
+                              instructor: c.instructor || 'Instituto Peruano de Compliance'
+                            } : c));
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '10px 18px',
+                            borderRadius: '10px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: activeCourse.itemType === 'event' ? '2px solid #4ade80' : '1px solid var(--border-color)',
+                            backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'transparent',
+                            color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--text-muted)',
+                            boxShadow: activeCourse.itemType === 'event' ? '0 0 12px rgba(74, 222, 128, 0.2)' : 'none',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          <Video size={14} strokeWidth={2.4} /> Evento en Vivo
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* ── CAMPOS ESPECÍFICOS SI ES EVENTO EN VIVO ── */}
+                    {activeCourse.itemType === 'event' && (
+                      <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                        gap: '16px',
+                        padding: '20px',
+                        borderRadius: '12px',
+                        backgroundColor: 'var(--overlay-light)',
+                        border: '1px solid var(--border-color)'
+                      }}>
+                        <div>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 800, marginBottom: '8px', textTransform: 'uppercase' }}>
+                            <Calendar size={13} color="var(--accent)" /> Fecha y Hora de la Sesión
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Ej. 28 de Octubre, 2026 - 19:00 hrs (GMT-5)"
+                            value={activeCourse.eventDate || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { ...c, eventDate: val } : c));
+                            }}
+                            style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none', fontWeight: 600 }}
+                          />
+                        </div>
+
+                        <div>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 800, marginBottom: '8px', textTransform: 'uppercase' }}>
+                            <Link2 size={13} color="var(--accent)" /> Enlace de Transmisión Directa
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="https://zoom.us/j/... o Google Meet"
+                            value={activeCourse.eventLink || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { ...c, eventLink: val } : c));
+                            }}
+                            style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none', fontWeight: 600 }}
+                          />
+                        </div>
+
+                        <div>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 800, marginBottom: '8px', textTransform: 'uppercase' }}>
+                            <Radio size={13} color="var(--accent)" /> Modalidad / Ubicación
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Ej. En Vivo vía Zoom"
+                            value={activeCourse.location || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { ...c, location: val } : c));
+                            }}
+                            style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none', fontWeight: 600 }}
+                          />
+                        </div>
+
+                        <div>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 800, marginBottom: '8px', textTransform: 'uppercase' }}>
+                            <Users size={13} color="var(--accent)" /> Expositor / Ponente Principal
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Ej. Dr. Carlos Mendoza"
+                            value={activeCourse.instructor || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { ...c, instructor: val } : c));
+                            }}
+                            style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none', fontWeight: 600 }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
                     {/* Top Row: Basic Info & Thumbnail */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', alignItems: 'start' }}>
                       {/* Left Column: Name, Icon, Price */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                        {/* Course Name */}
+                        {/* Course / Event Name */}
                         <div>
                           <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
-                            Nombre del Curso
+                            {activeCourse.itemType === 'event' ? 'Nombre del Evento / Masterclass' : 'Nombre del Curso'}
                           </label>
                           <input
                             type="text"
@@ -1255,19 +1656,20 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                           />
                         </div>
  
-                        {/* Course Icon Selector */}
+                        {/* Course Icon Selector — curated non-repeating linear icons */}
                         <div>
                           <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
-                            Icono del Curso
+                            {activeCourse.itemType === 'event' ? 'Icono Representativo' : 'Icono del Curso'}
                           </label>
                           <div className="admin-editor-icon-grid" style={{ display: 'flex', gap: '10px' }}>
                             {[
-                              { name: 'GraduationCap', component: <GraduationCap size={16} /> },
-                              { name: 'TrendingUp', component: <TrendingUp size={16} /> },
-                              { name: 'BarChart2', component: <BarChart2 size={16} /> },
                               { name: 'BookOpen', component: <BookOpen size={16} /> },
+                              { name: 'GraduationCap', component: <GraduationCap size={16} /> },
                               { name: 'Shield', component: <Shield size={16} /> },
                               { name: 'Award', component: <Award size={16} /> },
+                              { name: 'Video', component: <Video size={16} /> },
+                              { name: 'Calendar', component: <Calendar size={16} /> },
+                              { name: 'TrendingUp', component: <TrendingUp size={16} /> },
                             ].map(iconOpt => {
                               const isSelected = activeCourse.icon === iconOpt.name;
                               return (
@@ -1285,9 +1687,9 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                     justifyContent: 'center',
                                     cursor: 'pointer',
                                     transition: 'all 0.2s',
-                                    border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border-color)',
-                                    backgroundColor: isSelected ? 'rgba(0, 78, 187, 0.12)' : 'var(--overlay-light)',
-                                    color: isSelected ? 'var(--primary)' : 'var(--text-muted)'
+                                    border: isSelected ? '1px solid #60a5fa' : '1px solid var(--border-color)',
+                                    backgroundColor: isSelected ? 'rgba(96, 165, 250, 0.15)' : 'var(--overlay-light)',
+                                    color: isSelected ? '#60a5fa' : 'var(--text-muted)'
                                   }}
                                   title={iconOpt.name}
                                 >
@@ -1301,7 +1703,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                         {/* Course Price */}
                         <div>
                           <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
-                            <Banknote size={14} color="var(--primary)" /> Precio del Curso
+                            <Banknote size={14} color="#60a5fa" /> {activeCourse.itemType === 'event' ? 'Precio de Entrada / Inscripción' : 'Precio del Curso'}
                           </label>
                           <input
                             type="text"
@@ -1357,7 +1759,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       {/* Right Column: Thumbnail */}
                       <div>
                         <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
-                          Miniatura del Curso
+                          {activeCourse.itemType === 'event' ? 'Miniatura / Banner del Evento' : 'Miniatura del Curso'}
                         </label>
                         <div style={{
                           width: '100%',
@@ -1434,17 +1836,15 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       </label>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
                         {(() => {
-                          let currentTopics = [];
+                          let parsedTopics: any[] = [];
                           try {
-                            currentTopics = activeCourse.topicsJson ? JSON.parse(activeCourse.topicsJson) : [];
-                          } catch (e) {
-                            currentTopics = [];
+                            parsedTopics = activeCourse.topicsJson ? JSON.parse(activeCourse.topicsJson) : [];
+                          } catch {
+                            parsedTopics = [];
                           }
-                          if (currentTopics.length === 0) {
-                            currentTopics = [
-                              { title: "Tema 1", desc: "Descripción del tema 1", icon: "ShieldAlert" }
-                            ];
-                          }
+                          const currentTopics = parsedTopics.length > 0 ? parsedTopics : [
+                            { title: "Tema 1", desc: "Descripción del tema 1", icon: "ShieldAlert" }
+                          ];
                           
                           const availableIcons = ['ShieldAlert', 'BookOpen', 'Activity', 'FileText', 'MonitorPlay', 'CheckCircle2', 'Award', 'GraduationCap', 'TrendingUp', 'BarChart2', 'Clock'];
 
@@ -1453,7 +1853,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                               {currentTopics.map((topic: any, tIdx: number) => (
                                 <div key={tIdx} style={{ backgroundColor: 'var(--overlay-light)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '10px', position: 'relative' }}>
                                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--primary)' }}>CARTA {tIdx + 1}</span>
+                                    <span style={{ fontSize: '10px', fontWeight: 700, color: '#60a5fa' }}>CARTA {tIdx + 1}</span>
                                     {currentTopics.length > 1 && (
                                       <button
                                         onClick={() => {
@@ -1529,9 +1929,9 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                               display: 'flex',
                                               alignItems: 'center',
                                               justifyContent: 'center',
-                                              border: isSel ? '1px solid var(--primary)' : '1px solid var(--border-color)',
-                                              backgroundColor: isSel ? 'rgba(0, 78, 187, 0.15)' : 'var(--bg-main)',
-                                              color: isSel ? 'var(--primary)' : 'var(--text-muted)',
+                                              border: isSel ? '1px solid #60a5fa' : '1px solid var(--border-color)',
+                                              backgroundColor: isSel ? 'rgba(96, 165, 250, 0.15)' : 'var(--bg-main)',
+                                              color: isSel ? '#60a5fa' : 'var(--text-muted)',
                                               borderRadius: '6px',
                                               cursor: 'pointer',
                                               transition: 'all 0.15s'
@@ -1584,7 +1984,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
               {/* Module Edit Header Section */}
               <div className="admin-edit-zone-wrapper" style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
                 <div style={{ marginBottom: '32px' }}>
-                <div style={{ fontSize: '11px', color: 'var(--primary)', letterSpacing: '0.2em', fontWeight: 800, marginBottom: '12px', textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
+                <div style={{ fontSize: '11px', color: '#60a5fa', letterSpacing: '0.2em', fontWeight: 800, marginBottom: '12px', textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
                   EDITANDO MÓDULO {displayModuleNumber}
                 </div>
                 <h1 style={{ fontSize: 'clamp(20px, 5.5vw, 28px)', fontWeight: 800, margin: '0 0 24px 0', letterSpacing: '-0.01em', color: 'var(--text-main)', fontFamily: 'var(--font-title)', textTransform: 'uppercase', wordBreak: 'break-word', whiteSpace: 'normal', lineHeight: '1.2' }}>
@@ -1597,9 +1997,9 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                 <div style={{ position: 'absolute', inset: 0, backgroundImage: 'url("https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=60")', backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.3, filter: 'grayscale(50%)' }} />
                 
                 <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-                  {/* Play Button (Mockup style orange box) */}
-                  <button style={{ width: '64px', height: '64px', borderRadius: '16px', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 78, 187, )' }}>
-                    <Play size={24} fill="#000" color="#000" style={{ marginLeft: '4px' }} />
+                  {/* Play Button */}
+                  <button style={{ width: '64px', height: '64px', borderRadius: '16px', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 78, 187, 0.35)' }}>
+                    <Play size={24} fill="#ffffff" color="#ffffff" style={{ marginLeft: '4px' }} />
                   </button>
                   
                   {/* File Info */}
@@ -1608,7 +2008,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       video_fundamentos_01.mp4
                     </div>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      452MB • 1080p • <span style={{ color: 'var(--primary)', cursor: 'pointer', textDecoration: 'underline', fontWeight: 600 }}>Reemplazar archivo</span>
+                      452MB • 1080p • <span style={{ color: '#60a5fa', cursor: 'pointer', textDecoration: 'underline', fontWeight: 600 }}>Reemplazar archivo</span>
                     </div>
                   </div>
                 </div>
@@ -1763,13 +2163,13 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                 />
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                  <div style={{ fontSize: '11px', color: 'var(--primary)', letterSpacing: '0.15em', fontWeight: 800, textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
-                    RECURSOS DEL CURSO
+                  <div style={{ fontSize: '11px', color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', letterSpacing: '0.15em', fontWeight: 800, textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
+                    {activeCourse.itemType === 'event' ? 'RECURSOS Y MATERIALES DEL EVENTO' : 'RECURSOS DEL CURSO'}
                   </div>
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', backgroundColor: 'transparent', border: '1px solid var(--primary)', borderRadius: '8px', color: 'var(--primary)', fontSize: '11px', fontWeight: 700, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', transition: 'all 0.2s' }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'rgba(0,78,187,0.12)'; }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', backgroundColor: 'transparent', border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.4)' : '1px solid rgba(56, 189, 248, 0.4)', borderRadius: '8px', color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', fontSize: '11px', fontWeight: 700, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', transition: 'all 0.2s' }}
+                    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = activeCourse.itemType === 'event' ? 'rgba(74, 222, 128, 0.12)' : 'rgba(56, 189, 248, 0.12)'; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'transparent'; }}
                   >
                     <UploadCloud size={14} /> SUBIR
@@ -1781,13 +2181,13 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                     <div
                       onClick={() => fileInputRef.current?.click()}
                       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', padding: '32px 16px', border: '1px dashed var(--overlay-medium)', borderRadius: '12px', cursor: 'pointer', color: 'var(--text-muted)', transition: 'border-color 0.2s' }}
-                      onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--primary)'; }}
+                      onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.borderColor = activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8'; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--overlay-medium)'; }}
                     >
                       <UploadCloud size={28} color="var(--text-dim)" />
                       <div style={{ textAlign: 'center' }}>
                         <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: '4px' }}>Arrastra o haz clic para subir</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>PDF, DOC, PPT, imágenes, videos...</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-dim)' }}>PDF, diapositivas, agenda, enlaces, material complementario...</div>
                       </div>
                     </div>
                   ) : (
@@ -1797,8 +2197,8 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                         onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--overlay-light)'; }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <div style={{ width: '32px', height: '32px', borderRadius: '6px', backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                            <File size={16} color="#ef4444" />
+                          <div style={{ width: '32px', height: '32px', borderRadius: '6px', backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.12)' : 'rgba(56, 189, 248, 0.12)', border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.25)' : '1px solid rgba(56, 189, 248, 0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <File size={16} color={activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8'} />
                           </div>
                           <div>
                             <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>{file.name}</div>
@@ -1809,7 +2209,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                           onClick={() => handleDeleteFile(i)}
                           title="Eliminar recurso"
                           style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
-                          onMouseEnter={e => { const b = e.currentTarget as HTMLButtonElement; b.style.backgroundColor = 'rgba(239,68,68,0.1)'; b.style.color = '#ef4444'; }}
+                          onMouseEnter={e => { const b = e.currentTarget as HTMLButtonElement; b.style.backgroundColor = 'rgba(244, 63, 94, 0.12)'; b.style.color = '#f43f5e'; }}
                           onMouseLeave={e => { const b = e.currentTarget as HTMLButtonElement; b.style.backgroundColor = 'transparent'; b.style.color = 'var(--text-muted)'; }}
                         >
                           <Trash2 size={16} />
@@ -1836,7 +2236,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       onClick={() => {
                         setIsPublished(false);
                         handleSave(true, 'Borrador');
-                        showToastMsg('Curso archivado. Volvió a estado borrador.', 'warning');
+                        showToastMsg(activeCourse.itemType === 'event' ? 'Evento archivado. Volvió a estado borrador.' : 'Curso archivado. Volvió a estado borrador.', 'warning');
                       }}
                       style={{
                         flex: 1,
@@ -1854,7 +2254,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       onMouseEnter={e => { const b = e.currentTarget as HTMLButtonElement; b.style.borderColor = '#f59e0b'; b.style.color = '#f59e0b'; b.style.backgroundColor = 'rgba(245,158,11,0.08)'; }}
                       onMouseLeave={e => { const b = e.currentTarget as HTMLButtonElement; b.style.borderColor = 'var(--border-color)'; b.style.color = 'var(--text-muted)'; b.style.backgroundColor = 'var(--overlay-light)'; }}
                     >
-                      ARCHIVAR CURSO
+                      {activeCourse.itemType === 'event' ? 'ARCHIVAR EVENTO' : 'ARCHIVAR CURSO'}
                     </button>
                   </>
                 ) : (
@@ -1865,22 +2265,31 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       onClick={() => {
                         setIsPublished(true);
                         handleSave(true, 'Publicado');
-                        showToastMsg('¡Curso publicado exitosamente!', 'success');
+                        showToastMsg(activeCourse.itemType === 'event' ? '¡Evento publicado exitosamente!' : '¡Curso publicado exitosamente!', 'success');
                       }}
-                      style={{ flex: 1, padding: '16px', borderRadius: '10px', fontSize: '14px', fontWeight: 800, justifyContent: 'center', letterSpacing: '0.05em' }}
+                      style={{ 
+                        flex: 1, 
+                        padding: '16px', 
+                        borderRadius: '10px', 
+                        fontSize: '14px', 
+                        fontWeight: 800, 
+                        justifyContent: 'center', 
+                        letterSpacing: '0.05em'
+                      }}
                     >
-                      PUBLICAR CURSO
+                      {activeCourse.itemType === 'event' ? 'PUBLICAR EVENTO' : 'PUBLICAR CURSO'}
                     </button>
                     <button
                       onClick={() => {
-                        if (window.confirm(`¿Estás seguro de que deseas eliminar el curso "${activeCourse.name}"? Esta acción no se puede deshacer.`)) {
+                        const entityName = activeCourse.itemType === 'event' ? 'el evento' : 'el curso';
+                        if (window.confirm(`¿Estás seguro de que deseas eliminar ${entityName} "${activeCourse.name}"? Esta acción no se puede deshacer.`)) {
                           const saved = localStorage.getItem('ipc_courses');
                           if (saved) {
                             const list = JSON.parse(saved);
                             const updated = list.filter((c: any) => c.id !== activeCourseId);
                             localStorage.setItem('ipc_courses', JSON.stringify(updated));
                           }
-                          showToastMsg('Curso eliminado.', 'error');
+                          showToastMsg(activeCourse.itemType === 'event' ? 'Evento eliminado.' : 'Curso eliminado.', 'error');
                           setTimeout(() => onBack(), 1500);
                         }
                       }}
@@ -1900,7 +2309,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       onMouseEnter={e => { const b = e.currentTarget as HTMLButtonElement; b.style.backgroundColor = 'rgba(239,68,68,0.14)'; b.style.borderColor = 'rgba(239,68,68,0.6)'; }}
                       onMouseLeave={e => { const b = e.currentTarget as HTMLButtonElement; b.style.backgroundColor = 'rgba(239,68,68,0.06)'; b.style.borderColor = 'rgba(239,68,68,0.3)'; }}
                     >
-                      BORRAR CURSO
+                      {activeCourse.itemType === 'event' ? 'BORRAR EVENTO' : 'BORRAR CURSO'}
                     </button>
                   </>
                 )}

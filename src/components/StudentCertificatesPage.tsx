@@ -5,6 +5,7 @@ import { StudentFooter } from './StudentFooter';
 import { useAuth } from '../contexts/AuthContext';
 import { progressService } from '../services/api';
 import { Award, Download, AlertCircle } from 'lucide-react';
+import { StudentCertificatesSkeleton } from './StudentCertificatesSkeleton';
 
 interface Certificate {
   id: string;
@@ -109,6 +110,8 @@ export const StudentCertificatesPage: React.FC = () => {
     };
 
     fetchCertsAndProgress();
+    window.addEventListener('storage', fetchCertsAndProgress);
+    return () => window.removeEventListener('storage', fetchCertsAndProgress);
   }, [user]);
 
   const handleDownload = (cert: Certificate) => {
@@ -146,7 +149,7 @@ export const StudentCertificatesPage: React.FC = () => {
           </div>
 
           {isLoading ? (
-            <div style={{ padding: '64px 0', textAlign: 'center', color: 'var(--text-muted)' }}>Cargando acreditaciones...</div>
+            <StudentCertificatesSkeleton />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
               

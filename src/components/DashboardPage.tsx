@@ -1,408 +1,368 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { StudentSidebar } from './StudentSidebar';
 import { StudentHeader } from './StudentHeader';
 import { StudentFooter } from './StudentFooter';
-
-import { 
-  Play,
-  MonitorPlay,
-  Lock,
+import {
+  Tag,
+  Copy,
+  Check,
+  Calendar,
+  Video,
+  Radio,
+  ExternalLink,
   CheckCircle2,
-  Keyboard,
-  Scale,
-  Gavel,
-  FileText
+  ArrowRight,
+  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
+import { getMergedCourses, type Course } from '../types/courses';
+import { communityService } from '../services/communityService';
+import { openSafeExternalUrl } from '../utils/security';
+
+function formatEventDateShort(raw?: string): string {
+  if (!raw) return 'Próximamente';
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return raw;
+  return d.toLocaleString('es-PE', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  
-  const courses = React.useMemo(() => {
-    const saved = localStorage.getItem('ipc_courses');
-    let rawCourses: any[] = [];
-    try {
-      rawCourses = saved ? JSON.parse(saved) : [];
-    } catch {
-      rawCourses = [];
-    }
-    
-    if (rawCourses.length === 0) {
-      rawCourses = [
-        { id: 1, title: 'Certificación Oficial en OCPD: Protección de Datos Personales', status: 'Publicado', category: 'Protección de Datos', modules: 10 },
-        { id: 2, title: 'Especialista en Compliance', status: 'Publicado', category: 'Compliance', modules: 12 },
-      ];
-    }
-    
-    const published = rawCourses.filter((c: any) => c.status === 'Publicado');
-    
-    const list = published.map((c: any) => {
-      const isCompliance = c.title.toLowerCase().includes('compliance');
-      const isOdpc = c.title.toLowerCase().includes('datos') || c.title.toLowerCase().includes('ocpd') || c.title.toLowerCase().includes('odpc');
-      
-      let path = '';
-      if (isCompliance) path = '/cursos/compliance';
-      else if (isOdpc) path = '/cursos/odpc';
-      else path = `/cursos/${c.id}`;
-      
-      const isSoon = !!c.isComingSoon;
-      return {
-        id: c.id,
-        title: c.title,
-        status: isSoon ? 'soon' : (isCompliance ? 'resume' : isOdpc ? 'continue' : 'resume'),
-        desc: isSoon ? 'Próximamente' : `${isCompliance ? '5' : isOdpc ? '2' : '0'} / ${c.modules || 10} Módulos`,
-        locked: false,
-        completed: false,
-        category: c.category || 'General',
-        path: path,
-        descriptionTop: c.descriptionTop || (isCompliance ? 'Forma profesionales capaces de diseñar, implementar y supervisar Sistemas de Gestión de Compliance alineados a ISO 37301.' : isOdpc ? 'Conviértete en Oficial de Datos Personales certificado. Domina la Ley N° 29733, el Reglamento LPDP y el RGPD europeo.' : ''),
-        thumbnail: c.thumbnail || ''
-      };
-    });
-    
-    list.push({
-      id: 999,
-      title: "Derecho Institucional y Gobierno Corporativo",
-      status: "soon",
-      desc: "Próximamente",
-      locked: true,
-      completed: false,
-      category: "Derecho Institucional",
-      path: '',
-      descriptionTop: "Curso avanzado en estructuración de gobierno corporativo.",
-      thumbnail: ""
-    });
-    
-    return list;
+  const [catalogVersion, setCatalogVersion] = useState(0);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleStorage = () => setCatalogVersion(v => v + 1);
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  const trainings = [
-    { title: "Prevención de Lavado de Activos (PLAFT)", status: "soon", desc: "Próximamente", locked: true },
-    { title: "Ética Pública y Anticorrupción", status: "soon", desc: "Próximamente", locked: true },
-    { title: "Gestión de Riesgos Corporativos", status: "soon", desc: "Próximamente", locked: true },
-    { title: "Responsabilidad Social Empresarial", status: "soon", desc: "Próximamente", locked: true },
-  ];
+  const { activeBenefits, liveEvents, myRegisteredIds, lexeduUrl } = useMemo(() => {
+    void catalogVersion;
+    const benefits = communityService.getBenefits().filter(b => b.status === 'Activo');
+    const events = getMergedCourses()
+      .filter(c => c.status === 'Publicado' && c.itemType === 'event')
+      .sort((a, b) => {
+        const da = a.eventDate ? new Date(a.eventDate).getTime() : Number.MAX_SAFE_INTEGER;
+        const db = b.eventDate ? new Date(b.eventDate).getTime() : Number.MAX_SAFE_INTEGER;
+        return da - db;
+      });
+    const regs = communityService.getUserRegistrations(user?.id);
+    return {
+      activeBenefits: benefits,
+      liveEvents: events,
+      myRegisteredIds: new Set(regs.map(r => Number(r.eventId))),
+      lexeduUrl: communityService.getLexeduUrl(),
+    };
+  }, [catalogVersion, user?.id]);
 
-  const affiliates = ["SUNAFIL", "SBS Perú", "INDECOPI", "SMV Perú", "OSCE", "Contraloría"];
+  const handleCopyCoupon = (id: string, code: string) => {
+    navigator.clipboard?.writeText(code).catch(() => {});
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId(prev => (prev === id ? null : prev)), 2000);
+  };
+
+  const handleToggleRegister = (ev: Course) => {
+    if (!user) return;
+    const res = communityService.toggleEventRegistration(ev.id, {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    });
+    setCatalogVersion(v => v + 1);
+    setToastMsg(
+      res.registered
+        ? `¡Te inscribiste en "${ev.title}"!`
+        : `Cancelaste tu inscripción en "${ev.title}".`
+    );
+    window.setTimeout(() => setToastMsg(null), 2600);
+  };
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)' }}>
-      
-      {/* SIDEBAR */}
-      <StudentSidebar 
-        sidebarOpen={sidebarOpen}
-        onCloseSidebar={() => setSidebarOpen(false)}
-      />
+      <StudentSidebar sidebarOpen={sidebarOpen} onCloseSidebar={() => setSidebarOpen(false)} />
 
-      {/* MAIN CONTENT */}
       <main className="app-main" style={{ marginLeft: '280px', flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-        {/* Topbar */}
-        <StudentHeader
-          onMenuClick={() => setSidebarOpen(true)}
-        />
-        
-        <div className="resp-pad" style={{ maxWidth: '1200px', width: '100%', margin: '0 auto', padding: '64px 24px 40px 24px' }}>
-          
-          {/* Header */}
-          <div className="admin-header-wrap" style={{ marginBottom: '40px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <StudentHeader onMenuClick={() => setSidebarOpen(true)} />
+
+        {toastMsg && (
+          <div style={{
+            position: 'fixed',
+            bottom: '24px',
+            right: '24px',
+            zIndex: 300,
+            padding: '12px 18px',
+            borderRadius: '12px',
+            backgroundColor: 'rgba(17, 24, 39, 0.96)',
+            border: '1px solid rgba(74, 222, 128, 0.55)',
+            color: '#4ade80',
+            fontSize: '13px',
+            fontWeight: 700,
+            boxShadow: '0 10px 30px rgba(0,0,0,0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+          }}>
+            <CheckCircle2 size={16} /> {toastMsg}
+          </div>
+        )}
+
+        <div className="resp-pad" style={{ maxWidth: '1200px', width: '100%', margin: '0 auto', padding: '52px 24px 64px 24px' }}>
+          {/* Welcome Header */}
+          <div className="admin-header-wrap" style={{ marginBottom: '36px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
             <div>
-              <p style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '8px', fontWeight: 700 }}>INSTITUTO PERUANO DE COMPLIANCE</p>
+              <p style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '8px', fontWeight: 700 }}>
+                INTRANET DE MIEMBROS • CLUB IPC
+              </p>
               <h2 style={{ fontSize: '32px', fontWeight: 800, margin: 0, letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
-                Bienvenido, <span style={{ color: 'var(--primary)' }}>{user?.name || 'Participante'}</span>
+                Bienvenido, <span style={{ color: 'var(--primary)' }}>{user?.name || 'Miembro'}</span>
               </h2>
             </div>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              {/* Fake avatars */}
-              <div style={{ display: 'flex', marginLeft: '10px', flexShrink: 0 }}>
-                <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--bg-card-alt)', border: '2px solid var(--bg-main)', marginLeft: '-10px', zIndex: 3, flexShrink: 0 }} />
-                <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'rgba(0, 78, 187, 0.15)', border: '2px solid var(--bg-main)', marginLeft: '-10px', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', color: 'var(--primary)', fontWeight: 700, flexShrink: 0 }}>IPC</div>
-                <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--overlay-medium)', border: '2px solid var(--bg-main)', color: 'var(--text-muted)', marginLeft: '-10px', zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 700, flexShrink: 0 }}>+99</div>
-              </div>
-              <div style={{ backgroundColor: 'var(--overlay-light)', padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
-                Experto activo
-              </div>
+
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '8px 14px', borderRadius: '999px', backgroundColor: 'rgba(34, 197, 94, 0.14)', border: '1px solid rgba(74, 222, 128, 0.45)', color: '#4ade80', fontSize: '12px', fontWeight: 700 }}>
+              <ShieldCheck size={15} /> Membresía Activa
             </div>
           </div>
 
-          {/* Hero & Latest Courses */}
+          {/* Hero Split: LEXEDU Campus Card + Quick Member Summary */}
           <div className="admin-dashboard-grid" style={{ marginBottom: '48px' }}>
-            
-            {/* Main Course Card */}
-            <div className="glass-panel" style={{ 
-              padding: '32px', 
-              borderRadius: '20px', 
-              background: 'linear-gradient(135deg, var(--bg-card) 0%, var(--bg-card-alt) 100%)',
-              border: '1px solid var(--overlay-light)',
-              position: 'relative',
-              overflow: 'hidden'
-            }}>
-              {/* Background Glow */}
-              <div style={{ position: 'absolute', right: '-20%', bottom: '-20%', width: '300px', height: '300px', background: 'radial-gradient(circle, rgba(0, 78, 187, 0.15) 0%, transparent 70%)', borderRadius: '50%', pointerEvents: 'none' }} />
-              
-              <div style={{ display: 'inline-block', backgroundColor: 'rgba(0, 78, 187, 0.1)', color: 'var(--primary)', padding: '6px 12px', borderRadius: '6px', fontSize: '10px', fontWeight: 700, letterSpacing: '0.1em', marginBottom: '24px' }}>
-                ÚLTIMO CURSO TOMADO
-              </div>
-              
-              <div className="dashboard-hero-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
-                <div>
-                  <h3 className="dashboard-hero-title" style={{ fontSize: '24px', fontWeight: 700, margin: '0 0 12px 0', color: 'var(--text-main)' }}>ESPECIALISTA EN COMPLIANCE</h3>
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.5', maxWidth: '300px', margin: 0 }}>
-                    Forma profesionales capaces de diseñar, implementar y supervisar Sistemas de Gestión de Compliance alineados a ISO 37301 y la normativa peruana vigente.
-                  </p>
+            {/* Campus LEXEDU Card (replaces video player) */}
+            <div
+              className="glass-panel"
+              style={{
+                padding: '32px',
+                borderRadius: '20px',
+                background: 'linear-gradient(135deg, rgba(0, 78, 187, 0.2) 0%, var(--bg-card) 60%, var(--bg-card-alt) 100%)',
+                border: '1px solid rgba(56, 189, 248, 0.3)',
+                position: 'relative',
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.4)', padding: '5px 11px', borderRadius: '6px', fontSize: '10px', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '18px' }}>
+                  <Sparkles size={12} /> TUS CLASES EN VIDEO
                 </div>
-                <div className="dashboard-hero-progress-label" style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '32px', fontWeight: 800, color: 'var(--primary)', lineHeight: '1' }}>42%</div>
-                  <div style={{ fontSize: '10px', color: 'var(--text-dim)', fontWeight: 600, letterSpacing: '0.1em', marginTop: '4px' }}>COMPLETADO</div>
-                </div>
+                <h3 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 10px 0', color: 'var(--text-main)', fontFamily: 'var(--font-title)' }}>
+                  ACCEDE A TU CAMPUS LEXEDU
+                </h3>
+                <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', lineHeight: '1.6', maxWidth: '460px', margin: '0 0 26px 0' }}>
+                  Todos tus cursos grabados y clases en video están disponibles directamente en nuestro campus académico LEXEDU. Usa esta intranet para canjear tus beneficios, cupones e inscribirte en los próximos eventos.
+                </p>
               </div>
 
-              {/* Progress Bar */}
-              <div style={{ width: '100%', height: '6px', backgroundColor: 'var(--overlay-light)', borderRadius: '3px', marginBottom: '32px', overflow: 'hidden' }}>
-                <div style={{ width: '42%', height: '100%', backgroundColor: 'var(--primary)', borderRadius: '3px' }} />
-              </div>
-
-              <div className="dashboard-hero-buttons" style={{ display: 'flex', gap: '16px' }}>
-                <button className="btn-primary" onClick={() => navigate('/cursos/compliance')} style={{ padding: '12px 24px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Play size={14} fill="currentColor" /> Continuar
+              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => openSafeExternalUrl(lexeduUrl)}
+                  className="btn-primary"
+                  style={{ padding: '12px 22px', fontSize: '13px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px', borderRadius: '10px', border: 'none', cursor: 'pointer' }}
+                >
+                  <ExternalLink size={15} /> Ir al Campus LEXEDU
                 </button>
-                <button className="btn-secondary" onClick={() => navigate('/cursos/compliance')} style={{ padding: '12px 24px', fontSize: '13px', backgroundColor: 'transparent', border: '1px solid var(--overlay-medium)' }}>
-                  Ver Plan de Estudios
+                <button
+                  type="button"
+                  onClick={() => navigate('/beneficios')}
+                  style={{ padding: '12px 20px', fontSize: '13px', fontWeight: 700, borderRadius: '10px', backgroundColor: 'transparent', border: '1px solid var(--overlay-medium)', color: 'var(--text-main)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <Tag size={14} color="#38bdf8" /> Ver Cupones
                 </button>
               </div>
             </div>
 
-            {/* Sidebar Courses List */}
+            {/* Right Quick KPI Cards */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', margin: '0 0 8px 0', fontWeight: 700 }}>ÚLTIMOS CURSOS</h4>
-              
-              <div className="glass-panel" onClick={() => navigate('/cursos/compliance')} style={{ padding: '20px', borderRadius: '16px', display: 'flex', gap: '16px', alignItems: 'center', backgroundColor: 'var(--overlay-light)', cursor: 'pointer' }}>
-                <div style={{ width: '48px', height: '48px', backgroundColor: 'var(--bg-card-alt)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)' }}>
-                  <MonitorPlay size={20} />
+              <div
+                className="glass-panel"
+                onClick={() => navigate('/beneficios')}
+                style={{ padding: '22px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', cursor: 'pointer', border: '1px solid rgba(56, 189, 248, 0.25)', backgroundColor: 'var(--bg-card)' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8' }}>
+                    <Tag size={20} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>BENEFICIOS Y CUPONES</div>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>{activeBenefits.length} disponibles</div>
+                  </div>
                 </div>
-                <div>
-                  <h5 style={{ fontSize: '14px', margin: '0 0 4px 0', color: 'var(--text-main)', fontWeight: 600 }}>Especialista en Compliance</h5>
-                  <p style={{ fontSize: '11px', color: 'var(--text-dim)', margin: 0 }}>Módulo 5: Gestión de Riesgos<br/>• Hace 10m</p>
-                </div>
+                <ArrowRight size={18} color="#38bdf8" />
               </div>
 
-              <div className="glass-panel" onClick={() => navigate('/cursos/odpc')} style={{ padding: '20px', borderRadius: '16px', display: 'flex', gap: '16px', alignItems: 'center', backgroundColor: 'var(--overlay-light)', cursor: 'pointer' }}>
-                <div style={{ width: '48px', height: '48px', backgroundColor: 'var(--bg-card-alt)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)' }}>
-                  <MonitorPlay size={20} />
-                </div>
-                <div>
-                  <h5 style={{ fontSize: '14px', margin: '0 0 4px 0', color: 'var(--text-main)', fontWeight: 600 }}>OCPD - Datos Personales</h5>
-                  <p style={{ fontSize: '11px', color: 'var(--text-dim)', margin: 0 }}>Módulo 2: Ley N° 29733<br/>• Hace 1h</p>
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Cursos Grid */}
-          <div style={{ marginBottom: '48px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '24px' }}>Cursos</h3>
-            <div className="resp-grid-4 student-courses-grid">
-              {courses.map((course, idx) => (
-                <div key={idx} className="glass-panel" style={{ borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ 
-                    height: '140px', 
-                    backgroundColor: 'var(--bg-card-alt)', 
-                    backgroundImage: course.thumbnail ? `url("${course.thumbnail}")` : 'none',
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                    position: 'relative' 
-                  }}>
-                    {/* Placeholder image */}
-                    <div style={{ position: 'absolute', top: '12px', right: '12px', backgroundColor: 'rgba(0,0,0,0.5)', padding: '4px 8px', borderRadius: '4px', fontSize: '10px', fontWeight: 700, color: 'var(--text-main)' }}>
-                      CURSO
+              <div
+                className="glass-panel"
+                onClick={() => navigate('/eventos')}
+                style={{ padding: '22px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', cursor: 'pointer', border: '1px solid rgba(74, 222, 128, 0.25)', backgroundColor: 'var(--bg-card)' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: 'rgba(34, 197, 94, 0.14)', border: '1px solid rgba(74, 222, 128, 0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4ade80' }}>
+                    <Calendar size={20} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>AGENDA DE EVENTOS</div>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>
+                      {liveEvents.length} próximos • <span style={{ color: '#4ade80', fontSize: '14px' }}>{myRegisteredIds.size} inscrito</span>
                     </div>
                   </div>
-                  <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
-                    <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 8px 0', color: 'var(--text-main)', lineHeight: '1.4' }}>{course.title}</h4>
-                    <p style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: '1.4', marginBottom: '16px', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                      {course.descriptionTop}
-                    </p>
-                    
-                    <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>{course.desc}</span>
-                      {course.locked ? <Lock size={14} color="var(--text-dim)" /> : (course.completed ? <CheckCircle2 size={14} color="var(--primary)" /> : null)}
-                    </div>
-                    
-                    <button 
-                      onClick={() => course.path && navigate(course.path)}
-                      style={{
-                        width: '100%',
-                        padding: '10px',
-                        borderRadius: '8px',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        border: course.status === 'soon' ? '1px solid var(--overlay-light)' : 'none',
-                        backgroundColor: course.status === 'soon' ? 'transparent' : 'var(--overlay-light)',
-                        color: course.status === 'soon' ? 'var(--text-dim)' : '#fff',
-                        cursor: (course.status === 'soon' && !course.path) ? 'default' : 'pointer'
-                      }}
-                    >
-                      {course.status === 'resume' && 'RESUME'}
-                      {course.status === 'continue' && 'CONTINUAR'}
-                      {course.status === 'soon' && 'PRÓXIMAMENTE'}
-                    </button>
-                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Capacitaciones Grid */}
-          <div style={{ marginBottom: '48px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '24px' }}>Capacitaciones</h3>
-            <div className="resp-grid-4 student-courses-grid">
-              {trainings.map((training, idx) => (
-                <div key={idx} className="glass-panel" style={{ borderRadius: '16px', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ height: '140px', backgroundColor: 'var(--bg-card-alt)', position: 'relative' }}>
-                    {/* Placeholder image */}
-                  </div>
-                  <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
-                    <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 16px 0', color: 'var(--text-main)', lineHeight: '1.4' }}>{training.title}</h4>
-                    
-                    <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>{training.desc}</span>
-                      {training.locked && <Lock size={14} color="var(--text-dim)" />}
-                    </div>
-                    
-                    <button style={{
-                      width: '100%',
-                      padding: '10px',
-                      borderRadius: '8px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                      border: '1px solid var(--overlay-light)',
-                      backgroundColor: 'transparent',
-                      color: 'var(--text-dim)',
-                      cursor: 'default'
-                    }}>
-                      PRÓXIMAMENTE
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Practica de Mecanografia */}
-          <div className="glass-panel admin-dashboard-grid" style={{ padding: '40px', borderRadius: '20px', alignItems: 'center', marginBottom: '64px', backgroundColor: 'var(--overlay-light)' }}>
-            <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '40px', height: '40px', borderRadius: '10px', backgroundColor: 'rgba(0, 78, 187, 0.1)', color: 'var(--primary)', marginBottom: '16px' }}>
-                <Keyboard size={20} />
-              </div>
-              <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '12px' }}>Práctica de Mecanografía</h3>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '24px' }}>
-                Desarrolla velocidad y precisión en la redacción de documentos legales, informes de compliance y comunicaciones institucionales. Una habilidad clave para el profesional moderno.
-              </p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                <button className="btn-primary" onClick={() => navigate('/mecanografia')} style={{ padding: '12px 24px', fontSize: '13px' }}>Iniciar Práctica</button>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                  RÉCORD PERSONAL<br/>
-                  <span style={{ color: 'var(--text-main)', fontWeight: 700, fontSize: '14px' }}>85 WPM</span>
-                </div>
-              </div>
-            </div>
-            <div style={{ backgroundColor: 'var(--bg-main)', borderRadius: '16px', padding: '24px', border: '1px solid var(--overlay-light)' }}>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.8', fontFamily: 'monospace' }}>
-                La redacción jurídica requiere<br/>
-                precisión, claridad y apego riguroso al<br/>
-                marco normativo ... <span style={{ color: 'var(--primary)', backgroundColor: 'rgba(0, 78, 187, 0.1)', padding: '2px 6px', borderRadius: '4px' }}>PRACTICE_YOUR_SPEED.RUN</span>
-              </p>
-              <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-                <div style={{ width: '30px', height: '30px', backgroundColor: 'var(--bg-card-alt)', border: '1px solid var(--overlay-light)', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }} title="Derecho / Justicia">
-                  <Scale size={14} />
-                </div>
-                <div style={{ width: '30px', height: '30px', backgroundColor: 'var(--bg-card-alt)', border: '1px solid var(--overlay-light)', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }} title="Litigación / Marco Legal">
-                  <Gavel size={14} />
-                </div>
-                <div style={{ width: '30px', height: '30px', backgroundColor: 'var(--bg-card-alt)', border: '1px solid var(--overlay-light)', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }} title="Redacción de Documentos">
-                  <FileText size={14} />
-                </div>
+                <ArrowRight size={18} color="#4ade80" />
               </div>
             </div>
           </div>
 
-        </div>
-
-        {/* Sección Oscura Inferior */}
-        <div style={{ backgroundColor: 'var(--bg-card)', padding: '80px 48px', borderTop: '1px solid var(--overlay-light)' }}>
-          <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-            
-            {/* Mis links afiliados */}
-            <div style={{ marginBottom: '80px' }}>
-              <div style={{ display: 'inline-block', backgroundColor: 'rgba(0, 78, 187, 0.1)', color: 'var(--primary)', padding: '4px 10px', borderRadius: '4px', fontSize: '9px', fontWeight: 700, letterSpacing: '0.1em', marginBottom: '16px' }}>
-                ENTIDADES REGULADORAS
+          {/* Beneficios y Cupones Destacados */}
+          <div style={{ marginBottom: '52px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+              <div>
+                <h3 style={{ fontSize: '20px', fontWeight: 800, margin: 0, textTransform: 'uppercase', fontFamily: 'var(--font-title)', color: 'var(--text-main)' }}>
+                  Cupones y Beneficios Destacados
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                  Copia tu código y aplícalo al instante en nuestros convenios activos.
+                </p>
               </div>
-              <h2 style={{ fontSize: '40px', fontWeight: 800, margin: '0 0 8px 0', letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
-                Marco <span style={{ color: 'var(--primary)' }}>Regulatorio</span>
-              </h2>
-              <p style={{ fontSize: '16px', color: 'var(--text-muted)', margin: '0 0 40px 0' }}>
-                Organismos e instituciones del ecosistema compliance peruano<br/>que todo profesional debe conocer.
-              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/beneficios')}
+                style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.4)', backgroundColor: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                Ver todos los beneficios <ArrowRight size={14} />
+              </button>
+            </div>
 
-              <div className="student-affiliates-grid">
-                {affiliates.map((brand, idx) => (
-                  <div key={idx} className="glass-panel hover-nav" style={{ 
-                    height: '140px', 
-                    borderRadius: '16px', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    transition: 'all 0.3s'
-                  }}>
-                    <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', textAlign: 'center', padding: '0 12px' }}>
-                      {brand}
-                      <div style={{ width: '20px', height: '2px', backgroundColor: 'var(--primary)' }} />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
+              {activeBenefits.slice(0, 3).map(benefit => {
+                const isCopied = copiedId === benefit.id;
+                return (
+                  <div key={benefit.id} className="glass-panel" style={{ padding: '22px', borderRadius: '16px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-card)', display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                      <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{benefit.partner}</span>
+                      <span style={{ fontSize: '10.5px', fontWeight: 800, padding: '3px 9px', borderRadius: '999px', backgroundColor: 'rgba(34, 197, 94, 0.15)', color: '#4ade80', border: '1px solid rgba(74, 222, 128, 0.45)' }}>
+                        {benefit.discountLabel}
+                      </span>
+                    </div>
+                    <h4 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.35 }}>{benefit.title}</h4>
+                    <p style={{ margin: '0 0 16px 0', fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.5 }}>{benefit.description}</p>
+
+                    <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '10px 12px', borderRadius: '10px', border: '1px dashed rgba(56, 189, 248, 0.45)', backgroundColor: 'rgba(56, 189, 248, 0.06)' }}>
+                      <span style={{ fontFamily: 'monospace', fontSize: '14px', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.06em' }}>{benefit.couponCode}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCoupon(benefit.id, benefit.couponCode)}
+                        style={{ padding: '6px 11px', borderRadius: '7px', border: 'none', backgroundColor: isCopied ? 'rgba(34, 197, 94, 0.22)' : 'rgba(56, 189, 248, 0.16)', color: isCopied ? '#4ade80' : '#38bdf8', fontSize: '11px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                      >
+                        {isCopied ? <Check size={12} /> : <Copy size={12} />}
+                        {isCopied ? '¡Copiado!' : 'Copiar'}
+                      </button>
                     </div>
                   </div>
-                ))}
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Próximos Eventos con Inscripción Directa */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+              <div>
+                <h3 style={{ fontSize: '20px', fontWeight: 800, margin: 0, textTransform: 'uppercase', fontFamily: 'var(--font-title)', color: 'var(--text-main)' }}>
+                  Próximos Eventos en Calendario
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                  Reserva tu lugar en un clic o abre el calendario mensual completo.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => navigate('/eventos')}
+                style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid rgba(74, 222, 128, 0.45)', backgroundColor: 'rgba(34, 197, 94, 0.12)', color: '#4ade80', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                Abrir Calendario Completo <ArrowRight size={14} />
+              </button>
             </div>
 
-            {/* Motivational Quote */}
-            <div style={{ 
-              backgroundColor: '#f6b896', // Color arena de la maqueta
-              borderRadius: '24px',
-              padding: '60px 40px',
-              textAlign: 'center',
-              marginBottom: '80px'
-            }}>
-              <p style={{ 
-                fontSize: '22px', 
-                fontWeight: 700, 
-                color: '#1a1a1a', 
-                margin: '0 0 24px 0',
-                lineHeight: '1.4',
-                fontFamily: 'var(--font-title)'
-              }}>
-                "El compliance no es una opción, es una ventaja competitiva.<br/>Las organizaciones íntegras construyen confianza,<br/>y la confianza construye valor."
-              </p>
-              <div style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.15em', color: '#4a4a4a', textTransform: 'uppercase' }}>
-                — INSTITUTO PERUANO DE COMPLIANCE
-              </div>
-            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '22px' }}>
+              {liveEvents.slice(0, 3).map(ev => {
+                const isReg = myRegisteredIds.has(ev.id);
+                return (
+                  <div key={ev.id} className="glass-panel" style={{ borderRadius: '18px', overflow: 'hidden', border: isReg ? '1px solid rgba(74, 222, 128, 0.5)' : '1px solid var(--border-color)', backgroundColor: 'var(--bg-card)', display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ height: '140px', backgroundImage: `url("${ev.thumbnail || 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=600&q=60'}")`, backgroundSize: 'cover', backgroundPosition: 'center', position: 'relative' }}>
+                      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(15,18,25,0.92) 0%, rgba(15,18,25,0.2) 100%)' }} />
+                      <div style={{ position: 'absolute', top: '12px', right: '12px', padding: '4px 9px', borderRadius: '6px', backgroundColor: 'rgba(34, 197, 94, 0.2)', border: '1px solid rgba(74, 222, 128, 0.55)', color: '#4ade80', fontSize: '10px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <Video size={11} /> EN VIVO
+                      </div>
+                      {isReg && (
+                        <div style={{ position: 'absolute', top: '12px', left: '12px', padding: '4px 9px', borderRadius: '6px', backgroundColor: '#22c55e', color: '#052e16', fontSize: '10px', fontWeight: 800 }}>
+                          ✓ INSCRITO
+                        </div>
+                      )}
+                    </div>
 
-            {/* Centered card-wrapped premium footer */}
-            <div className="admin-footer-wrapper" style={{ margin: '64px auto 0', maxWidth: '1200px', width: '100%', padding: 0 }}>
-              <StudentFooter />
-            </div>
+                    <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
+                      <h4 style={{ margin: '0 0 6px 0', fontSize: '15.5px', fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.35 }}>{ev.title}</h4>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px 12px', borderRadius: '10px', backgroundColor: 'var(--overlay-light)', margin: '10px 0 16px 0', fontSize: '12px' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', fontWeight: 600 }}>
+                          <Calendar size={13} color="#4ade80" /> {formatEventDateShort(ev.eventDate)}
+                        </span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '11px' }}>
+                          <Radio size={13} color="#38bdf8" /> {ev.location || 'En Vivo vía Zoom'}
+                        </span>
+                      </div>
 
+                      <div style={{ marginTop: 'auto', display: 'flex', gap: '8px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleRegister(ev)}
+                          style={{
+                            flex: 1,
+                            padding: '11px',
+                            borderRadius: '10px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            border: isReg ? '1px solid rgba(74, 222, 128, 0.55)' : 'none',
+                            backgroundColor: isReg ? 'rgba(34, 197, 94, 0.16)' : 'var(--primary)',
+                            color: isReg ? '#4ade80' : '#fff',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          <CheckCircle2 size={14} /> {isReg ? 'Inscrito ✓' : 'Inscribirme'}
+                        </button>
+                        {isReg && (
+                          <button
+                            type="button"
+                            onClick={() => openSafeExternalUrl(ev.eventLink)}
+                            style={{ padding: '11px 13px', borderRadius: '10px', border: '1px solid rgba(56, 189, 248, 0.45)', backgroundColor: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                          >
+                            <ExternalLink size={13} /> Sala
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
+        <StudentFooter />
       </main>
     </div>
   );

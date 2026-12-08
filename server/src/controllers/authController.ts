@@ -1,19 +1,14 @@
-import { Response } from 'express';
+import type { Response } from 'express';
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../utils/prisma.js';
-import { AuthenticatedRequest } from '../middlewares/auth.js';
+import { JWT_SECRET, type AuthenticatedRequest } from '../middlewares/auth.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'bV9xW3@Kp#mL7nTqZfR2sE8uYdA5cGjH!iN4oP6wX1yB0vQ_ipc_2026_production_secure';
 const NODE_ENV = process.env.NODE_ENV || 'development';
 
-// Ensure JWT_SECRET is set in production
-if (!process.env.JWT_SECRET) {
-  if (NODE_ENV === 'production') {
-    throw new Error('[CRITICAL SECURITY ERROR] JWT_SECRET environment variable is required in production mode!');
-  } else {
-    console.warn('[SECURITY WARNING] JWT_SECRET is not set in environment variables. Using development fallback. Set JWT_SECRET in your .env file before deploying.');
-  }
+if (!process.env.JWT_SECRET && NODE_ENV !== 'production') {
+  console.warn('[SECURITY WARNING] JWT_SECRET is not set in environment variables. Using ephemeral runtime secret.');
 }
 
 export const register = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -78,7 +73,7 @@ export const login = async (req: AuthenticatedRequest, res: Response): Promise<v
       // Validate password
       const passwordMatch = await bcrypt.compare(password, dbUser.password);
       if (!passwordMatch) {
-        res.status(400).json({ error: 'Contraseña incorrecta.' });
+        res.status(401).json({ error: 'Credenciales inválidas.' });
         return;
       }
 
@@ -107,15 +102,19 @@ export const login = async (req: AuthenticatedRequest, res: Response): Promise<v
       return;
     }
 
-    res.status(404).json({ error: 'Usuario no encontrado.' });
+    res.status(401).json({ error: 'Credenciales inválidas.' });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Error del servidor al iniciar sesión.' });
   }
 };
 
-export const logout = (req: AuthenticatedRequest, res: Response): void => {
-  res.clearCookie('token');
+export const logout = (_req: AuthenticatedRequest, res: Response): void => {
+  res.clearCookie('token', {
+    httpOnly: true,
+    secure: NODE_ENV === 'production',
+    sameSite: 'strict',
+  });
   res.status(200).json({ message: 'Sesión cerrada exitosamente.' });
 };
 
@@ -176,8 +175,8 @@ export const createDemoUser = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
-    // Generate random 8 character password
-    const tempPassword = Math.random().toString(36).slice(-8);
+    // Generate cryptographically secure temporary password
+    const tempPassword = crypto.randomBytes(9).toString('base64url');
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(tempPassword, salt);
 

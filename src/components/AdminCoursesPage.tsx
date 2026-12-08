@@ -2,14 +2,16 @@ import React, { useState, useEffect } from 'react';
 import {
   Plus, Search, ChevronDown, BookOpen,
   Eye, Edit2, Trash2, Users, Star, X, Upload, ChevronLeft, ChevronRight, LayoutGrid, List, Clock, Play,
-  GraduationCap, TrendingUp, BarChart2, Shield, Award, Banknote, ArrowLeft
+  GraduationCap, TrendingUp, BarChart2, Shield, Award, Banknote, ArrowLeft, Calendar, Link2, Video, Download
 } from 'lucide-react';
 
-import { initialCourses } from '../types/courses';
+import { getMergedCourses } from '../types/courses';
 import type { Course } from '../types/courses';
 import { demoService } from '../services/api';
+import { communityService } from '../services/communityService';
 import { useAuth } from '../contexts/AuthContext';
 import { CustomSelect } from './CustomSelect';
+import { AdminCoursesSkeleton } from './AdminCoursesSkeleton';
 const statusColors: Record<string, { bg: string; color: string; dot: string }> = {
   'Publicado': { bg: 'rgba(34,197,94,0.1)', color: '#22c55e', dot: '#22c55e' },
   'Borrador':  { bg: 'rgba(245,158,11,0.1)', color: '#f59e0b', dot: '#f59e0b' },
@@ -154,9 +156,10 @@ function CoursePreviewModal({ course, onClose }: CoursePreviewModalProps) {
 
 interface AdminCoursesPageProps {
   onEditCourse?: (courseName: string) => void;
+  initialFilterType?: 'Todos' | 'Cursos' | 'Eventos';
 }
 
-export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse }) => {
+export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse, initialFilterType }) => {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('Todos');
   const [filterCat, setFilterCat] = useState('Todas');
@@ -165,8 +168,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
   const [showModal, setShowModal] = useState(false);
   const [editCourse, setEditCourse] = useState<Course | null>(null);
   const [courses, setCourses] = useState<Course[]>(() => {
-    const saved = localStorage.getItem('ipc_courses');
-    const rawCourses: Course[] = saved ? JSON.parse(saved) : initialCourses;
+    const rawCourses: Course[] = getMergedCourses();
     try {
       const stored = JSON.parse(localStorage.getItem('ipc_admin_notifications') || '[]');
       const approvedNotifs = stored.filter((n: any) => n.type === 'payment_voucher' && n.status === 'approved');
@@ -176,23 +178,54 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
           return courseTitle.toLowerCase().includes(course.title.toLowerCase()) || 
                  course.title.toLowerCase().includes(courseTitle.toLowerCase());
         }).length;
-        return { ...course, students: count };
+        return { ...course, students: Math.max(course.students || 0, count) };
       });
-    } catch (e) {
+    } catch {
       return rawCourses;
     }
   });
+
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setLoading(false);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('ipc_courses', JSON.stringify(courses));
   }, [courses]);
 
   const [previewingCourse, setPreviewingCourse] = useState<Course | null>(null);
+  const [attendeesEventId, setAttendeesEventId] = useState<number | null>(null);
 
   const { isDemoMode } = useAuth();
 
+  const [filterType, setFilterType] = useState<'Todos' | 'Cursos' | 'Eventos'>(initialFilterType || 'Todos');
+
+  useEffect(() => {
+    if (initialFilterType) {
+      setFilterType(initialFilterType);
+    }
+  }, [initialFilterType]);
+
   // Form state
-  const [form, setForm] = useState({ title: '', category: 'Finanzas', instructor: 'Instituto Peruano de Compliance', price: '', status: 'Borrador' as Course['status'], modules: '', duration: '', description: '' });
+  const [form, setForm] = useState({ 
+    title: '', 
+    category: 'Legal', 
+    instructor: 'Instituto Peruano de Compliance', 
+    price: '', 
+    status: 'Borrador' as Course['status'], 
+    modules: '5', 
+    duration: '10h 00m', 
+    description: '',
+    itemType: 'course' as 'course' | 'event',
+    eventDate: '',
+    eventLink: '',
+    location: 'Transmisión en Vivo vía Zoom'
+  });
   const [deletingCourseId, setDeletingCourseId] = useState<number | null>(null);
   
   const [showTrash, setShowTrash] = useState(false);
@@ -226,7 +259,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
   const handleRestore = (id: number) => {
     const courseToRestore = trash.find(c => c.id === id);
     if (courseToRestore) {
-      const { deletedAt, ...rest } = courseToRestore;
+      const { deletedAt: _deletedAt, ...rest } = courseToRestore;
       setCourses(prev => [...prev, rest]);
       setTrash(prev => prev.filter(c => c.id !== id));
     }
@@ -243,16 +276,31 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
     const matchSearch = c.title.toLowerCase().includes(search.toLowerCase()) || c.instructor.toLowerCase().includes(search.toLowerCase());
     const matchStatus = filterStatus === 'Todos' || c.status === filterStatus;
     const matchCat = filterCat === 'Todas' || c.category === filterCat;
-    return matchSearch && matchStatus && matchCat;
+    const matchType = filterType === 'Todos' || (filterType === 'Eventos' ? c.itemType === 'event' : c.itemType !== 'event');
+    return matchSearch && matchStatus && matchCat && matchType;
   });
 
   const openCreate = () => {
+    const isEventContext = filterType === 'Eventos';
     if (onEditCourse) {
-      onEditCourse('Nuevo Curso');
+      onEditCourse(isEventContext ? 'Nuevo Evento' : 'Nuevo Curso');
       return;
     }
     setEditCourse(null);
-    setForm({ title: '', category: 'Finanzas', instructor: 'Instituto Peruano de Compliance', price: '', status: 'Borrador', modules: '', duration: '', description: '' });
+    setForm({ 
+      title: '', 
+      category: 'Legal', 
+      instructor: 'Instituto Peruano de Compliance', 
+      price: '', 
+      status: 'Borrador', 
+      modules: isEventContext ? '1' : '5', 
+      duration: isEventContext ? '2h 00m' : '10h 00m', 
+      description: '',
+      itemType: isEventContext ? 'event' : 'course',
+      eventDate: '',
+      eventLink: '',
+      location: 'Transmisión en Vivo vía Zoom'
+    });
     setShowModal(true);
   };
 
@@ -262,7 +310,20 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
       return;
     }
     setEditCourse(c);
-    setForm({ title: c.title, category: c.category, instructor: c.instructor, price: c.price, status: c.status, modules: String(c.modules), duration: c.duration, description: '' });
+    setForm({ 
+      title: c.title, 
+      category: c.category, 
+      instructor: c.instructor, 
+      price: c.price, 
+      status: c.status, 
+      modules: String(c.modules || 1), 
+      duration: c.duration, 
+      description: c.description || '',
+      itemType: c.itemType || 'course',
+      eventDate: c.eventDate || '',
+      eventLink: c.eventLink || '',
+      location: c.location || 'Transmisión en Vivo vía Zoom'
+    });
     setShowModal(true);
     setOpenMenu(null);
   };
@@ -292,9 +353,9 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
       try {
         await demoService.createCourse({
           title: form.title,
-          description: form.description || "Curso creado dinámicamente en demo",
-          price: parseFloat(form.price.toString().replace('$', '')) || 0,
-          lessons: Number(form.modules) || 5
+          description: form.description || (form.itemType === 'event' ? "Evento magistral en vivo" : "Curso creado dinámicamente en demo"),
+          price: parseFloat(form.price.toString().replace('$', '').replace('S/', '')) || 0,
+          lessons: Number(form.modules) || (form.itemType === 'event' ? 1 : 5)
         });
       } catch (err) {
         console.error("Error al crear el curso en demo:", err);
@@ -302,12 +363,33 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
     }
 
     if (editCourse) {
-      setCourses(prev => prev.map(c => c.id === editCourse.id ? { ...c, ...form, modules: Number(form.modules), lastUpdated: 'Ahora' } : c));
+      setCourses(prev => prev.map(c => c.id === editCourse.id ? { 
+        ...c, 
+        ...form, 
+        modules: Number(form.modules) || (form.itemType === 'event' ? 1 : 0), 
+        lastUpdated: 'Ahora' 
+      } : c));
     } else {
       setCourses(prev => [...prev, {
-        id: Date.now(), title: form.title, category: form.category, instructor: form.instructor,
-        students: 0, duration: form.duration || '0h 00m', rating: 0, status: form.status,
-        price: form.price, modules: Number(form.modules) || 0, lastUpdated: 'Ahora'
+        id: Date.now(), 
+        title: form.title, 
+        category: form.category, 
+        instructor: form.instructor,
+        students: 0, 
+        duration: form.duration || (form.itemType === 'event' ? '2h 30m' : '10h 00m'), 
+        rating: 5.0, 
+        status: form.status,
+        price: form.price || (form.itemType === 'event' ? '49.00' : '99.00'), 
+        modules: Number(form.modules) || (form.itemType === 'event' ? 1 : 5), 
+        lastUpdated: 'Ahora',
+        itemType: form.itemType,
+        eventDate: form.eventDate,
+        eventLink: form.eventLink,
+        location: form.location,
+        icon: form.itemType === 'event' ? 'Shield' : 'BookOpen',
+        thumbnail: form.itemType === 'event' 
+          ? 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=400&q=60'
+          : 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=400&q=60'
       }]);
     }
     setShowModal(false);
@@ -321,16 +403,20 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
           Gestión de Catálogo
         </h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '14px', margin: 0 }}>
-          Administra y publica los cursos de la plataforma institucional.
+          Administra y publica los cursos asíncronos y eventos en vivo de la plataforma institucional.
         </p>
       </div>
 
-      {/* Stats Row */}
+      {loading ? (
+        <AdminCoursesSkeleton />
+      ) : (
+        <>
+          {/* Stats Row */}
       <div className="kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '40px' }}>
         {[
-          { label: 'Cursos Publicados', value: courses.filter(c => c.status === 'Publicado').length, color: '#22c55e' },
-          { label: 'En Borrador', value: courses.filter(c => c.status === 'Borrador').length, color: '#f59e0b' },
-          { label: 'Total Estudiantes', value: courses.reduce((s, c) => s + c.students, 0).toLocaleString(), color: 'var(--primary)' },
+          { label: 'Cursos Publicados', value: courses.filter(c => c.itemType !== 'event' && c.status === 'Publicado').length, color: '#22c55e' },
+          { label: 'Eventos Programados', value: courses.filter(c => c.itemType === 'event' && c.status === 'Publicado').length, color: '#38bdf8' },
+          { label: 'Total Inscritos', value: courses.reduce((s, c) => s + c.students, 0).toLocaleString(), color: 'var(--primary)' },
           { label: 'Calificación Prom.', value: (courses.filter(c=>c.rating>0).reduce((s,c)=>s+c.rating,0)/courses.filter(c=>c.rating>0).length||0).toFixed(1)+'★', color: '#f59e0b' },
         ].map((stat, i) => (
           <div key={i} className="glass-panel" style={{ padding: '20px 24px', borderRadius: '12px', border: '1px solid var(--overlay-light)' }}>
@@ -342,6 +428,32 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
 
       {/* Toolbar */}
       <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap' }}>
+        {/* Type pills filter */}
+        <div style={{ display: 'flex', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '3px', gap: '3px' }}>
+          {(['Todos', 'Cursos', 'Eventos'] as const).map(t => (
+            <button
+              key={t}
+              onClick={() => setFilterType(t)}
+              style={{
+                padding: '8px 14px',
+                borderRadius: '7px',
+                fontSize: '12px',
+                fontWeight: 700,
+                border: 'none',
+                cursor: 'pointer',
+                backgroundColor: filterType === t ? 'var(--primary)' : 'transparent',
+                color: filterType === t ? '#fff' : 'var(--text-muted)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              {t === 'Eventos' ? <><Calendar size={13} /> Eventos</> : t === 'Cursos' ? <><BookOpen size={13} /> Cursos</> : 'Todos'}
+            </button>
+          ))}
+        </div>
+
         {/* Category filter */}
         <div style={{ position: 'relative', zIndex: 30 }}>
           <CustomSelect
@@ -383,7 +495,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
             onFocus={e => {
               e.target.style.borderColor = 'var(--primary)';
               e.target.style.backgroundColor = 'var(--overlay-light)';
-              e.target.style.boxShadow = '0 0 0 2px rgba(0, 78, 187, )';
+              e.target.style.boxShadow = '0 0 0 2px rgba(0, 78, 187, 0.25)';
             }}
             onBlur={e => {
               e.target.style.borderColor = 'var(--overlay-light)';
@@ -467,7 +579,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
 
         {/* Create button */}
         <button onClick={openCreate} className="btn-primary" style={{ padding: '10px 20px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}>
-          <Plus size={16} /> Nuevo Curso
+          <Plus size={16} /> Nuevo Curso / Evento
         </button>
       </div>
 
@@ -607,8 +719,47 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                           })()}
                         </div>
                         <div>
-                          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '2px' }}>{course.title}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{course.instructor} · {course.duration}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>{course.title}</span>
+                            {course.itemType === 'event' ? (
+                              <span style={{
+                                fontSize: '9.5px',
+                                fontWeight: 800,
+                                letterSpacing: '0.07em',
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                backgroundColor: 'rgba(34, 197, 94, 0.15)',
+                                color: '#4ade80',
+                                border: '1px solid rgba(74, 222, 128, 0.55)',
+                                boxShadow: '0 0 10px rgba(74, 222, 128, 0.15)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                whiteSpace: 'nowrap'
+                              }}>
+                                <Video size={10} strokeWidth={2.4} /> EVENTO
+                              </span>
+                            ) : (
+                              <span style={{
+                                fontSize: '9.5px',
+                                fontWeight: 800,
+                                letterSpacing: '0.07em',
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                backgroundColor: 'rgba(56, 189, 248, 0.15)',
+                                color: '#38bdf8',
+                                border: '1px solid rgba(56, 189, 248, 0.55)',
+                                boxShadow: '0 0 10px rgba(56, 189, 248, 0.15)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                whiteSpace: 'nowrap'
+                              }}>
+                                <BookOpen size={10} strokeWidth={2.4} /> CURSO
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>{course.instructor} · {course.duration}</div>
                           {course.rating > 0 && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
                               <Star size={10} fill="#f59e0b" color="#f59e0b" />
@@ -628,7 +779,13 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                       </div>
                     </td>
                     <td style={{ padding: '16px 20px', fontSize: '13px', color: 'var(--text-main)', fontWeight: 600 }}>
-                      {course.modules}
+                      {course.itemType === 'event' ? (
+                        <span style={{ color: 'var(--accent)', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <Calendar size={13} /> {course.eventDate || 'En Vivo'}
+                        </span>
+                      ) : (
+                        `${course.modules} mód.`
+                      )}
                     </td>
                     <td style={{ padding: '16px 20px', fontSize: '13px', color: 'var(--primary)', fontWeight: 700 }}>
                       {course.price}
@@ -769,12 +926,51 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                     </span>
                   </div>
                 </div>
+                {course.itemType === 'event' ? (
+                  <div style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '3px 8px',
+                    borderRadius: '6px',
+                    fontSize: '9.5px',
+                    fontWeight: 800,
+                    letterSpacing: '0.07em',
+                    backgroundColor: 'rgba(34, 197, 94, 0.15)',
+                    color: '#4ade80',
+                    border: '1px solid rgba(74, 222, 128, 0.55)',
+                    boxShadow: '0 0 10px rgba(74, 222, 128, 0.15)',
+                    marginBottom: '10px',
+                    width: 'fit-content'
+                  }}>
+                    <Video size={10} strokeWidth={2.4} /> EVENTO EN VIVO
+                  </div>
+                ) : (
+                  <div style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '3px 8px',
+                    borderRadius: '6px',
+                    fontSize: '9.5px',
+                    fontWeight: 800,
+                    letterSpacing: '0.07em',
+                    backgroundColor: 'rgba(56, 189, 248, 0.15)',
+                    color: '#38bdf8',
+                    border: '1px solid rgba(56, 189, 248, 0.55)',
+                    boxShadow: '0 0 10px rgba(56, 189, 248, 0.15)',
+                    marginBottom: '10px',
+                    width: 'fit-content'
+                  }}>
+                    <BookOpen size={10} strokeWidth={2.4} /> CURSO ASÍNCRONO
+                  </div>
+                )}
                 <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 4px 0', color: 'var(--text-main)' }}>{course.title}</h3>
                 <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '0 0 16px 0' }}>{course.instructor}</p>
                 
                 <div className="admin-course-meta-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
                   <div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Estudiantes</div>
+                    <div style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Inscritos</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
                       <Users size={12} color="var(--text-muted)" /> {course.students.toLocaleString()}
                     </div>
@@ -792,17 +988,41 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                     <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--primary)' }}>{course.price}</div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Categoría</div>
-                    <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{course.category}</div>
+                    <div style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Modalidad</div>
+                    <div style={{ fontSize: '13px', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{course.itemType === 'event' ? 'En Vivo (Zoom)' : course.category}</div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '16px', borderTop: '1px solid var(--overlay-light)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '16px', borderTop: '1px solid var(--overlay-light)', gap: '8px', flexWrap: 'wrap' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: sc.bg, color: sc.color, padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 600 }}>
                     <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: sc.dot }} />
                     {course.status}
                   </span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>{course.modules} mód. · {course.duration}</span>
+                  {course.itemType === 'event' ? (
+                    <button
+                      type="button"
+                      onClick={() => setAttendeesEventId(prev => (prev === course.id ? null : course.id))}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '5px 10px',
+                        borderRadius: '7px',
+                        border: attendeesEventId === course.id ? '1px solid rgba(74, 222, 128, 0.6)' : '1px solid rgba(56, 189, 248, 0.35)',
+                        backgroundColor: attendeesEventId === course.id ? 'rgba(34, 197, 94, 0.16)' : 'rgba(56, 189, 248, 0.1)',
+                        color: attendeesEventId === course.id ? '#4ade80' : '#38bdf8',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Users size={12} /> Inscritos ({communityService.getEventRegistrations(course.id).length})
+                    </button>
+                  ) : (
+                    <span style={{ fontSize: '11px', color: 'var(--text-dim)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      {`${course.modules} mód. · ${course.duration}`}
+                    </span>
+                  )}
                 </div>
               </div>
             );
@@ -814,6 +1034,74 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
           )}
         </div>
       )}
+
+      {/* Inline Attendees Panel for Selected Event (No Modal Popup) */}
+      {attendeesEventId !== null && (() => {
+        const targetEvent = courses.find(c => c.id === attendeesEventId);
+        if (!targetEvent) return null;
+        const regs = communityService.getEventRegistrations(targetEvent.id);
+        return (
+          <div className="glass-panel" style={{ marginTop: '24px', padding: '24px', borderRadius: '16px', border: '1px solid rgba(74, 222, 128, 0.35)', backgroundColor: 'var(--bg-card)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+              <div>
+                <div style={{ fontSize: '10px', fontWeight: 800, color: '#4ade80', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '4px' }}>
+                  LISTA DE INSCRITOS DESDE EL CALENDARIO
+                </div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-main)' }}>
+                  {targetEvent.title} ({regs.length} {regs.length === 1 ? 'inscrito' : 'inscritos'})
+                </h3>
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  disabled={regs.length === 0}
+                  onClick={() => communityService.exportRegistrationsCsv(targetEvent.title, regs)}
+                  className="btn-primary"
+                  style={{ padding: '8px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px', border: 'none', cursor: regs.length === 0 ? 'not-allowed' : 'pointer', opacity: regs.length === 0 ? 0.5 : 1 }}
+                >
+                  <Download size={14} /> Exportar CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAttendeesEventId(null)}
+                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'transparent', color: 'var(--text-muted)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+
+            {regs.length === 0 ? (
+              <div style={{ padding: '24px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)', backgroundColor: 'var(--overlay-light)', borderRadius: '10px' }}>
+                Aún no hay miembros inscritos desde el calendario para este evento.
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--border-color)', textAlign: 'left', color: 'var(--text-dim)', fontSize: '11px', textTransform: 'uppercase' }}>
+                      <th style={{ padding: '10px 12px' }}>Miembro</th>
+                      <th style={{ padding: '10px 12px' }}>Correo Electrónico</th>
+                      <th style={{ padding: '10px 12px' }}>Fecha de Inscripción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {regs.map(r => (
+                      <tr key={r.id} style={{ borderBottom: '1px solid var(--overlay-light)' }}>
+                        <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--text-main)' }}>{r.userName}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--text-muted)' }}>{r.userEmail}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--text-dim)', fontSize: '12px' }}>
+                          {new Date(r.registeredAt).toLocaleString('es-PE')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Pagination footer */}
       <div style={{ marginTop: '24px', padding: '16px 24px', backgroundColor: 'var(--overlay-light)', borderRadius: '16px', border: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -828,6 +1116,8 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
           <button className="app-pagination-btn" style={{ minWidth: '28px', height: '28px' }}><ChevronRight size={16} /></button>
         </div>
       </div>
+        </>
+      )}
       {/* Create/Edit Modal */}
       {showModal && (
         <div
@@ -838,33 +1128,187 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
             <button onClick={() => setShowModal(false)} style={{ position: 'absolute', top: '16px', right: '16px', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
               <X size={20} />
             </button>
-            <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '28px' }}>
-              {editCourse ? 'Editar Curso' : 'Nuevo Curso'}
+            <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '20px' }}>
+              {editCourse 
+                ? (form.itemType === 'event' ? 'Editar Evento en Vivo' : 'Editar Curso') 
+                : (form.itemType === 'event' ? 'Nuevo Evento / Masterclass' : 'Nuevo Curso')}
             </h3>
 
+            {/* Selector de Tipo: Curso vs Evento */}
+            <div style={{ marginBottom: '20px' }}>
+              <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>
+                Tipo de Publicación
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', backgroundColor: 'var(--overlay-light)', padding: '4px', borderRadius: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => setForm(p => ({ ...p, itemType: 'course' }))}
+                  style={{
+                    padding: '10px',
+                    borderRadius: '8px',
+                    border: form.itemType === 'course' ? '1px solid rgba(56, 189, 248, 0.6)' : '1px solid transparent',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    backgroundColor: form.itemType === 'course' ? 'rgba(56, 189, 248, 0.18)' : 'transparent',
+                    color: form.itemType === 'course' ? '#38bdf8' : 'var(--text-muted)',
+                    boxShadow: form.itemType === 'course' ? '0 0 12px rgba(56, 189, 248, 0.2)' : 'none',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <BookOpen size={14} strokeWidth={2.2} /> Curso Asíncrono
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm(p => ({ ...p, itemType: 'event' }))}
+                  style={{
+                    padding: '10px',
+                    borderRadius: '8px',
+                    border: form.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.6)' : '1px solid transparent',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    backgroundColor: form.itemType === 'event' ? 'rgba(34, 197, 94, 0.18)' : 'transparent',
+                    color: form.itemType === 'event' ? '#4ade80' : 'var(--text-muted)',
+                    boxShadow: form.itemType === 'event' ? '0 0 12px rgba(74, 222, 128, 0.2)' : 'none',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <Video size={14} strokeWidth={2.2} /> Evento en Vivo
+                </button>
+              </div>
+            </div>
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {[
-                { label: 'Título del Curso', key: 'title', type: 'text', placeholder: 'Ej. Derecho Corporativo y Compliance' },
-                { label: 'Descripción', key: 'description', type: 'text', placeholder: 'Descripción del curso...' },
-                { label: 'Instructor', key: 'instructor', type: 'text', placeholder: 'Nombre del instructor' },
-                { label: 'Precio', key: 'price', type: 'text', placeholder: 'Ej. $150' },
-                { label: 'Duración', key: 'duration', type: 'text', placeholder: 'Ej. 15h 30m' },
-                { label: 'N° de Módulos', key: 'modules', type: 'number', placeholder: 'Ej. 14' },
-              ].map(field => (
-                <div key={field.key}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                    {field.label === 'Precio' && <Banknote size={12} color="var(--primary)" />}
-                    {field.label}
+              {/* Common Fields */}
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                  {form.itemType === 'event' ? 'Título del Evento / Webinar' : 'Título del Curso'}
+                </label>
+                <input
+                  type="text"
+                  placeholder={form.itemType === 'event' ? 'Ej. Masterclass Internacional de Compliance 2026' : 'Ej. Especialista en Compliance'}
+                  value={form.title}
+                  onChange={e => setForm(prev => ({ ...prev, title: e.target.value }))}
+                  style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                  Descripción
+                </label>
+                <input
+                  type="text"
+                  placeholder="Breve resumen o descripción..."
+                  value={form.description}
+                  onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
+                  style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                />
+              </div>
+
+              <div className="resp-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                    {form.itemType === 'event' ? 'Ponente / Expositor' : 'Instructor'}
                   </label>
                   <input
-                    type={field.type}
-                    placeholder={field.placeholder}
-                    value={form[field.key as keyof typeof form]}
-                    onChange={e => setForm(prev => ({ ...prev, [field.key]: e.target.value }))}
+                    type="text"
+                    placeholder="Nombre del instructor o ponente"
+                    value={form.instructor}
+                    onChange={e => setForm(prev => ({ ...prev, instructor: e.target.value }))}
                     style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
                   />
                 </div>
-              ))}
+                <div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                    <Banknote size={12} color="var(--primary)" /> Precio
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. $49 o Gratis"
+                    value={form.price}
+                    onChange={e => setForm(prev => ({ ...prev, price: e.target.value }))}
+                    style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                  />
+                </div>
+              </div>
+
+              {/* Conditional Course vs Event Fields */}
+              {form.itemType === 'event' ? (
+                <>
+                  <div className="resp-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    <div>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#ef4444', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>
+                        <Calendar size={12} /> Fecha y Hora
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Ej. 20 Noviembre, 19:00 hrs"
+                        value={form.eventDate}
+                        onChange={e => setForm(prev => ({ ...prev, eventDate: e.target.value }))}
+                        style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                        Duración Estimada
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Ej. 2h 30m"
+                        value={form.duration}
+                        onChange={e => setForm(prev => ({ ...prev, duration: e.target.value }))}
+                        style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                      <Link2 size={12} color="var(--primary)" /> Enlace de Transmisión (Zoom / Meet)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="https://zoom.us/j/... o Google Meet"
+                      value={form.eventLink}
+                      onChange={e => setForm(prev => ({ ...prev, eventLink: e.target.value }))}
+                      style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="resp-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Duración Total</label>
+                    <input
+                      type="text"
+                      placeholder="Ej. 28h 00m"
+                      value={form.duration}
+                      onChange={e => setForm(prev => ({ ...prev, duration: e.target.value }))}
+                      style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>N° de Módulos</label>
+                    <input
+                      type="number"
+                      placeholder="Ej. 8"
+                      value={form.modules}
+                      onChange={e => setForm(prev => ({ ...prev, modules: e.target.value }))}
+                      style={{ width: '100%', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="resp-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
@@ -893,7 +1337,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                 Cancelar
               </button>
               <button onClick={handleSave} style={{ flex: 1, padding: '14px', borderRadius: '10px', backgroundColor: 'var(--text-main)', color: 'var(--bg-card)', border: 'none', fontSize: '14px', fontWeight: 800, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', justifyContent: 'center', alignItems: 'center', transition: 'all 0.2s', boxShadow: '0 8px 20px rgba(0,0,0,0.3)' }}>
-                {editCourse ? 'Guardar Cambios' : 'Crear Curso'}
+                {editCourse ? 'Guardar Cambios' : (form.itemType === 'event' ? 'Publicar Evento' : 'Crear Curso')}
               </button>
             </div>
           </div>

@@ -19,6 +19,10 @@ export interface Course {
   topicsJson?: string;
   isComingSoon?: boolean;
   modulesJson?: string;
+  itemType?: 'course' | 'event';
+  eventDate?: string;
+  eventLink?: string;
+  location?: string;
 }
 
 export const initialCourses: Course[] = [
@@ -105,5 +109,101 @@ export const initialCourses: Course[] = [
         ]
       }
     ])
+  },
+  {
+    id: 4,
+    title: 'Masterclass Internacional: Nuevas Regulaciones en Compliance 2026',
+    category: 'Legal',
+    instructor: 'Dra. María Elena Fernández & Especialistas IPC',
+    students: 24,
+    duration: '2h 30m',
+    rating: 5.0,
+    status: 'Publicado',
+    price: '49.00',
+    modules: 1,
+    lastUpdated: 'Ahora',
+    description: 'Sesión magistral sincrónica en vivo sobre las últimas reformas normativas y gestión de riesgos.',
+    icon: 'Shield',
+    thumbnail: 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=400&q=60',
+    itemType: 'event',
+    eventDate: '2026-12-10T19:00',
+    eventLink: 'https://zoom.us/j/9876543210',
+    location: 'Transmisión en Vivo vía Zoom'
+  },
+  {
+    id: 5,
+    title: 'Mesa Redonda: Fiscalización ANPD y Brechas de Datos',
+    category: 'Legal',
+    instructor: 'Dr. Carlos Mendoza & Panel Invitado',
+    students: 18,
+    duration: '1h 45m',
+    rating: 4.9,
+    status: 'Publicado',
+    price: '0.00',
+    modules: 1,
+    lastUpdated: 'Ahora',
+    description: 'Análisis práctico de resoluciones recientes de la Autoridad Nacional de Protección de Datos con ronda de preguntas en vivo.',
+    icon: 'Shield',
+    thumbnail: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=400&q=60',
+    itemType: 'event',
+    eventDate: '2026-12-17T18:30',
+    eventLink: 'https://zoom.us/j/5544332211',
+    location: 'En Vivo vía Zoom (Exclusivo Miembros)'
+  },
+  {
+    id: 6,
+    title: 'Taller Ejecutivo: Cierre Anual del Programa de Cumplimiento',
+    category: 'Legal',
+    instructor: 'Comité Académico IPC',
+    students: 31,
+    duration: '2h 00m',
+    rating: 5.0,
+    status: 'Publicado',
+    price: '0.00',
+    modules: 1,
+    lastUpdated: 'Ahora',
+    description: 'Checklist práctico, indicadores KPI y reporte anual al Directorio para cerrar el ejercicio 2026 con cero observaciones.',
+    icon: 'Award',
+    thumbnail: 'https://images.unsplash.com/photo-1505373877841-8d25f7d46678?auto=format&fit=crop&w=400&q=60',
+    itemType: 'event',
+    eventDate: '2026-12-22T19:00',
+    eventLink: 'https://zoom.us/j/1122334455',
+    location: 'En Vivo vía Zoom + Material Descargable'
   }
 ];
+
+export function resolveCoursePath(course: { id: number | string; title?: string; itemType?: string }): string {
+  if (course.itemType === 'event') return `/cursos/${course.id}`;
+  const lower = (course.title || '').trim().toLowerCase();
+  if (Number(course.id) === 2 || lower === 'especialista en compliance') return '/cursos/compliance';
+  if (Number(course.id) === 1 || lower.includes('ocpd') || lower.includes('odpc') || lower.includes('datos personales')) return '/cursos/odpc';
+  return `/cursos/${course.id}`;
+}
+
+export function getMergedCourses(): Course[] {
+  let list: Course[] = [];
+  try {
+    const saved = localStorage.getItem('ipc_courses');
+    list = saved ? JSON.parse(saved) : [...initialCourses];
+  } catch {
+    list = [...initialCourses];
+  }
+
+  let trashedIds = new Set<number>();
+  try {
+    const trashed = JSON.parse(localStorage.getItem('ipc_courses_trash') || '[]');
+    trashedIds = new Set(trashed.map((t: { id: number }) => t.id));
+  } catch {
+    // ignore
+  }
+
+  const seenIds = new Set(list.map(c => c.id));
+  initialCourses.forEach(initC => {
+    if (!seenIds.has(initC.id) && !trashedIds.has(initC.id)) {
+      list.push(initC);
+      seenIds.add(initC.id);
+    }
+  });
+
+  return list;
+}

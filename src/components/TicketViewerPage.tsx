@@ -185,9 +185,9 @@ export const TicketViewerPage: React.FC = () => {
                   </div>
                   <div style={{ 
                     maxWidth: '80%', 
-                    backgroundColor: msg.sender === 'Dev' ? 'rgba(0, 78, 187, )' : '#1a1a1a', 
+                    backgroundColor: msg.sender === 'Dev' ? 'rgba(0, 78, 187, 0.18)' : '#1a1a1a', 
                     border: '1px solid',
-                    borderColor: msg.sender === 'Dev' ? 'rgba(0, 78, 187, )' : 'var(--overlay-medium)',
+                    borderColor: msg.sender === 'Dev' ? 'rgba(0, 78, 187, 0.4)' : 'var(--overlay-medium)',
                     padding: '16px', 
                     borderRadius: '12px',
                     borderTopRightRadius: msg.sender === 'Dev' ? '4px' : '12px',

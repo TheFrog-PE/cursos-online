@@ -1,8 +1,18 @@
 import React, { useState } from 'react';
-import { User, Lock, Palette, Sun, Moon } from 'lucide-react';
+import { User, Lock, Palette, Sun, Moon, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { communityService } from '../services/communityService';
 
 export const AdminSettingsPage: React.FC = () => {
   const [theme, setTheme] = useState(() => document.documentElement.getAttribute('data-theme') || 'dark');
+  const [lexeduUrl, setLexeduUrl] = useState(() => communityService.getLexeduUrl());
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const handleSaveSettings = () => {
+    const valid = communityService.setLexeduUrl(lexeduUrl);
+    setLexeduUrl(valid);
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 2500);
+  };
 
   const changeTheme = (newTheme: string) => {
     setTheme(newTheme);
@@ -26,7 +36,7 @@ export const AdminSettingsPage: React.FC = () => {
           
           <div className="profile-layout" style={{ display: 'flex', gap: '64px', alignItems: 'flex-start' }}>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-              <div style={{ width: '100px', height: '100px', borderRadius: '50%', backgroundColor: 'var(--overlay-light)', border: '1px dashed rgba(0, 78, 187, )', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: '100px', height: '100px', borderRadius: '50%', backgroundColor: 'var(--overlay-light)', border: '1px dashed rgba(0, 78, 187, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <span style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-dim)' }}>BV</span>
               </div>
               <button style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', letterSpacing: '0.02em' }}>Cambiar foto de perfil</button>
@@ -99,8 +109,34 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
         </section>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
-          <button className="btn-primary" style={{ padding: '14px 32px', borderRadius: '8px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
+        {/* Campus LEXEDU External Link Section */}
+        <section className="settings-section" style={{ backgroundColor: 'var(--overlay-light)', border: '1px solid var(--overlay-light)', borderRadius: '16px', padding: '32px 40px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+            <ExternalLink size={20} color="#38bdf8" />
+            <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>Enlace al Campus Externo (LEXEDU)</h2>
+          </div>
+          <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: 'var(--text-muted)' }}>
+            Los miembros verán un acceso directo desde su intranet hacia este campus para visualizar sus clases en video.
+          </p>
+          <div>
+            <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>URL DEL CAMPUS LEXEDU</label>
+            <input
+              type="url"
+              value={lexeduUrl}
+              onChange={e => setLexeduUrl(e.target.value)}
+              placeholder="https://lexedu.pe"
+              style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '14px 16px', color: 'var(--text-main)', fontSize: '14px', outline: 'none' }}
+            />
+          </div>
+        </section>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '14px', marginTop: '16px' }}>
+          {savedNotice && (
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#4ade80', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <CheckCircle2 size={15} /> Cambios guardados
+            </span>
+          )}
+          <button onClick={handleSaveSettings} className="btn-primary" style={{ padding: '14px 32px', borderRadius: '8px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', border: 'none' }}>
             GUARDAR CAMBIOS
           </button>
         </div>

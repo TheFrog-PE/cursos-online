@@ -10,6 +10,15 @@ import { startDemoCleanupJob } from './services/demoCleanup.js';
 // Load environment variables
 dotenv.config();
 
+// Prevenir caídas no deseadas del servidor ante fallos de conexión a DB / Prisma
+process.on('unhandledRejection', (reason) => {
+  console.warn('[SERVER WARNING] Promesa no manejada (unhandledRejection):', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[SERVER ERROR] Excepción no capturada (uncaughtException):', err);
+});
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';

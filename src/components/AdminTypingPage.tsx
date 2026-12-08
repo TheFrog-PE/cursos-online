@@ -4,7 +4,7 @@ import { Keyboard } from 'lucide-react';
 export const AdminTypingPage: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', fontFamily: 'var(--font-body)', textAlign: 'center' }}>
-      <div style={{ width: '80px', height: '80px', borderRadius: '20px', backgroundColor: 'rgba(0, 78, 187, )', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '24px' }}>
+      <div style={{ width: '80px', height: '80px', borderRadius: '20px', backgroundColor: 'rgba(0, 78, 187, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '24px' }}>
         <Keyboard size={40} color="var(--primary)" />
       </div>
       <h1 style={{ fontSize: '36px', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-main)', margin: '0 0 16px 0', letterSpacing: '-0.02em', textTransform: 'uppercase' }}>

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { AdminPaymentModal } from './AdminPaymentModal';
 import { paymentService } from '../services/api';
+import { AdminPaymentsSkeleton } from './AdminPaymentsSkeleton';
 
 export interface Payment {
   id: string;
@@ -47,19 +48,37 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
     setLoading(true);
     try {
       const res = await paymentService.getPayments();
-      const backendPayments = (res.payments || []).map((p: any) => ({
-        id: p.id,
-        userName: p.user?.name || 'Alumno',
-        userEmail: p.user?.email || 'email@email.com',
-        initials: (p.user?.name || 'A').split(' ').map((n: any) => n[0]).join('').substring(0, 2).toUpperCase(),
-        avatarColor: '#3b82f6',
-        course: p.courseTitle || 'Curso IPC',
-        amount: `$${p.amount}`,
-        date: new Date(p.date).toLocaleDateString('es-PE'),
-        status: p.status,
-        comprobanteUrl: p.comprobanteUrl,
-        source: 'backend'
-      }));
+      const backendPayments = (res.payments || []).map((p: any) => {
+        let formattedDate = 'Reciente';
+        const rawDate = p.date || p.createdAt || p.created_at;
+        if (rawDate) {
+          const d = new Date(rawDate);
+          if (!isNaN(d.getTime())) {
+            formattedDate = d.toLocaleDateString('es-PE', { year: 'numeric', month: 'short', day: 'numeric' });
+          }
+        }
+        const numericAmount = typeof p.amount === 'number'
+          ? (Number.isFinite(p.amount) ? p.amount : 0)
+          : (() => {
+              const parsed = Number.parseFloat(String(p.amount ?? 0).replace(/[^0-9.-]+/g, ''));
+              return Number.isFinite(parsed) ? parsed : 0;
+            })();
+        return {
+          id: p.id,
+          userName: p.user?.name || 'Alumno',
+          userEmail: p.user?.email || 'email@email.com',
+          initials: (p.user?.name || 'A').split(' ').map((n: any) => n[0]).join('').substring(0, 2).toUpperCase(),
+          avatarColor: '#3b82f6',
+          course: p.courseTitle || 'Curso IPC',
+          numericAmount,
+          amount: `S/ ${numericAmount.toFixed(2)}`,
+          rawDate: rawDate || new Date().toISOString(),
+          date: formattedDate,
+          status: p.status,
+          comprobanteUrl: p.comprobanteUrl || p.voucherUrl,
+          source: p.source || 'backend'
+        };
+      });
       setPaymentsList(backendPayments);
     } catch (err) {
       console.error('Error loading payments:', err);
@@ -70,6 +89,8 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
 
   useEffect(() => {
     loadPayments();
+    window.addEventListener('storage', loadPayments);
+    return () => window.removeEventListener('storage', loadPayments);
   }, []);
 
   const handleActivate = () => {
@@ -88,13 +109,17 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
   });
 
   const totalPending = paymentsList.filter(p => p.status === 'PENDIENTE').length;
-  const totalCollected = paymentsList.reduce((s, p) => s + parseFloat(p.amount.replace('$', '').replace(',', '')), 0);
-  const toActivate = paymentsList.filter(p => p.status === 'PENDIENTE').length;
+  const nowDate = new Date();
+  const approvedThisMonth = paymentsList.filter(p => {
+    if (p.status !== 'APROBADO') return false;
+    if (!p.rawDate) return true;
+    const d = new Date(p.rawDate);
+    return !isNaN(d.getTime()) && d.getMonth() === nowDate.getMonth() && d.getFullYear() === nowDate.getFullYear();
+  });
+  const totalCollectedMonth = approvedThisMonth.reduce((s, p) => s + (Number.isFinite(p.numericAmount) ? p.numericAmount : 0), 0);
+  const currentMonthLabel = nowDate.toLocaleDateString('es-PE', { month: 'long', year: 'numeric' });
+  const toActivate = totalPending;
 
-
-  if (loading) {
-    return <div style={{ color: 'var(--text-main)', padding: '40px', textAlign: 'center' }}>Cargando validador de pagos...</div>;
-  }
 
   return (
     <div>
@@ -108,15 +133,19 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
         </p>
       </div>
 
-      {/* KPI Cards */}
-      <div className="kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '32px' }}>
-        
-        {/* Pagos Pendientes */}
-        <div className="glass-panel" style={{ padding: '24px', borderRadius: '14px', border: '1px solid var(--overlay-light)', position: 'relative', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', right: '-10px', top: '-10px', opacity: 0.06 }}>
-            <Clock size={80} />
-          </div>
-          <div style={{ fontSize: '10px', color: 'var(--primary)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>PAGOS PENDIENTES</div>
+      {loading ? (
+        <AdminPaymentsSkeleton />
+      ) : (
+        <>
+          {/* KPI Cards */}
+          <div className="kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '32px' }}>
+            
+            {/* Pagos Pendientes */}
+            <div className="glass-panel" style={{ padding: '24px', borderRadius: '14px', border: '1px solid var(--overlay-light)', position: 'relative', overflow: 'hidden' }}>
+              <div style={{ position: 'absolute', right: '-10px', top: '-10px', opacity: 0.06 }}>
+                <Clock size={80} />
+              </div>
+          <div style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>PAGOS PENDIENTES</div>
           <div style={{ fontSize: '36px', fontWeight: 800, marginBottom: '8px' }}>{totalPending}</div>
           <div style={{ fontSize: '11px', color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f59e0b', display: 'inline-block' }} />
@@ -129,12 +158,12 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
           <div style={{ position: 'absolute', right: '-10px', top: '-10px', opacity: 0.06 }}>
             <DollarSign size={80} />
           </div>
-          <div style={{ fontSize: '10px', color: 'var(--primary)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>TOTAL RECAUDADO (MES)</div>
-          <div style={{ fontSize: '32px', fontWeight: 800, marginBottom: '8px', color: 'var(--primary)' }}>
-            ${totalCollected.toLocaleString('en', { minimumFractionDigits: 2 })}
+          <div style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>TOTAL RECAUDADO (MES)</div>
+          <div style={{ fontSize: '32px', fontWeight: 800, marginBottom: '8px', color: 'var(--text-main)' }}>
+            S/ {totalCollectedMonth.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <span>↑</span> Aumentó un 20% este mes
+          <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px', textTransform: 'capitalize' }}>
+            <span>✓</span> {approvedThisMonth.length} {approvedThisMonth.length === 1 ? 'pago aprobado' : 'pagos aprobados'} • {currentMonthLabel}
           </div>
         </div>
 
@@ -143,7 +172,7 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
           <div style={{ position: 'absolute', right: '-10px', top: '-10px', opacity: 0.06 }}>
             <UserCheck size={80} />
           </div>
-          <div style={{ fontSize: '10px', color: 'var(--primary)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>PERFILES POR ACTIVAR</div>
+          <div style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>PERFILES POR ACTIVAR</div>
           <div style={{ fontSize: '36px', fontWeight: 800, marginBottom: '8px' }}>{toActivate}</div>
           <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
             Usuarios pendientes de activar
@@ -323,7 +352,7 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
                   {['USUARIO', 'CURSO', 'MONTO', 'FECHA', 'ESTADO', 'ACCIONES'].map(h => (
-                    <th key={h} style={{ padding: '14px 20px', fontSize: '10px', color: 'var(--primary)', letterSpacing: '0.1em', fontWeight: 700, textAlign: 'left' }}>{h}</th>
+                    <th key={h} style={{ padding: '14px 20px', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.1em', fontWeight: 700, textAlign: 'left' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -619,7 +648,7 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
       </div>
 
       {/* Detail Modal Placeholder - shown for pending items */}
-      <div className="glass-panel" style={{ borderRadius: '14px', padding: '20px 24px', border: '1px solid rgba(0, 78, 187, )', backgroundColor: 'rgba(0, 78, 187, )' }}>
+      <div className="glass-panel" style={{ borderRadius: '14px', padding: '20px 24px', border: '1px solid rgba(0, 78, 187, 0.3)', backgroundColor: 'rgba(0, 78, 187, 0.08)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
           <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b', boxShadow: '0 0 8px #f59e0b' }} />
           <span style={{ fontSize: '12px', color: '#f59e0b', fontWeight: 700, letterSpacing: '0.08em' }}>
@@ -639,6 +668,8 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
             loadPayments();
           }}
         />
+      )}
+      </>
       )}
 
       {isActivating && (

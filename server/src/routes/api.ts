@@ -129,7 +129,7 @@ router.put('/tickets/:id/resolve',  demoTrackActivity,  resolveTicket);
 
 // ─── CONFIG & DEMO MANAGEMENT ROUTES ─────────────────────────────────────────
 router.get('/config/demo-mode', getConfig);
-router.post('/config/reset-demo', resetDemo);
+router.post('/config/reset-demo', requireAuth, requireRole(['ADMIN']), resetDemo);
 router.post('/auth/demo-users', requireAuth, demoTrackActivity, requireRole(['ADMIN']), validate(createDemoUserSchema), createDemoUser);
 router.post('/courses', requireAuth, demoTrackActivity, requireRole(['ADMIN', 'EDITOR']), validate(createCourseSchema), createCourse);
 

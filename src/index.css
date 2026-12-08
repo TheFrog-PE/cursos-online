@@ -31,25 +31,33 @@ html::-webkit-scrollbar-thumb:hover {
   --bg-card: #111827;        /* Tarjetas con base oscura azulada idéntica al mockup */
   --bg-card-alt: #1f2937;    /* Color alternativo de tarjeta (inputs/círculos) */
   --bg-card-glass: rgba(17, 24, 39, 0.7);
-  --border-color: rgba(255, 255, 255, 0.04);
-  --border-hover: rgba(0, 78, 187, 0.25);
+  --border-color: rgba(255, 255, 255, 0.06);
+  --border-hover: rgba(118, 192, 227, 0.35);
   
   --overlay-light: rgba(255, 255, 255, 0.05);
   --overlay-medium: rgba(255, 255, 255, 0.1);
   --overlay-heavy: rgba(255, 255, 255, 0.2);
   
   --shadow-glass: 0 4px 20px rgba(0, 0, 0, 0.4);
-  --shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 78, 187, 0.05);
+  --shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 78, 187, 0.08);
   
-  --primary: #004EBB;        /* Azul real principal */
+  --primary: #004EBB;        /* Azul real principal para fondos y botones sólidos */
   --primary-hover: #1e6bf2;
-  --primary-glow: rgba(0, 78, 187, 0.1);
+  --primary-glow: rgba(0, 78, 187, 0.25);
+  --primary-light: #60a5fa;  /* Azul de alto contraste para textos y acentos en modo oscuro */
+  --primary-text: #60a5fa;
+  --primary-tint: rgba(96, 165, 250, 0.12);
+  --primary-border: rgba(96, 165, 250, 0.35);
+  
   --accent: #76C0E3;         /* Azul claro/celeste de acento */
   --accent-hover: #9ad5f0;
+  --accent-tint: rgba(118, 192, 227, 0.12);
+  --accent-border: rgba(118, 192, 227, 0.35);
   
   --text-main: #ffffff;
-  --text-muted: #9ca3af;
-  --text-dim: #6b7280;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  --text-highlight: #93c5fd;
 
   /* Tipografías */
   --font-title: 'Roboto', sans-serif; 
@@ -63,25 +71,33 @@ html::-webkit-scrollbar-thumb:hover {
   --bg-card: #111827;
   --bg-card-alt: #1f2937;
   --bg-card-glass: rgba(17, 24, 39, 0.7);
-  --border-color: rgba(255, 255, 255, 0.04);
-  --border-hover: rgba(0, 78, 187, 0.25);
+  --border-color: rgba(255, 255, 255, 0.06);
+  --border-hover: rgba(118, 192, 227, 0.35);
   
   --overlay-light: rgba(255, 255, 255, 0.05);
   --overlay-medium: rgba(255, 255, 255, 0.1);
   --overlay-heavy: rgba(255, 255, 255, 0.2);
   
   --shadow-glass: 0 4px 20px rgba(0, 0, 0, 0.4);
-  --shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 78, 187, 0.05);
+  --shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 78, 187, 0.08);
   
   --primary: #004EBB;
   --primary-hover: #1e6bf2;
-  --primary-glow: rgba(0, 78, 187, 0.1);
+  --primary-glow: rgba(0, 78, 187, 0.25);
+  --primary-light: #60a5fa;
+  --primary-text: #60a5fa;
+  --primary-tint: rgba(96, 165, 250, 0.12);
+  --primary-border: rgba(96, 165, 250, 0.35);
+  
   --accent: #76C0E3;
   --accent-hover: #9ad5f0;
+  --accent-tint: rgba(118, 192, 227, 0.12);
+  --accent-border: rgba(118, 192, 227, 0.35);
   
   --text-main: #ffffff;
-  --text-muted: #9ca3af;
-  --text-dim: #6b7280;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  --text-highlight: #93c5fd;
   
   color-scheme: dark;
 }
@@ -104,12 +120,20 @@ html::-webkit-scrollbar-thumb:hover {
   --primary: #004EBB;        /* Azul real principal */
   --primary-hover: #003a94;
   --primary-glow: rgba(0, 78, 187, 0.1);
-  --accent: #76C0E3;         /* Azul claro/celeste de acento */
-  --accent-hover: #5aaad1;
+  --primary-light: #004EBB;
+  --primary-text: #004EBB;
+  --primary-tint: rgba(0, 78, 187, 0.08);
+  --primary-border: rgba(0, 78, 187, 0.25);
+  
+  --accent: #0284c7;         /* Azul claro/celeste de acento */
+  --accent-hover: #0369a1;
+  --accent-tint: rgba(2, 132, 199, 0.08);
+  --accent-border: rgba(2, 132, 199, 0.25);
   
   --text-main: #0f172a;      /* Slate-900 para contraste */
   --text-muted: #475569;
   --text-dim: #64748b;
+  --text-highlight: #004EBB;
   
   color-scheme: light;
 }
@@ -2909,29 +2933,63 @@ html {
 
 .btn-nuevo-curso-admin {
   width: 100% !important;
-  padding: 12px !important;
-  background-color: rgba(0, 78, 187, 0.1) !important;
-  border: 2px solid var(--primary) !important;
+  padding: 10px 12px !important;
+  background-color: rgba(96, 165, 250, 0.08) !important;
+  border: 1px dashed rgba(96, 165, 250, 0.45) !important;
   border-radius: 8px !important;
-  color: var(--primary) !important;
+  color: #93c5fd !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   gap: 6px !important;
   font-size: 11px !important;
-  font-weight: 800 !important;
+  font-weight: 700 !important;
   cursor: pointer !important;
   letter-spacing: 0.05em !important;
   margin-top: 8px !important;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
-  box-shadow: 0 4px 12px rgba(0, 78, 187, 0.15) !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  box-shadow: none !important;
 }
 
 .btn-nuevo-curso-admin:hover {
-  background-color: var(--primary) !important;
+  background-color: rgba(96, 165, 250, 0.2) !important;
+  border-color: #60a5fa !important;
   color: #ffffff !important;
-  box-shadow: 0 0 16px rgba(0, 78, 187, 0.4) !important;
+  box-shadow: 0 0 16px rgba(96, 165, 250, 0.25) !important;
   transform: translateY(-1px) !important;
+}
+
+@keyframes sidebar-marquee-pan {
+  0%, 14% {
+    transform: translateX(0);
+  }
+  45%, 60% {
+    transform: translateX(var(--pan-x, 0px));
+  }
+  90%, 100% {
+    transform: translateX(0);
+  }
+}
+
+.admin-users-split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 370px;
+  gap: 24px;
+  align-items: start;
+}
+
+.admin-users-side-panel {
+  position: sticky;
+  top: 92px;
+}
+
+@media (max-width: 1120px) {
+  .admin-users-split-layout {
+    grid-template-columns: 1fr;
+  }
+  .admin-users-side-panel {
+    position: static;
+  }
 }
 
 

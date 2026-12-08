@@ -1,25 +1,33 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { 
   Search, LayoutDashboard, Users, BookOpen, CreditCard, 
   Settings, HelpCircle, UsersRound, ArrowUpRight,
   Clock, Book, DollarSign, UploadCloud, CheckCircle2,
-  FileText, Edit2, Trash2, ChevronLeft, ChevronRight, UserPlus, LogOut, LayoutGrid, List, X
+  FileText, Edit2, Trash2, ChevronLeft, ChevronRight, UserPlus, LogOut, LayoutGrid, List, X, Video, Tag
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
-import { AdminUsersPage } from './AdminUsersPage';
-import { AdminCoursesPage } from './AdminCoursesPage';
+import { AdminDashboardSkeleton } from './AdminDashboardSkeleton';
+import { AdminUsersSkeleton } from './AdminUsersSkeleton';
+import { AdminCoursesSkeleton } from './AdminCoursesSkeleton';
+import { AdminPaymentsSkeleton } from './AdminPaymentsSkeleton';
 import { StudentFooter } from './StudentFooter';
 import { CustomSelect } from './CustomSelect';
-import { AdminCourseEditorPage } from './AdminCourseEditorPage';
-import { AdminPaymentsPage } from './AdminPaymentsPage';
-import { AdminSettingsPage } from './AdminSettingsPage';
-import { AdminSupportPage } from './AdminSupportPage';
 import type { User } from '../types/users';
+import { getMergedCourses } from '../types/courses';
+import { SidebarCatalogMenu } from './SidebarCatalogMenu';
 import { authService, courseService, paymentService, configService } from '../services/api';
 
-type AdminSection = 'dashboard' | 'users' | 'courses' | 'payments' | 'settings' | 'support';
+const AdminUsersPage = lazy(() => import('./AdminUsersPage').then(m => ({ default: m.AdminUsersPage })));
+const AdminCoursesPage = lazy(() => import('./AdminCoursesPage').then(m => ({ default: m.AdminCoursesPage })));
+const AdminCourseEditorPage = lazy(() => import('./AdminCourseEditorPage').then(m => ({ default: m.AdminCourseEditorPage })));
+const AdminPaymentsPage = lazy(() => import('./AdminPaymentsPage').then(m => ({ default: m.AdminPaymentsPage })));
+const AdminSettingsPage = lazy(() => import('./AdminSettingsPage').then(m => ({ default: m.AdminSettingsPage })));
+const AdminSupportPage = lazy(() => import('./AdminSupportPage').then(m => ({ default: m.AdminSupportPage })));
+const AdminBenefitsPage = lazy(() => import('./AdminBenefitsPage').then(m => ({ default: m.AdminBenefitsPage })));
+
+type AdminSection = 'dashboard' | 'users' | 'benefits' | 'courses' | 'events' | 'payments' | 'settings' | 'support';
 
 const ROLE_TRANSLATIONS: Record<string, string> = {
   'ADMIN': 'Administrador',
@@ -42,11 +50,40 @@ export const AdminDashboardPage: React.FC = () => {
   const [dashRoleFilter, setDashRoleFilter] = useState<string>('Todos');
   const [dashStatusFilter, setDashStatusFilter] = useState<string>('Todos');
   const [paymentsInitialOpenId, setPaymentsInitialOpenId] = useState<string | null>(null);
+  const [pinnedCatalogMenu, setPinnedCatalogMenu] = useState<'courses' | 'events' | null>(null);
+  const [catalogVersion, setCatalogVersion] = useState(0);
+
+  useEffect(() => {
+    const handleStorage = () => setCatalogVersion(v => v + 1);
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  const userDisplayName = user?.name || (role === 'EDITOR' ? 'Editor IPC' : 'Administrador');
+  const userInitials = userDisplayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(w => w[0])
+    .join('')
+    .toUpperCase() || 'AD';
+
+  const { sidebarCourses, sidebarEvents } = React.useMemo(() => {
+    void section;
+    void editingCourse;
+    void catalogVersion;
+    const raw = getMergedCourses();
+    return {
+      sidebarCourses: raw.filter(c => c.itemType !== 'event'),
+      sidebarEvents: raw.filter(c => c.itemType === 'event'),
+    };
+  }, [section, editingCourse, catalogVersion]);
   const [showCreateUserModal, setShowCreateUserModal] = useState(false);
 
   const [dbUsers, setDbUsers] = useState<any[]>([]);
   const [dbCourses, setDbCourses] = useState<any[]>([]);
   const [dbPayments, setDbPayments] = useState<any[]>([]);
+  const [loadingDashboard, setLoadingDashboard] = useState(true);
   const [dismissedNotifs, setDismissedNotifs] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('ipc_dismissed_notifications') || '[]');
@@ -107,27 +144,32 @@ export const AdminDashboardPage: React.FC = () => {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const usersData = await authService.getUsers();
-        const mappedUsers = (usersData.users || []).map((u: any) => ({
-          ...u,
-          status: u.status || 'Activo',
-          lastActivity: u.lastActivity || 'Hoy'
-        }));
-        setDbUsers(mappedUsers);
+        const [usersRes, coursesRes, paymentsRes] = await Promise.allSettled([
+          authService.getUsers(),
+          courseService.getCourses(),
+          paymentService.getPayments()
+        ]);
+
+        if (usersRes.status === 'fulfilled') {
+          const mappedUsers = (usersRes.value.users || []).map((u: any) => ({
+            ...u,
+            status: u.status || 'Activo',
+            lastActivity: u.lastActivity || 'Hoy'
+          }));
+          setDbUsers(mappedUsers);
+        }
+
+        if (coursesRes.status === 'fulfilled') {
+          setDbCourses(coursesRes.value.courses || []);
+        }
+
+        if (paymentsRes.status === 'fulfilled') {
+          setDbPayments(paymentsRes.value.payments || []);
+        }
       } catch (e) {
-        console.error('Error loading users:', e);
-      }
-      try {
-        const coursesData = await courseService.getCourses();
-        setDbCourses(coursesData.courses || []);
-      } catch (e) {
-        console.error('Error loading courses:', e);
-      }
-      try {
-        const paymentsData = await paymentService.getPayments();
-        setDbPayments(paymentsData.payments || []);
-      } catch (e) {
-        console.error('Error loading payments:', e);
+        console.error('Error loading dashboard data:', e);
+      } finally {
+        setLoadingDashboard(false);
       }
     };
     loadData();
@@ -136,7 +178,8 @@ export const AdminDashboardPage: React.FC = () => {
   const searchItems = [
     { label: 'Dashboard Principal', action: () => { setSection('dashboard'); setDashboardViewingUser(null); }, icon: <LayoutDashboard size={14} />, type: 'section', adminOnly: true },
     { label: 'Usuarios y Roles', action: () => { setSection('users'); setDashboardViewingUser(null); }, icon: <Users size={14} />, type: 'section', adminOnly: true },
-    { label: 'Creación de Cursos', action: () => { setSection('courses'); setDashboardViewingUser(null); }, icon: <BookOpen size={14} />, type: 'section' },
+    { label: 'Cursos', action: () => { setSection('courses'); setEditingCourse(null); setDashboardViewingUser(null); }, icon: <BookOpen size={14} />, type: 'section' },
+    { label: 'Eventos', action: () => { setSection('events'); setEditingCourse(null); setDashboardViewingUser(null); }, icon: <Video size={14} />, type: 'section' },
     { label: 'Control de Pagos', action: () => { setSection('payments'); setDashboardViewingUser(null); }, icon: <CreditCard size={14} />, type: 'section', adminOnly: true },
     { label: 'Soporte y Tickets', action: () => { setSection('support'); setDashboardViewingUser(null); }, icon: <HelpCircle size={14} />, type: 'section', adminOnly: true },
     { label: 'Ajustes de Sistema', action: () => { setSection('settings'); setDashboardViewingUser(null); }, icon: <Settings size={14} />, type: 'section', adminOnly: true },
@@ -165,7 +208,9 @@ export const AdminDashboardPage: React.FC = () => {
   const navItems: { id: AdminSection; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} />, adminOnly: true },
     { id: 'users',     label: 'Usuarios y Roles', icon: <Users size={16} />, adminOnly: true },
-    { id: 'courses',   label: 'Creación de Cursos', icon: <BookOpen size={16} /> },
+    { id: 'benefits',  label: 'Beneficios y Cupones', icon: <Tag size={16} /> },
+    { id: 'events',    label: 'Eventos', icon: <Video size={16} /> },
+    { id: 'courses',   label: 'Cursos', icon: <BookOpen size={16} /> },
     { id: 'payments',  label: 'Pagos', icon: <CreditCard size={16} />, adminOnly: true },
   ];
 
@@ -194,9 +239,9 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
             
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '1px solid var(--overlay-light)', marginBottom: '24px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'var(--primary)', border: '1px solid rgba(118,192,227,1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', fontWeight: 700, fontSize: '14px' }}>AD</div>
+              <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'var(--primary)', border: '1px solid rgba(118,192,227,1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', fontWeight: 700, fontSize: '14px' }}>{userInitials}</div>
               <div>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>Admin User</div>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
                 <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} /> Activo
                 </div>
@@ -204,6 +249,21 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {visibleNavItems.map(item => (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setSection(item.id);
+                    if (item.id === 'payments') setPaymentsInitialOpenId(null);
+                    if (item.id === 'courses' || item.id === 'events') setEditingCourse(null);
+                    setSidebarOpen(false);
+                    setShowCreateUserModal(false);
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: section === item.id ? 'var(--overlay-light)' : 'transparent', color: section === item.id ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}
+                >
+                  {item.icon} {item.label}
+                </button>
+              ))}
               <button onClick={() => { setSection('support'); setSidebarOpen(false); setShowCreateUserModal(false); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: section === 'support' ? 'var(--overlay-light)' : 'transparent', color: section === 'support' ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <HelpCircle size={16} /> Soporte
               </button>
@@ -234,6 +294,58 @@ export const AdminDashboardPage: React.FC = () => {
         <nav style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: '4px', flexGrow: 1, marginTop: '8px' }}>
           {visibleNavItems.map(item => {
             const isActive = section === item.id;
+            const navStyle: React.CSSProperties = {
+              display: 'flex', alignItems: 'center', gap: '12px',
+              padding: '11px 15px', borderRadius: '8px',
+              color: isActive ? '#fff' : 'var(--text-muted)',
+              backgroundColor: isActive ? 'rgba(0, 78, 187, 0.15)' : 'transparent',
+              border: isActive ? '1px solid var(--primary)' : '1px solid transparent',
+              boxShadow: isActive ? '0 0 15px rgba(0, 78, 187, 0.25)' : 'none',
+              fontSize: '13px', fontWeight: isActive ? 700 : 500,
+              cursor: 'pointer',
+              width: '100%', textAlign: 'left', transition: 'all 0.25s ease'
+            };
+
+            if (item.id === 'courses' || item.id === 'events') {
+              const isEvents = item.id === 'events';
+              const groupItems = isEvents ? sidebarEvents : sidebarCourses;
+              return (
+                <SidebarCatalogMenu
+                  key={item.id}
+                  pinnedMenu={pinnedCatalogMenu}
+                  onTogglePin={(key) => setPinnedCatalogMenu(prev => (prev === key ? null : key))}
+                  groups={[
+                    {
+                      key: item.id,
+                      label: item.label,
+                      icon: item.icon,
+                      isActive,
+                      onSelectGeneral: () => {
+                        setSection(item.id);
+                        setEditingCourse(null);
+                        setShowCreateUserModal(false);
+                      },
+                      navStyle,
+                      accentColor: isEvents ? '#4ade80' : '#38bdf8',
+                      badgeBg: isEvents ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)',
+                      badgeBorder: isEvents ? 'rgba(74, 222, 128, 0.35)' : 'rgba(56, 189, 248, 0.35)',
+                      emptyLabel: isEvents ? 'Sin eventos creados' : 'Sin cursos creados',
+                      items: groupItems.map((entry: any) => ({
+                        id: entry.id,
+                        title: entry.title,
+                        isActive: isActive && editingCourse === entry.title,
+                        onSelect: () => {
+                          setSection(item.id);
+                          setEditingCourse(entry.title);
+                          setShowCreateUserModal(false);
+                        },
+                      })),
+                    },
+                  ]}
+                />
+              );
+            }
+
             return (
               <button
                 key={item.id}
@@ -241,21 +353,9 @@ export const AdminDashboardPage: React.FC = () => {
                 onClick={() => {
                   setSection(item.id);
                   if (item.id === 'payments') setPaymentsInitialOpenId(null);
-                  if (item.id === 'courses') setEditingCourse(null);
                   setShowCreateUserModal(false);
                 }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '12px',
-                  padding: '11px 15px', borderRadius: '8px',
-                  color: isActive ? '#fff' : 'var(--text-muted)',
-                  backgroundColor: isActive ? 'rgba(0, 78, 187, 0.15)' : 'transparent',
-                  border: isActive ? '1px solid var(--primary)' : '1px solid transparent',
-                  boxShadow: isActive ? '0 0 15px rgba(0, 78, 187, 0.25)' : 'none',
-                  fontSize: '13px', fontWeight: isActive ? 700 : 500,
-                  cursor: 'pointer',
-                  background: 'none',
-                  width: '100%', textAlign: 'left', transition: 'all 0.25s ease'
-                }}
+                style={navStyle}
               >
                 {item.icon}
                 <span>{item.label}</span>
@@ -266,11 +366,11 @@ export const AdminDashboardPage: React.FC = () => {
 
         <div style={{ padding: '24px 16px', borderTop: '1px solid var(--overlay-light)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', marginBottom: '8px' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', fontWeight: 700, fontSize: '12px', flexShrink: 0 }}>AD</div>
+            <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', fontWeight: 700, fontSize: '12px', flexShrink: 0 }}>{userInitials}</div>
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>Admin User</div>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
               <div style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} /> Active
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} /> {ROLE_TRANSLATIONS[role] || 'Activo'}
               </div>
             </div>
           </div>
@@ -386,10 +486,10 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
           <div className="header-user-container" style={{ display: 'flex', alignItems: 'center', gap: '16px', flexShrink: 0 }}>
             <div className="header-user-text" style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>Nombre de Usuario</div>
-              <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--primary)', letterSpacing: '0.1em' }}>ADMIN</div>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
+              <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--accent)', letterSpacing: '0.1em' }}>{(ROLE_TRANSLATIONS[role] || role).toUpperCase()}</div>
             </div>
-            <div className="header-user-avatar" style={{ width: '38px', height: '38px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', fontWeight: 700, fontSize: '12px' }}>AD</div>
+            <div className="header-user-avatar" style={{ width: '38px', height: '38px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', fontWeight: 700, fontSize: '12px' }}>{userInitials}</div>
           </div>
         </header>
 
@@ -403,7 +503,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <div>
                   <div style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px' }}>DASHBOARD INSTITUCIONAL</div>
                   <h2 className="admin-hero-title" style={{ fontSize: '36px', fontWeight: 800, margin: 0, fontFamily: 'var(--font-title)', textTransform: 'uppercase', letterSpacing: '-0.02em', wordBreak: 'break-word' }}>
-                    Bienvenido, <span style={{ color: 'var(--primary)' }}>Instituto Peruano de Compliance</span>
+                    Bienvenido, <span style={{ color: 'var(--accent)' }}>Instituto Peruano de Compliance</span>
                   </h2>
                 </div>
                 <button onClick={() => { setSection('users'); setShowCreateUserModal(true); }} className="btn-primary" style={{ padding: '12px 24px', borderRadius: '8px', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -411,15 +511,41 @@ export const AdminDashboardPage: React.FC = () => {
                 </button>
               </div>
 
-
-
-              {/* KPI Cards */}
-              <div className="kpi-grid" style={{ marginBottom: '48px' }}>
+              {loadingDashboard ? (
+                <AdminDashboardSkeleton />
+              ) : (
+                <>
+                  {/* KPI Cards */}
+                  <div className="kpi-grid" style={{ marginBottom: '48px' }}>
                 {[
                   { label: 'Total Estudiantes', value: String(dbUsers.filter(u => u.role === 'STUDENT').length), badge: '0%', badgeColor: 'var(--text-muted)', icon: <UsersRound size={20} color="var(--text-muted)" />, iconBg: 'var(--overlay-light)' },
                   { label: 'Pagos Pendientes', value: String(dbPayments.filter(p => p.status === 'PENDIENTE').length), badge: '0%', badgeColor: 'var(--text-muted)', icon: <Clock size={20} color="var(--text-muted)" />, iconBg: 'var(--overlay-light)' },
                   { label: 'Cursos Activos', value: String(dbCourses.length), badge: '0%', badgeColor: 'var(--text-muted)', icon: <Book size={20} color="var(--text-muted)" />, iconBg: 'var(--overlay-light)' },
-                  { label: 'Ingresos del Mes', value: '$' + dbPayments.filter(p => p.status === 'APROBADO').reduce((sum, p) => sum + p.amount, 0).toLocaleString(), badge: '0%', badgeColor: 'var(--text-muted)', icon: <DollarSign size={20} color="var(--primary)" />, iconBg: 'rgba(0, 78, 187, 0.15)' },
+                  {
+                    label: 'Ingresos del Mes',
+                    value: (() => {
+                      const now = new Date();
+                      const monthlySum = dbPayments
+                        .filter(p => {
+                          if (p.status !== 'APROBADO') return false;
+                          const raw = p.date || p.createdAt || p.created_at;
+                          if (!raw) return true;
+                          const d = new Date(raw);
+                          return !isNaN(d.getTime()) && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+                        })
+                        .reduce((sum, p) => {
+                          const num = typeof p.amount === 'number'
+                            ? p.amount
+                            : Number.parseFloat(String(p.amount ?? 0).replace(/[^0-9.-]+/g, ''));
+                          return sum + (Number.isFinite(num) ? num : 0);
+                        }, 0);
+                      return 'S/ ' + monthlySum.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    })(),
+                    badge: new Date().toLocaleDateString('es-PE', { month: 'short', year: 'numeric' }).toUpperCase(),
+                    badgeColor: 'var(--accent)',
+                    icon: <DollarSign size={20} color="var(--accent)" />,
+                    iconBg: 'rgba(118, 192, 227, 0.15)',
+                  },
                 ].map((kpi, i) => (
                   <div key={i} className="glass-panel" style={{ padding: '24px', borderRadius: '16px', border: '1px solid var(--overlay-light)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
@@ -458,7 +584,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: 16 }}>
                     <div>
                       <h3 className="admin-section-heading" style={{ marginBottom: '4px' }}>Directorio de Usuarios</h3>
-                      <button onClick={() => setSection('users')} style={{ color: 'var(--primary)', fontSize: '12px', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: 0 }}>
+                      <button onClick={() => setSection('users')} style={{ color: 'var(--accent)', fontSize: '12px', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: 0 }}>
                         Ver directorio <ArrowUpRight size={14} />
                       </button>
                     </div>
@@ -541,7 +667,7 @@ export const AdminDashboardPage: React.FC = () => {
                           <thead>
                             <tr style={{ borderBottom: '1px solid var(--overlay-light)' }}>
                               {['USUARIO', 'ROL', 'ESTADO', 'ACCIONES'].map(h => (
-                                <th key={h} style={{ padding: '14px 24px', fontSize: '10px', color: 'var(--primary)', letterSpacing: '0.1em', fontWeight: 700 }}>{h}</th>
+                                <th key={h} style={{ padding: '14px 24px', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.1em', fontWeight: 700 }}>{h}</th>
                               ))}
                             </tr>
                           </thead>
@@ -866,41 +992,71 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
 
               </div>
+                </>
+              )}
             </>
           )}
 
           {/* ─── USUARIOS Y ROLES ─── */}
           {section === 'users' && (
-            <AdminUsersPage 
-              initialViewingUser={dashboardViewingUser} 
-              initialShowCreateModal={showCreateUserModal}
-              onCloseCreateModal={() => setShowCreateUserModal(false)}
-            />
-          )}
-
-          {/* ─── CREACIÓN DE CURSOS ─── */}
-          {section === 'courses' && !editingCourse && (
-            <AdminCoursesPage onEditCourse={(name) => setEditingCourse(name)} />
-          )}
-
-          {/* ─── COURSE EDITOR ─── */}
-          {section === 'courses' && editingCourse && (
-            <div className="admin-course-editor-wrapper">
-              <AdminCourseEditorPage
-                courseName={editingCourse}
-                onBack={() => setEditingCourse(null)}
+            <Suspense fallback={<AdminUsersSkeleton />}>
+              <AdminUsersPage 
+                initialViewingUser={dashboardViewingUser} 
+                initialShowCreateModal={showCreateUserModal}
+                onCloseCreateModal={() => setShowCreateUserModal(false)}
               />
+            </Suspense>
+          )}
+
+          {/* ─── BENEFICIOS Y CUPONES ─── */}
+          {section === 'benefits' && (
+            <Suspense fallback={<AdminCoursesSkeleton />}>
+              <AdminBenefitsPage />
+            </Suspense>
+          )}
+
+          {/* ─── CURSOS Y EVENTOS ─── */}
+          {(section === 'courses' || section === 'events') && !editingCourse && (
+            <Suspense fallback={<AdminCoursesSkeleton />}>
+              <AdminCoursesPage
+                initialFilterType={section === 'events' ? 'Eventos' : 'Cursos'}
+                onEditCourse={(name) => setEditingCourse(name)}
+              />
+            </Suspense>
+          )}
+
+          {/* ─── COURSE / EVENT EDITOR ─── */}
+          {(section === 'courses' || section === 'events') && editingCourse && (
+            <div className="admin-course-editor-wrapper">
+              <Suspense fallback={<AdminCoursesSkeleton />}>
+                <AdminCourseEditorPage
+                  courseName={editingCourse}
+                  onBack={() => setEditingCourse(null)}
+                />
+              </Suspense>
             </div>
           )}
 
           {/* ─── PAGOS ─── */}
-          {section === 'payments' && <AdminPaymentsPage initialOpenPaymentId={paymentsInitialOpenId} />}
+          {section === 'payments' && (
+            <Suspense fallback={<AdminPaymentsSkeleton />}>
+              <AdminPaymentsPage initialOpenPaymentId={paymentsInitialOpenId} />
+            </Suspense>
+          )}
 
           {/* ─── SETTINGS ─── */}
-          {section === 'settings' && <AdminSettingsPage />}
+          {section === 'settings' && (
+            <Suspense fallback={<AdminDashboardSkeleton />}>
+              <AdminSettingsPage />
+            </Suspense>
+          )}
 
           {/* ─── SUPPORT ─── */}
-          {section === 'support' && <AdminSupportPage />}
+          {section === 'support' && (
+            <Suspense fallback={<AdminDashboardSkeleton />}>
+              <AdminSupportPage />
+            </Suspense>
+          )}
 
         </div>
 
@@ -913,7 +1069,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div
           className="demo-badge"
           onClick={async () => {
-            if (window.confirm('¿Deseas reiniciar todos los datos de la de la demo? Esto restaurará la base de datos a su estado original y limpiará el almacenamiento local.')) {
+            if (window.confirm('¿Deseas reiniciar todos los datos de la demo? Esto restaurará la base de datos a su estado original y limpiará el almacenamiento local.')) {
               try {
                 await configService.resetDemo();
                 localStorage.removeItem('ipc_admin_notifications');
@@ -925,7 +1081,7 @@ export const AdminDashboardPage: React.FC = () => {
                   }
                 });
                 window.location.reload();
-              } catch (err) {
+              } catch {
                 alert('Error al reiniciar la base de datos de demostración.');
               }
             }

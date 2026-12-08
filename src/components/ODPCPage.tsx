@@ -13,65 +13,8 @@ import {
   Award, GraduationCap, TrendingUp, BarChart2, Clock
 } from 'lucide-react';
 import { CheckoutPage } from './CheckoutPage';
-
-const PaymentPendingBox: React.FC<{ submittedAt?: string }> = ({ submittedAt }) => {
-  const [timeLeft, setTimeLeft] = useState('');
-
-  useEffect(() => {
-    const calculateTime = () => {
-      const submittedDate = submittedAt ? new Date(submittedAt) : new Date();
-      const targetDate = new Date(submittedDate.getTime() + 24 * 60 * 60 * 1000);
-      const diff = targetDate.getTime() - Date.now();
-
-      if (diff <= 0) {
-        setTimeLeft('Activación en proceso...');
-        return;
-      }
-
-      const hours = Math.floor(diff / (1000 * 60 * 60));
-      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-      setTimeLeft(
-        `${hours.toString().padStart(2, '0')}:${minutes
-          .toString()
-          .padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
-      );
-    };
-
-    calculateTime();
-    const interval = setInterval(calculateTime, 1000);
-    return () => clearInterval(interval);
-  }, [submittedAt]);
-
-  return (
-    <div style={{
-      padding: '24px',
-      borderRadius: '16px',
-      backgroundColor: 'rgba(245, 158, 11, 0.06)',
-      border: '1px solid rgba(245, 158, 11, 0.25)',
-      color: '#f59e0b',
-      marginBottom: '24px',
-      boxShadow: '0 8px 32px rgba(245, 158, 11, 0.05)'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-        <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b', animation: 'pulse 2s infinite' }}></span>
-        <h4 style={{ margin: 0, fontWeight: 700, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Pago en Revisión
-        </h4>
-      </div>
-      <p style={{ margin: '0 0 16px 0', fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-        El administrador está validando su comprobante. Su acceso será habilitado automáticamente una vez procesado.
-      </p>
-      <div style={{ fontSize: '11px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
-        Tiempo máximo de activación
-      </div>
-      <div style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'monospace', color: '#f59e0b' }}>
-        {timeLeft}
-      </div>
-    </div>
-  );
-};
+import { PaymentPendingBox } from './PaymentPendingBox';
+import { getMergedCourses, resolveCoursePath } from '../types/courses';
 
 export const ODPCPage: React.FC = () => {
   const { user } = useAuth();
@@ -155,17 +98,14 @@ export const ODPCPage: React.FC = () => {
   };
   useEffect(() => {
     const loadCourseData = () => {
-      const saved = localStorage.getItem('ipc_courses');
-      if (saved) {
-        try {
-          const list = JSON.parse(saved);
-          const found = list.find((c: any) => c.id === 1 || c.title.toLowerCase().includes('ocpd') || c.title.toLowerCase().includes('datos personales'));
-          if (found) {
-            setCourseData(found);
-          }
-        } catch (e) {
-          console.error(e);
+      try {
+        const list = getMergedCourses();
+        const found = list.find(c => c.id === 1 || c.title.toLowerCase().includes('ocpd') || c.title.toLowerCase().includes('datos personales'));
+        if (found) {
+          setCourseData(found);
         }
+      } catch (e) {
+        console.error(e);
       }
     };
     loadCourseData();
@@ -218,6 +158,8 @@ export const ODPCPage: React.FC = () => {
       };
 
       checkAccess();
+      window.addEventListener('storage', checkAccess);
+      return () => window.removeEventListener('storage', checkAccess);
     }
   }, [user]);
 
@@ -260,20 +202,15 @@ export const ODPCPage: React.FC = () => {
       list = modules.map((m, idx) => {
         const numLessons = m.lessons || 3;
         const subModules = Array.from({ length: numLessons }, (_, sIdx) => {
-          let title = '';
-          if (idx === 1) {
-            const names = [
-              "Ámbito de Aplicación",
-              "Principios Rectores",
-              "Flujos de Tratamiento",
-              "Banco de Datos Personales",
-              "Seguridad de la Información",
-              "Fiscalización ANPD"
-            ];
-            title = names[sIdx] || `Lección ${idx + 1}.${sIdx + 1}`;
-          } else {
-            title = `Lección ${idx + 1}.${sIdx + 1}`;
-          }
+          const names = [
+            "Ámbito de Aplicación",
+            "Principios Rectores",
+            "Flujos de Tratamiento",
+            "Banco de Datos Personales",
+            "Seguridad de la Información",
+            "Fiscalización ANPD"
+          ];
+          const title = idx === 1 ? (names[sIdx] || `Lección ${idx + 1}.${sIdx + 1}`) : `Lección ${idx + 1}.${sIdx + 1}`;
           return {
             id: sIdx + 1,
             title: title,
@@ -330,41 +267,22 @@ export const ODPCPage: React.FC = () => {
   ];
 
   const otrosCursos = useMemo(() => {
-    const saved = localStorage.getItem('ipc_courses');
-    let list: any[] = [];
-    try {
-      list = saved ? JSON.parse(saved) : [];
-    } catch {
-      list = [];
-    }
-    if (list.length === 0) {
-      list = [
-        { id: 1, title: 'Certificación Oficial en OCPD: Protección de Datos Personales', status: 'Publicado', price: 'S/ 750', isComingSoon: false },
-        { id: 2, title: 'Especialista en Compliance', status: 'Publicado', price: 'S/ 890', isComingSoon: false },
-        { id: 3, title: 'Derecho Institucional y Gobierno Corporativo', status: 'Publicado', price: 'S/ 820', isComingSoon: true }
-      ];
-    }
+    void courseData;
+    const list = getMergedCourses();
 
     return list
-      .filter((c: any) => c.status === 'Publicado')
-      .filter((c: any) => {
+      .filter(c => c.status === 'Publicado')
+      .filter(c => {
         if (c.id === 1) return false;
         if (c.title.toLowerCase().includes('ocpd') || c.title.toLowerCase().includes('datos personales')) return false;
         return true;
       })
-      .map((c: any) => {
+      .map(c => {
         let priceStr = c.price;
         if (priceStr && !String(priceStr).startsWith('S/') && !String(priceStr).startsWith('$')) {
           priceStr = `S/ ${priceStr}`;
         }
         if (!priceStr) priceStr = 'S/ 750';
-
-        let path = '';
-        if (c.title.toLowerCase().includes('compliance')) {
-          path = '/cursos/compliance';
-        } else {
-          path = `/cursos/${c.id}`;
-        }
 
         return {
           id: c.id,
@@ -373,7 +291,7 @@ export const ODPCPage: React.FC = () => {
           price: priceStr,
           thumbnail: c.thumbnail,
           isComingSoon: !!c.isComingSoon,
-          path: path
+          path: resolveCoursePath(c)
         };
       });
   }, [courseData]);
@@ -513,15 +431,13 @@ export const ODPCPage: React.FC = () => {
                 </h3>
                 <div className="course-benefits-grid">
                   {(() => {
-                    let activeTopics = [];
+                    let parsedTopics: any[] = [];
                     try {
-                      activeTopics = courseData?.topicsJson ? JSON.parse(courseData.topicsJson) : [];
-                    } catch (e) {
-                      activeTopics = [];
+                      parsedTopics = courseData?.topicsJson ? JSON.parse(courseData.topicsJson) : [];
+                    } catch {
+                      parsedTopics = [];
                     }
-                    if (activeTopics.length === 0) {
-                      activeTopics = benefits;
-                    }
+                    const activeTopics = parsedTopics.length > 0 ? parsedTopics : benefits;
                     
                     const getIcon = (iconName: string) => {
                       switch (iconName) {

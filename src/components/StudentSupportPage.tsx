@@ -87,7 +87,8 @@ export const StudentSupportPage: React.FC = () => {
 
       if (method === 'whatsapp') {
         const body = `*Soporte: ${subject}*\n\nRevisa el reporte completo y la captura aquí:\n${ticketUrl}`;
-        window.open(`https://wa.me/51913330912?text=${encodeURIComponent(body)}`, '_blank');
+        const win = window.open(`https://wa.me/51913330912?text=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer');
+        if (win) win.opener = null;
       } else {
         const body = `Revisa el reporte completo y la captura aquí:\n${ticketUrl}`;
         window.location.href = `mailto:soporte@ipc.edu.pe?subject=Soporte: ${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

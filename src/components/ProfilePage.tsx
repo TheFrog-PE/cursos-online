@@ -332,7 +332,7 @@ export const ProfilePage: React.FC = () => {
                   <div>
                     <label style={labelStyle}>CONTRASEÑA ACTUAL</label>
                     <div style={{ position: 'relative' }}>
-                      <input type={showPassword ? "text" : "password"} defaultValue="password123" style={inputStyle} />
+                      <input type={showPassword ? "text" : "password"} placeholder="••••••••••••" style={inputStyle} />
                       <button onClick={() => setShowPassword(!showPassword)} style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
                         {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                       </button>
@@ -371,7 +371,7 @@ export const ProfilePage: React.FC = () => {
               </div>
 
               {/* Support Card */}
-              <div className="glass-panel" style={{ padding: 'clamp(20px, 4vw, 32px)', borderRadius: '16px', border: '1px solid rgba(0, 78, 187, )' }}>
+              <div className="glass-panel" style={{ padding: 'clamp(20px, 4vw, 32px)', borderRadius: '16px', border: '1px solid rgba(0, 78, 187, 0.35)' }}>
                 <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 16px 0' }}>Contacta con SOPORTE</h4>
                 <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '24px' }}>
                   ¿Tienes problemas con tu perfil de usuario? Nuestros analistas están disponibles 24/7 para la conciliación de cuentas.

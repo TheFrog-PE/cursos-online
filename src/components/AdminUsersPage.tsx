@@ -28,6 +28,7 @@ import { USERS } from '../types/users';
 import type { User } from '../types/users';
 import { demoService, authService } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import { AdminUsersSkeleton } from './AdminUsersSkeleton';
 
 interface AdminUsersPageProps {
   initialViewingUser?: User | null;
@@ -71,7 +72,7 @@ function getUserAvatar(user: any): string | null {
 
 const roleBadgeStyle = (role: User['role']): React.CSSProperties => {
   const map: Record<User['role'], React.CSSProperties> = {
-    EDITOR:  { backgroundColor: 'rgba(0, 78, 187, )',  color: 'var(--primary)' },
+    EDITOR:  { backgroundColor: 'rgba(0, 78, 187, 0.15)',  color: 'var(--primary)' },
     STUDENT: { backgroundColor: 'rgba(59,130,246,0.12)', color: '#60a5fa'        },
     ADMIN:   { backgroundColor: 'rgba(168,85,247,0.12)', color: '#c084fc'        },
   };
@@ -300,28 +301,32 @@ function ActionMenu({ user, onViewProfile, onEditProfile, onDeactivate, onActiva
   );
 }
 
-/* ── Create User Modal ── */
-interface CreateUserModalProps {
-  onClose: () => void;
+/* ── Create User Side Panel (Inline, No Modal Popup) ── */
+interface CreateUserPanelProps {
+  focusTrigger?: number;
   onCreateSuccess?: (newUser: any) => void;
 }
 
-function CreateUserModal({ onClose, onCreateSuccess }: CreateUserModalProps) {
+function CreateUserSidePanel({ focusTrigger = 0, onCreateSuccess }: CreateUserPanelProps) {
   const { isDemoMode } = useAuth();
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const [highlighted, setHighlighted] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
-  const [selectedRole, setSelectedRole] = useState<'STUDENT' | 'EDITOR' | 'ADMIN'>('ADMIN');
+  const [selectedRole, setSelectedRole] = useState<'STUDENT' | 'EDITOR' | 'ADMIN'>('STUDENT');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{ email: string; password_temp: string; role: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const overlayStyle: React.CSSProperties = {
-    position: 'fixed', inset: 0,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    backdropFilter: 'blur(6px)',
-    zIndex: 200,
-    display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-  };
+  useEffect(() => {
+    if (focusTrigger > 0) {
+      nameInputRef.current?.focus();
+      setHighlighted(true);
+      const t = window.setTimeout(() => setHighlighted(false), 1200);
+      return () => window.clearTimeout(t);
+    }
+  }, [focusTrigger]);
 
   const inputWrapStyle: React.CSSProperties = {
     position: 'relative', width: '100%',
@@ -331,34 +336,48 @@ function CreateUserModal({ onClose, onCreateSuccess }: CreateUserModalProps) {
     width: '100%', boxSizing: 'border-box',
     backgroundColor: 'var(--overlay-light)',
     border: '1px solid var(--overlay-medium)',
-    borderRadius: 10, color: 'var(--text-main)', fontSize: 14,
-    padding: '12px 14px 12px 42px', outline: 'none',
+    borderRadius: 10, color: 'var(--text-main)', fontSize: 13,
+    padding: '11px 14px 11px 40px', outline: 'none',
   };
 
   const labelStyle: React.CSSProperties = {
     display: 'block', fontSize: 10, color: 'var(--text-dim)',
-    marginBottom: 8, letterSpacing: '0.12em', fontWeight: 700,
+    marginBottom: 7, letterSpacing: '0.12em', fontWeight: 700,
   };
 
   const roles: { key: 'STUDENT' | 'EDITOR' | 'ADMIN'; label: string; icon: React.ReactNode }[] = [
-    { key: 'STUDENT', label: 'ESTUDIANTE', icon: <GraduationCap size={20} /> },
-    { key: 'EDITOR',  label: 'EDITOR',     icon: <Edit2 size={20} /> },
-    { key: 'ADMIN',   label: 'ADMINISTRADOR',      icon: <Shield size={20} /> },
+    { key: 'STUDENT', label: 'ESTUDIANTE', icon: <GraduationCap size={18} /> },
+    { key: 'EDITOR',  label: 'EDITOR',     icon: <Edit2 size={18} /> },
+    { key: 'ADMIN',   label: 'ADMIN',      icon: <Shield size={18} /> },
   ];
 
+  const resetForm = () => {
+    setForm({ name: '', email: '', password: '' });
+    setSelectedRole('STUDENT');
+    setError(null);
+    setSuccessMsg(null);
+    setSuccessData(null);
+  };
+
   const handleCreate = async () => {
-    if (!form.name || !form.email) {
-      setError('El nombre y el email son obligatorios.');
+    if (!form.name.trim() || !form.email.trim()) {
+      setError('El nombre y el correo electrónico son obligatorios.');
+      return;
+    }
+    if (!isDemoMode && form.password.trim().length < 6) {
+      setError('La contraseña debe tener al menos 6 caracteres.');
       return;
     }
 
-    if (isDemoMode) {
-      setIsLoading(true);
-      setError(null);
-      try {
+    setIsLoading(true);
+    setError(null);
+    setSuccessMsg(null);
+
+    try {
+      if (isDemoMode) {
         const res = await demoService.createDemoUser({
-          name: form.name,
-          email: form.email,
+          name: form.name.trim(),
+          email: form.email.trim(),
           role: selectedRole
         });
         setSuccessData({
@@ -366,166 +385,170 @@ function CreateUserModal({ onClose, onCreateSuccess }: CreateUserModalProps) {
           password_temp: res.user.password_temp,
           role: res.user.role
         });
-        if (onCreateSuccess) {
-          onCreateSuccess({
-            id: res.user.id || Date.now(),
-            name: form.name,
-            email: form.email,
-            role: selectedRole,
-            status: 'Activo',
-            avatarUrl: undefined,
-            lastActivity: 'Ahora mismo'
-          });
-        }
-      } catch (err: any) {
-        setError(err.response?.data?.error || 'Error al crear el usuario de demostración.');
-      } finally {
-        setIsLoading(false);
-      }
-    } else {
-      if (onCreateSuccess) {
-        onCreateSuccess({
-          id: Date.now(),
-          name: form.name,
-          email: form.email,
+        onCreateSuccess?.({
+          id: res.user.id || Date.now(),
+          name: form.name.trim(),
+          email: form.email.trim(),
           role: selectedRole,
           status: 'Activo',
           avatarUrl: undefined,
           lastActivity: 'Ahora mismo'
         });
+      } else {
+        const regRes = await authService.register({
+          name: form.name.trim(),
+          email: form.email.trim(),
+          password: form.password,
+          role: selectedRole,
+        });
+        onCreateSuccess?.({
+          id: regRes.user?.id || Date.now(),
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          role: selectedRole,
+          status: 'Activo',
+          avatarUrl: undefined,
+          lastActivity: 'Ahora mismo'
+        });
+        setForm({ name: '', email: '', password: '' });
+        setSuccessMsg(`Usuario ${form.name.trim()} creado y habilitado.`);
       }
-      onClose();
+    } catch (err: any) {
+      setError(err.response?.data?.error || err.message || 'Error al crear el usuario.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
   return (
-    <div style={overlayStyle} onClick={(e) => { if (e.target === e.currentTarget && !isLoading) onClose(); }}>
-      <div style={{
-        backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)',
-        borderRadius: 20, padding: '32px', width: '100%', maxWidth: 520,
-        boxShadow: '0 32px 80px rgba(0,0,0,0.7)', position: 'relative',
-      }}>
-        {/* Header */}
-        <div style={{ marginBottom: 28 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text-main)', fontFamily: 'var(--font-title)' }}>
-                {successData ? 'Credenciales Temporales' : 'Agregar Nuevo Usuario'}
-              </h2>
-              <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
-                {successData ? 'Copie los datos de acceso del usuario demo creado.' : 'Configure los parámetros de identidad y acceso.'}
-              </p>
+    <aside
+      className="glass-panel admin-users-side-panel"
+      style={{
+        backgroundColor: 'var(--bg-card)',
+        border: highlighted ? '1px solid var(--primary)' : '1px solid var(--border-color)',
+        boxShadow: highlighted ? '0 0 24px rgba(0, 78, 187, 0.3)' : undefined,
+        borderRadius: 16,
+        padding: '24px',
+        transition: 'border-color 0.25s ease, box-shadow 0.25s ease',
+      }}
+    >
+      <div style={{ marginBottom: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: 'rgba(0, 78, 187, 0.15)', border: '1px solid rgba(0, 78, 187, 0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', flexShrink: 0 }}>
+            <UserPlus size={16} />
+          </div>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-main)', fontFamily: 'var(--font-title)', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+            {successData ? 'Credenciales Temporales' : 'Agregar Nuevo Usuario'}
+          </h2>
+        </div>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
+          {successData ? 'Copie los datos de acceso del usuario demo creado.' : 'Configure los parámetros de identidad y acceso.'}
+        </p>
+      </div>
+
+      {error && (
+        <div style={{ padding: '10px 12px', backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 10, color: '#ef4444', fontSize: 12, marginBottom: 16 }}>
+          {error}
+        </div>
+      )}
+
+      {successMsg && (
+        <div style={{ padding: '10px 12px', backgroundColor: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: 10, color: '#4ade80', fontSize: 12, fontWeight: 600, marginBottom: 16 }}>
+          ✓ {successMsg}
+        </div>
+      )}
+
+      {successData ? (
+        <div>
+          <div style={{ backgroundColor: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.2)', borderRadius: '12px', padding: '16px', marginBottom: '20px' }}>
+            <h4 style={{ fontSize: '13px', fontWeight: 700, color: '#22c55e', margin: '0 0 10px 0' }}>✓ Usuario Creado Exitosamente</h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', color: 'var(--text-main)', fontFamily: 'monospace', backgroundColor: 'var(--bg-card-alt)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+              <div><strong>Email:</strong> {successData.email}</div>
+              <div><strong>Contraseña:</strong> {successData.password_temp}</div>
+              <div><strong>Rol:</strong> {ROLE_TRANSLATIONS[successData.role] || successData.role}</div>
             </div>
-            {!isLoading && (
-              <button onClick={onClose} style={{ background: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: 8, color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 30, height: 30, flexShrink: 0 }}>
-                <X size={15} />
-              </button>
-            )}
+          </div>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(`Email: ${successData.email}\nContraseña: ${successData.password_temp}\nRol: ${ROLE_TRANSLATIONS[successData.role] || successData.role}`);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }}
+              style={{ flex: 1, padding: '11px', borderRadius: 10, backgroundColor: 'var(--primary)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+            >
+              {copied ? '¡Copiado!' : 'Copiar Credenciales'}
+            </button>
+            <button type="button" onClick={resetForm} style={{ padding: '11px 14px', borderRadius: 10, backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', color: 'var(--text-muted)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              Nuevo
+            </button>
           </div>
         </div>
-
-        {error && (
-          <div style={{ padding: '10px 14px', backgroundColor: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 10, color: '#ef4444', fontSize: 13, marginBottom: 20 }}>
-            {error}
-          </div>
-        )}
-
-        {successData ? (
-          <div>
-            <div style={{ backgroundColor: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.2)', borderRadius: '12px', padding: '20px', marginBottom: '24px' }}>
-              <h4 style={{ fontSize: '14px', fontWeight: 700, color: '#22c55e', margin: '0 0 12px 0' }}>✓ Usuario Creado Exitosamente</h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px', color: 'var(--text-main)', fontFamily: 'monospace', backgroundColor: 'var(--bg-card-alt)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                <div><strong>Email:</strong> {successData.email}</div>
-                <div><strong>Contraseña:</strong> {successData.password_temp}</div>
-                <div><strong>Rol:</strong> {ROLE_TRANSLATIONS[successData.role] || successData.role}</div>
+      ) : (
+        <>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div>
+              <label style={labelStyle}>NOMBRE COMPLETO</label>
+              <div style={inputWrapStyle}>
+                <UserIcon size={15} style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+                <input ref={nameInputRef} type="text" placeholder="Ej. Julian Casablancas" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} style={inputStyle} />
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(`Email: ${successData.email}\nContraseña: ${successData.password_temp}\nRol: ${ROLE_TRANSLATIONS[successData.role] || successData.role}`);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                }}
-                style={{ flex: 1, padding: '12px', borderRadius: 10, backgroundColor: 'var(--primary)', color: '#fff', border: 'none', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
-              >
-                {copied ? '¡Copiado!' : 'Copiar Credenciales'}
-              </button>
-              <button onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: 10, backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', color: 'var(--text-muted)', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-                Cerrar
-              </button>
+
+            <div>
+              <label style={labelStyle}>CORREO ELECTRÓNICO</label>
+              <div style={inputWrapStyle}>
+                <Mail size={15} style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+                <input type="email" placeholder="julian@ipdcompliance.com" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} style={inputStyle} />
+              </div>
             </div>
-          </div>
-        ) : (
-          <>
-            {/* Fields */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              {/* Name */}
+
+            {!isDemoMode && (
               <div>
-                <label style={labelStyle}>NOMBRE COMPLETO</label>
+                <label style={labelStyle}>CONTRASEÑA</label>
                 <div style={inputWrapStyle}>
-                  <UserIcon size={15} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
-                  <input type="text" placeholder="Ej. Julian Casablancas" value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} style={inputStyle} />
+                  <input type="password" placeholder="Mínimo 6 caracteres" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} style={{ ...inputStyle, paddingLeft: 14 }} />
                 </div>
               </div>
+            )}
 
-              {/* Email */}
-              <div>
-                <label style={labelStyle}>CORREO ELECTRÓNICO</label>
-                <div style={inputWrapStyle}>
-                  <Mail size={15} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
-                  <input type="email" placeholder="julian@apex.finance" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} style={inputStyle} />
-                </div>
-              </div>
-
-              {/* Password */}
-              {!isDemoMode && (
-                <div>
-                  <label style={labelStyle}>CONTRASEÑA</label>
-                  <div style={inputWrapStyle}>
-                    <input type="password" placeholder="••••••••••••" value={form.password} onChange={e => setForm(p => ({ ...p, password: e.target.value }))} style={{ ...inputStyle, paddingLeft: 14 }} />
-                  </div>
-                </div>
-              )}
-
-              {/* Role selector */}
-              <div>
-                <label style={labelStyle}>ASIGNAR ROL INSTITUCIONAL</label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-                  {roles.map(r => (
-                    <button
-                      key={r.key}
-                      onClick={() => setSelectedRole(r.key)}
-                      style={{
-                        padding: '16px 8px', borderRadius: 10, cursor: 'pointer',
-                        border: selectedRole === r.key ? '1.5px solid var(--primary)' : '1.5px solid var(--overlay-medium)',
-                        backgroundColor: selectedRole === r.key ? 'var(--primary)' : 'var(--overlay-light)',
-                        color: selectedRole === r.key ? '#ffffff' : 'var(--text-muted)',
-                        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
-                        fontSize: 11, fontWeight: 700, letterSpacing: '0.08em', transition: 'all 0.15s',
-                      }}
-                    >
-                      {r.icon}
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
+            <div>
+              <label style={labelStyle}>ASIGNAR ROL INSTITUCIONAL</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                {roles.map(r => (
+                  <button
+                    key={r.key}
+                    type="button"
+                    onClick={() => setSelectedRole(r.key)}
+                    style={{
+                      padding: '13px 6px', borderRadius: 10, cursor: 'pointer',
+                      border: selectedRole === r.key ? '1.5px solid var(--primary)' : '1.5px solid var(--overlay-medium)',
+                      backgroundColor: selectedRole === r.key ? 'var(--primary)' : 'var(--overlay-light)',
+                      color: selectedRole === r.key ? '#ffffff' : 'var(--text-muted)',
+                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+                      fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', transition: 'all 0.15s',
+                    }}
+                  >
+                    {r.icon}
+                    {r.label}
+                  </button>
+                ))}
               </div>
             </div>
+          </div>
 
-            {/* Actions */}
-            <div style={{ display: 'flex', gap: 12, marginTop: 28 }}>
-              <button onClick={onClose} disabled={isLoading} style={{ flex: 1, padding: '12px', borderRadius: 10, backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', color: 'var(--text-muted)', fontSize: 14, fontWeight: 600, cursor: 'pointer', opacity: isLoading ? 0.7 : 1 }}>
-                Cancelar
-              </button>
-              <button onClick={handleCreate} disabled={isLoading} className="btn-primary" style={{ flex: 1, padding: '12px', borderRadius: 10, fontSize: 14, fontWeight: 700, justifyContent: 'center', opacity: isLoading ? 0.7 : 1 }}>
-                {isLoading ? 'Creando...' : 'Crear Usuario'}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+          <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
+            <button type="button" onClick={resetForm} disabled={isLoading} style={{ padding: '11px 16px', borderRadius: 10, backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', color: 'var(--text-muted)', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: isLoading ? 0.7 : 1 }}>
+              Limpiar
+            </button>
+            <button type="button" onClick={handleCreate} disabled={isLoading} className="btn-primary" style={{ flex: 1, padding: '11px', borderRadius: 10, fontSize: 13, fontWeight: 700, justifyContent: 'center', opacity: isLoading ? 0.7 : 1 }}>
+              {isLoading ? 'Creando...' : 'Crear Usuario'}
+            </button>
+          </div>
+        </>
+      )}
+    </aside>
   );
 }
 
@@ -660,7 +683,7 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
 
           <div style={{ paddingTop: 4 }}>
             {/* ID badge */}
-            <div style={{ display: 'inline-flex', alignItems: 'center', backgroundColor: 'rgba(0, 78, 187, )', border: '1px solid rgba(0, 78, 187, )', color: 'var(--primary)', padding: '3px 10px', borderRadius: 20, fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 10 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', backgroundColor: 'rgba(0, 78, 187, 0.12)', border: '1px solid rgba(0, 78, 187, 0.35)', color: 'var(--primary)', padding: '3px 10px', borderRadius: 20, fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 10 }}>
               ID: {idCode}
             </div>
             <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-main)', lineHeight: 1.2 }}>{editName}</h2>
@@ -808,7 +831,7 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {profile.courses.map((course, i) => (
                     <div key={i} style={{ backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: 10, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <div style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: 'rgba(0, 78, 187, )', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <div style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: 'rgba(0, 78, 187, 0.12)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <BookOpen size={18} color="var(--primary)" />
                       </div>
                       <div style={{ flexGrow: 1, minWidth: 0 }}>
@@ -889,14 +912,16 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
   const [statusFilter, setStatusFilter] = useState('Cualquier Estado');
   const [searchText, setSearchText]     = useState('');
   const [currentPage, setCurrentPage]   = useState(1);
-  const [showModal, setShowModal]       = useState(initialShowCreateModal);
+  const [focusCreateTrigger, setFocusCreateTrigger] = useState(initialShowCreateModal ? 1 : 0);
 
   useEffect(() => {
     if (initialShowCreateModal) {
-      setShowModal(true);
+      setFocusCreateTrigger(t => t + 1);
+      onCloseCreateModal?.();
     }
-  }, [initialShowCreateModal]);
+  }, [initialShowCreateModal, onCloseCreateModal]);
   const [users, setUsers]               = useState<User[]>(USERS);
+  const [usersLoading, setUsersLoading] = useState(true);
   const [viewingUser, setViewingUser]   = useState<User | null>(initialViewingUser);
   const [isModalEditMode, setIsModalEditMode] = useState(false);
   const [confirmDeactivateUserId, setConfirmDeactivateUserId] = useState<number | null>(null);
@@ -906,6 +931,7 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
 
   useEffect(() => {
     const fetchUsers = async () => {
+      setUsersLoading(true);
       try {
         const res = await authService.getUsers();
         const mapped = (res.users || []).map((u: any) => ({
@@ -916,6 +942,8 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
         setUsers(mapped);
       } catch (err) {
         console.error('Error loading users:', err);
+      } finally {
+        setUsersLoading(false);
       }
     };
     fetchUsers();
@@ -1047,7 +1075,7 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
             onFocus={e => {
               e.target.style.borderColor = 'var(--primary)';
               e.target.style.backgroundColor = 'var(--overlay-light)';
-              e.target.style.boxShadow = '0 0 0 2px rgba(0, 78, 187, )';
+              e.target.style.boxShadow = '0 0 0 2px rgba(0, 78, 187, 0.25)';
             }}
             onBlur={e => {
               e.target.style.borderColor = 'var(--overlay-light)';
@@ -1104,9 +1132,9 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
           </button>
         </div>
 
-        {/* Crear Perfil */}
+        {/* Enfocar formulario lateral */}
         <button
-          onClick={() => setShowModal(true)}
+          onClick={() => setFocusCreateTrigger(t => t + 1)}
           className="btn-primary"
           style={{
             display: 'flex',
@@ -1123,6 +1151,8 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
         </button>
       </div>
 
+      {/* ── Split Layout: Lista de Usuarios + Formulario Lateral Visible ── */}
+      <div className="admin-users-split-layout">
       {/* ── Table ── */}
       <div
         className="glass-panel"
@@ -1130,9 +1160,14 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
           border: '1px solid var(--overlay-light)',
           borderRadius: 16,
           overflow: 'hidden',
+          minWidth: 0,
         }}
       >
-        {viewType === 'list' ? (
+        {usersLoading ? (
+          <AdminUsersSkeleton viewType={viewType} />
+        ) : (
+          <>
+            {viewType === 'list' ? (
           <div className="table-scroll-wrap" style={{ overflow: 'auto' }}>
             <table className="admin-users-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
@@ -1521,31 +1556,30 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
             </PaginationBtn>
           </div>
         </div>
+          </>
+        )}
       </div>
 
-      {/* ── Modals ── */}
-      {showModal && (
-        <CreateUserModal
-          onClose={() => {
-            setShowModal(false);
-            if (onCloseCreateModal) onCloseCreateModal();
-          }}
-          onCreateSuccess={(newUser) => {
-            setUsers((prev) => [
-              ...prev,
-              {
-                id: newUser.id,
-                name: newUser.name,
-                email: newUser.email,
-                role: newUser.role,
-                status: newUser.status || 'Activo',
-                avatarUrl: newUser.avatarUrl,
-                lastActivity: newUser.lastActivity || 'Ahora mismo'
-              }
-            ]);
-          }}
-        />
-      )}
+      <CreateUserSidePanel
+        focusTrigger={focusCreateTrigger}
+        onCreateSuccess={(newUser) => {
+          setUsers((prev) => [
+            ...prev,
+            {
+              id: newUser.id,
+              name: newUser.name,
+              email: newUser.email,
+              role: newUser.role,
+              status: newUser.status || 'Activo',
+              avatarUrl: newUser.avatarUrl,
+              lastActivity: newUser.lastActivity || 'Ahora mismo'
+            }
+          ]);
+        }}
+      />
+      </div>
+
+      {/* ── Detail View ── */}
       {viewingUser && (
         <UserProfileModal
           user={viewingUser}

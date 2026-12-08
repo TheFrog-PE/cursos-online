@@ -1,8 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { Search, X, Home, BookOpen, GraduationCap, Keyboard, User, HelpCircle, ArrowUpRight, DollarSign } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Search, X, Home, User, HelpCircle, ArrowUpRight, DollarSign, Video, Award, Tag, Calendar, ExternalLink } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { configService } from '../services/api';
+import { getMergedCourses } from '../types/courses';
+import { communityService } from '../services/communityService';
+import { openSafeExternalUrl } from '../utils/security';
 
 interface StudentHeaderProps {
   onMenuClick?: () => void;
@@ -18,24 +21,50 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
   const [isSearchingMobile, setIsSearchingMobile] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(localStorage.getItem('user_avatar') || null);
 
+  const [catalogVersion, setCatalogVersion] = useState(0);
+
   useEffect(() => {
     const handleStorageChange = () => {
       setAvatar(localStorage.getItem('user_avatar') || null);
+      setCatalogVersion(v => v + 1);
     };
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
-  const searchItems = [
-    { label: 'Inicio - Dashboard Principal', action: () => navigate('/dashboard'), type: 'sección', icon: <Home size={14} /> },
-    { label: 'Especialista en Compliance - Programa Activo', action: () => navigate('/cursos/compliance'), type: 'curso', icon: <BookOpen size={14} /> },
-    { label: 'Certificación Oficial en OCPD: Protección de Datos Personales - Programa Activo', action: () => navigate('/cursos/odpc'), type: 'curso', icon: <GraduationCap size={14} /> },
-    { label: 'Derecho Institucional y Gobierno Corporativo - Próximamente', action: () => {}, type: 'curso', icon: <GraduationCap size={14} /> },
-    { label: 'Práctica de Mecanografía', action: () => navigate('/mecanografia'), type: 'sección', icon: <Keyboard size={14} /> },
-    { label: 'Mi Perfil de Usuario', action: () => navigate('/perfil'), type: 'sección', icon: <User size={14} /> },
-    { label: 'Soporte Técnico y Ayuda', action: () => navigate('/soporte'), type: 'sección', icon: <HelpCircle size={14} /> },
-    { label: 'Mis Pagos - Historial', action: () => navigate('/pagos'), type: 'sección', icon: <DollarSign size={14} /> },
-  ];
+  const searchItems = useMemo(() => {
+    void catalogVersion;
+    const publishedEvents = getMergedCourses().filter(c => c.status === 'Publicado' && c.itemType === 'event');
+    const activeBenefits = communityService.getBenefits().filter(b => b.status === 'Activo');
+    const lexeduUrl = communityService.getLexeduUrl();
+
+    const eventEntries = publishedEvents.map(ev => ({
+      label: ev.title,
+      action: () => navigate('/eventos'),
+      type: 'evento',
+      icon: <Video size={14} />,
+    }));
+
+    const benefitEntries = activeBenefits.map(b => ({
+      label: `${b.discountLabel} • ${b.title} (${b.couponCode})`,
+      action: () => navigate('/beneficios'),
+      type: 'beneficio',
+      icon: <Tag size={14} />,
+    }));
+
+    return [
+      { label: 'Inicio - Intranet de Miembros', action: () => navigate('/dashboard'), type: 'sección', icon: <Home size={14} /> },
+      { label: 'Beneficios y Cupones de Descuento', action: () => navigate('/beneficios'), type: 'sección', icon: <Tag size={14} /> },
+      { label: 'Calendario de Próximos Eventos', action: () => navigate('/eventos'), type: 'sección', icon: <Calendar size={14} /> },
+      { label: 'Ir al Campus LEXEDU (Clases en Video)', action: () => openSafeExternalUrl(lexeduUrl), type: 'sección', icon: <ExternalLink size={14} /> },
+      ...benefitEntries,
+      ...eventEntries,
+      { label: 'Mis Certificados', action: () => navigate('/certificados'), type: 'sección', icon: <Award size={14} /> },
+      { label: 'Mi Perfil de Usuario', action: () => navigate('/perfil'), type: 'sección', icon: <User size={14} /> },
+      { label: 'Soporte Técnico y Ayuda', action: () => navigate('/soporte'), type: 'sección', icon: <HelpCircle size={14} /> },
+      { label: 'Mis Pagos - Historial', action: () => navigate('/pagos'), type: 'sección', icon: <DollarSign size={14} /> },
+    ];
+  }, [catalogVersion, navigate]);
 
   const filteredSearch = searchItems.filter(item =>
     item.label.toLowerCase().includes(searchValue.toLowerCase())
@@ -86,18 +115,18 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
               transition: 'all 0.2s'
             }}
             onMouseEnter={e => {
-              e.currentTarget.style.backgroundColor = 'rgba(0, 78, 187, )';
+              e.currentTarget.style.backgroundColor = 'rgba(0, 78, 187, 0.12)';
             }}
             onMouseLeave={e => {
               e.currentTarget.style.backgroundColor = 'transparent';
             }}
           >
-            <div style={{ color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <div style={{ color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               {item.icon}
             </div>
             <div style={{ flexGrow: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               <span style={{ opacity: 0.7, marginRight: '4px' }}>
-                {item.type === 'sección' ? 'Ir a:' : 'Curso:'}
+                {item.type === 'sección' ? 'Ir a:' : item.type === 'evento' ? 'Evento:' : item.type === 'beneficio' ? 'Cupón:' : 'Curso:'}
               </span>
               <span style={{ fontWeight: 600 }}>{item.label}</span>
             </div>
@@ -119,7 +148,7 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
         {isSearchingMobile ? (
           /* Mobile Search Mode Header */
           <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: '12px', position: 'relative' }}>
-            <Search size={18} color="var(--primary)" />
+            <Search size={18} color="var(--accent)" />
             <input
               type="text"
               autoFocus
@@ -191,14 +220,14 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
                   <span style={{ display: 'block', width: '20px', height: '2px', backgroundColor: 'var(--text-main)', borderRadius: '2px' }} />
                   <span style={{ display: 'block', width: '20px', height: '2px', backgroundColor: 'var(--text-main)', borderRadius: '2px' }} />
                 </button>
-                <span className="mobile-drawer-brand-txt" style={{ fontFamily: 'var(--font-title)', fontWeight: 800, color: 'var(--primary)', fontSize: '18px', display: 'none' }}>
+                <span className="mobile-drawer-brand-txt" style={{ fontFamily: 'var(--font-title)', fontWeight: 800, color: 'var(--accent)', fontSize: '18px', display: 'none' }}>
                   Instituto Peruano de Compliance
                 </span>
               </div>
 
               {/* Desktop Search input block */}
               <div className="desktop-only-search" style={{ position: 'relative', width: '380px', maxWidth: '100%' }}>
-                <Search size={15} color={isFocused ? 'var(--primary)' : 'var(--text-muted)'} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', transition: 'color 0.2s' }} />
+                <Search size={15} color={isFocused ? 'var(--accent)' : 'var(--text-muted)'} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', transition: 'color 0.2s' }} />
                 <input
                   type="text"
                   placeholder="Buscar en el portal (Ej. cursos, lecciones)..."
@@ -209,14 +238,14 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
                   style={{
                     width: '100%',
                     backgroundColor: 'var(--overlay-light)',
-                    border: `1px solid ${isFocused ? 'var(--primary)' : 'var(--overlay-light)'}`,
+                    border: `1px solid ${isFocused ? 'var(--accent)' : 'var(--overlay-light)'}`,
                     borderRadius: '9999px',
                     padding: '10px 14px 10px 42px',
                     color: 'var(--text-main)',
                     fontSize: '13px',
                     outline: 'none',
                     transition: 'all 0.2s ease',
-                    boxShadow: isFocused ? '0 0 0 2px rgba(0, 78, 187, )' : 'none'
+                    boxShadow: isFocused ? '0 0 0 2px rgba(118, 192, 227, 0.25)' : 'none'
                   }}
                 />
                 {/* Desktop Global Search Results Overlay Panel */}
@@ -260,7 +289,7 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
                   fontWeight: 700,
                   fontSize: '12px',
                   cursor: 'pointer',
-                  border: '1px solid rgba(0, 78, 187, )',
+                  border: '1px solid rgba(0, 78, 187, 0.45)',
                   boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
                   overflow: 'hidden'
                 }}
@@ -291,7 +320,7 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
                   }
                 });
                 window.location.reload();
-              } catch (err) {
+              } catch {
                 alert('Error al reiniciar la base de datos de demostración.');
               }
             }

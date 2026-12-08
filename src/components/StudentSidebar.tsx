@@ -1,25 +1,25 @@
 import React from 'react';
 import { 
   Home, 
-  BookOpen,
-  Activity, 
+  Tag,
   User, 
   LogOut,
   ArrowUpRight,
   HelpCircle,
   X,
-  Keyboard,
   CreditCard,
-  GraduationCap,
-  TrendingUp,
-  BarChart2,
-  Shield,
-  Award
+  Award,
+  Calendar,
+  ExternalLink
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { CustomSelect } from './CustomSelect';
+import { getMergedCourses } from '../types/courses';
+import { communityService } from '../services/communityService';
+import { openSafeExternalUrl } from '../utils/security';
+import { SidebarCatalogMenu } from './SidebarCatalogMenu';
 
 interface StudentSidebarProps {
   sidebarOpen?: boolean;
@@ -34,54 +34,42 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
   const location = useLocation();
   const { user, logout } = useAuth();
 
-  const [coursesList, setCoursesList] = React.useState<any[]>(() => {
-    const saved = localStorage.getItem('ipc_courses');
-    try {
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [catalogVersion, setCatalogVersion] = React.useState(0);
 
   React.useEffect(() => {
-    const handleStorage = () => {
-      const saved = localStorage.getItem('ipc_courses');
-      if (saved) {
-        setCoursesList(JSON.parse(saved));
-      }
-    };
+    const handleStorage = () => setCatalogVersion(v => v + 1);
     window.addEventListener('storage', handleStorage);
-    handleStorage();
     return () => window.removeEventListener('storage', handleStorage);
   }, [location]);
 
-  const getIconComponent = (iconName?: string) => {
-    switch (iconName) {
-      case 'GraduationCap': return <GraduationCap size={16} />;
-      case 'TrendingUp': return <TrendingUp size={16} />;
-      case 'BarChart2': return <BarChart2 size={16} />;
-      case 'BookOpen': return <BookOpen size={16} />;
-      case 'Shield': return <Shield size={16} />;
-      case 'Award': return <Award size={16} />;
-      default: return <BookOpen size={16} />;
-    }
-  };
-
-  const getCourseRoute = (course: any) => {
-    const title = course.title || '';
-    const lower = title.toLowerCase();
-    if (lower.includes('compliance')) return '/cursos/compliance';
-    if (lower.includes('datos') || lower.includes('ocpd') || lower.includes('odpc')) return '/cursos/odpc';
-    return `/cursos/${course.id}`;
-  };
+  const { publishedEvents, activeBenefitsCount, eventsCount, lexeduUrl } = React.useMemo(() => {
+    void catalogVersion;
+    const merged = getMergedCourses();
+    const published = merged.filter(c => c.status === 'Publicado');
+    const events = published.filter(c => c.itemType === 'event');
+    const activeBenefits = communityService.getBenefits().filter(b => b.status === 'Activo');
+    return {
+      publishedEvents: events,
+      activeBenefitsCount: activeBenefits.length,
+      eventsCount: events.length,
+      lexeduUrl: communityService.getLexeduUrl(),
+    };
+  }, [catalogVersion]);
 
   const go = (path: string) => {
     navigate(path);
     onCloseSidebar?.();
   };
 
+  const isPathActive = (path: string) => {
+    if (path === '/dashboard') {
+      return location.pathname === '/dashboard';
+    }
+    return location.pathname === path || location.pathname.startsWith(path + '/');
+  };
+
   const getNavStyle = (path: string) => {
-    const isActive = location.pathname === path || location.pathname.startsWith(path + '/');
+    const isActive = isPathActive(path);
     return {
       display: 'flex', 
       alignItems: 'center', 
@@ -108,14 +96,14 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
         <div className="mobile-drawer-overlay" onClick={onCloseSidebar} style={{ zIndex: 150 }}>
           <div className="mobile-drawer-panel" onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-              <h2 style={{ fontSize: '20px', color: 'var(--primary)', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800 }}>INSTITUTO PERUANO DE COMPLIANCE</h2>
+              <h2 style={{ fontSize: '20px', color: 'var(--accent)', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800 }}>INSTITUTO PERUANO DE COMPLIANCE</h2>
               <button onClick={onCloseSidebar} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 4 }}>
                 <X size={20} />
               </button>
             </div>
             
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '1px solid var(--overlay-light)', marginBottom: '24px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'var(--primary)', border: '1px solid rgba(0, 78, 187, )', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', fontWeight: 700, fontSize: '14px' }}>{user?.name ? user.name.slice(0, 2).toUpperCase() : 'US'}</div>
+              <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'var(--primary)', border: '1px solid rgba(0, 78, 187, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', fontWeight: 700, fontSize: '14px' }}>{user?.name ? user.name.slice(0, 2).toUpperCase() : 'US'}</div>
               <div>
                 <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>{user?.name ?? 'Estudiante'}</div>
                 <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -125,11 +113,23 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <button onClick={() => { go('/dashboard'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/dashboard') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+                <Home size={16} /> Inicio
+              </button>
+              <button onClick={() => { go('/beneficios'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/beneficios') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/beneficios') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><Tag size={16} /> Beneficios y Cupones</span>
+                {activeBenefitsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontWeight: 700 }}>{activeBenefitsCount}</span>}
+              </button>
+              <button onClick={() => { go('/eventos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/eventos') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/eventos') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><Calendar size={16} /> Calendario de Eventos</span>
+                {eventsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(34, 197, 94, 0.15)', color: '#4ade80', fontWeight: 700 }}>{eventsCount}</span>}
+              </button>
+              <button onClick={() => { openSafeExternalUrl(lexeduUrl); onCloseSidebar?.(); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: 'rgba(56, 189, 248, 0.08)', color: '#38bdf8', fontSize: '13px', fontWeight: 700, border: '1px solid rgba(56, 189, 248, 0.25)', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><ExternalLink size={16} /> Campus LEXEDU</span>
+                <ArrowUpRight size={14} />
+              </button>
               <button onClick={() => { go('/perfil'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: 'transparent', color: 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <User size={16} /> Mi Perfil
-              </button>
-              <button onClick={() => { go('/mecanografia'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: 'transparent', color: 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                <Keyboard size={16} /> Mecanografía
               </button>
               <button onClick={() => { go('/soporte'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: 'transparent', color: 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <HelpCircle size={16} /> Soporte Técnico
@@ -178,7 +178,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             <h1 style={{
               fontSize: '24px',
               lineHeight: '1',
-              color: 'var(--primary)',
+              color: 'var(--accent)',
               fontFamily: 'var(--font-title)',
               fontWeight: 800,
               margin: 0,
@@ -211,49 +211,49 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
 
         {/* Navigation */}
         <nav style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: '8px', flexGrow: 1 }}>
-          <a href="#" onClick={(e) => { e.preventDefault(); go('/dashboard'); }} style={getNavStyle('/dashboard')} className={`hover-nav ${location.pathname === '/dashboard' ? 'active' : ''}`}>
+          <a href="#" onClick={(e) => { e.preventDefault(); go('/dashboard'); }} style={getNavStyle('/dashboard')} className={`hover-nav ${isPathActive('/dashboard') ? 'active' : ''}`}>
             <Home size={16} /> <span>Inicio</span>
           </a>
-          {(() => {
-            const activeCourses = coursesList.length > 0 
-              ? coursesList.filter(c => c.status === 'Publicado' && c.id !== 3)
-              : [
-                  { id: 1, title: 'Certificación Oficial en OCPD: Protección de Datos Personales', icon: 'GraduationCap', status: 'Publicado' },
-                  { id: 2, title: 'Especialista en Compliance', icon: 'TrendingUp', status: 'Publicado' }
-                ];
 
-            return activeCourses.map(course => {
-              const route = getCourseRoute(course);
-              const iconComponent = getIconComponent(course.icon);
-              
-              let shortName = course.title;
-              if (shortName.toLowerCase().includes('compliance')) {
-                shortName = 'Esp. en Compliance';
-              } else if (shortName.toLowerCase().includes('datos personales') || shortName.toLowerCase().includes('ocpd') || shortName.toLowerCase().includes('odpc')) {
-                shortName = 'OCPD Certificado';
-              }
-
-              return (
-                <a 
-                  key={course.id} 
-                  href="#" 
-                  onClick={(e) => { e.preventDefault(); if (route !== '#') go(route); }} 
-                  style={getNavStyle(route)} 
-                  className={`hover-nav ${route !== '#' && location.pathname.startsWith(route) ? 'active' : ''}`}
-                >
-                  {iconComponent} <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {shortName}
-                    {!!course.isComingSoon && (
-                      <span style={{ fontSize: '9px', backgroundColor: 'rgba(0,78,187,0.15)', color: 'var(--primary)', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>PRÓX.</span>
-                    )}
-                  </span>
-                </a>
-              );
-            });
-          })()}
-          <a href="#" onClick={(e) => { e.preventDefault(); go('/cursos/derecho-institucional'); }} style={getNavStyle('/cursos/derecho-institucional')} className={`hover-nav ${location.pathname.startsWith('/cursos/derecho-institucional') ? 'active' : ''}`}>
-            <Activity size={16} /> <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>Derecho Institucional <span style={{ fontSize: '9px', backgroundColor: 'rgba(0,78,187,0.15)', color: 'var(--primary)', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>PRÓX.</span></span>
+          <a
+            href="#"
+            onClick={(e) => { e.preventDefault(); go('/beneficios'); }}
+            style={{ ...getNavStyle('/beneficios'), justifyContent: 'space-between' }}
+            className={`hover-nav ${isPathActive('/beneficios') ? 'active' : ''}`}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Tag size={16} /> <span>Beneficios y Cupones</span>
+            </span>
+            {activeBenefitsCount > 0 && (
+              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
+                {activeBenefitsCount}
+              </span>
+            )}
           </a>
+
+          <SidebarCatalogMenu
+            groups={[
+              {
+                key: 'events',
+                label: 'Calendario Eventos',
+                icon: <Calendar size={16} />,
+                isActive: isPathActive('/eventos'),
+                onSelectGeneral: () => go('/eventos'),
+                navStyle: getNavStyle('/eventos'),
+                accentColor: '#4ade80',
+                badgeBg: 'rgba(34, 197, 94, 0.15)',
+                badgeBorder: 'rgba(74, 222, 128, 0.35)',
+                emptyLabel: 'Sin eventos programados',
+                items: publishedEvents.map(item => ({
+                  id: item.id,
+                  title: item.title,
+                  isActive: false,
+                  onSelect: () => go('/eventos'),
+                })),
+              },
+            ]}
+          />
+
           <a href="#" onClick={(e) => { e.preventDefault(); go('/soporte'); }} style={getNavStyle('/soporte')} className={`hover-nav mobile-hide-nav ${location.pathname === '/soporte' ? 'active' : ''}`}>
             <HelpCircle size={16} /> <span>Soporte Técnico</span>
           </a>
@@ -264,34 +264,32 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             <Award size={16} /> <span>Mis Certificados</span>
           </a>
 
-          
           <div className="desktop-only" style={{ marginTop: 'auto', marginBottom: '16px' }}>
             <button
-              onClick={() => go('/mecanografia')}
+              type="button"
+              onClick={() => openSafeExternalUrl(lexeduUrl)}
               style={{
                 width: '100%',
                 display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
                 padding: '16px', borderRadius: '12px',
                 background: 'linear-gradient(135deg, rgba(0, 78, 187, 0.18) 0%, rgba(0, 40, 110, 0.28) 100%)',
-                border: '1px solid rgba(0, 78, 187, 0.35)',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
                 boxShadow: '0 4px 16px rgba(0, 78, 187, 0.12), inset 0 1px 0 rgba(255,255,255,0.04)',
                 cursor: 'pointer', transition: 'all 0.25s ease', textAlign: 'left'
               }}
               onMouseEnter={e => {
-                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 78, 187, 0.28) 0%, rgba(0, 40, 110, 0.40) 100%)';
-                e.currentTarget.style.borderColor = 'rgba(0, 78, 187, 0.6)';
-                e.currentTarget.style.boxShadow = '0 6px 20px rgba(0, 78, 187, 0.22), inset 0 1px 0 rgba(255,255,255,0.06)';
+                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 78, 187, 0.28) 0%, rgba(0, 40, 110, 0.42) 100%)';
+                e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.65)';
               }}
               onMouseLeave={e => {
                 e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 78, 187, 0.18) 0%, rgba(0, 40, 110, 0.28) 100%)';
-                e.currentTarget.style.borderColor = 'rgba(0, 78, 187, 0.35)';
-                e.currentTarget.style.boxShadow = '0 4px 16px rgba(0, 78, 187, 0.12), inset 0 1px 0 rgba(255,255,255,0.04)';
+                e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.35)';
               }}
             >
-              <div style={{ fontSize: '10px', color: 'var(--primary)', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '4px' }}>MEJORA TU</div>
-              <div style={{ fontSize: '14px', color: 'var(--text-main)', fontWeight: 800 }}>MECANOGRAFÍA</div>
+              <div style={{ fontSize: '10px', color: '#38bdf8', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '4px' }}>TUS CLASES EN VIDEO</div>
+              <div style={{ fontSize: '14px', color: 'var(--text-main)', fontWeight: 800 }}>CAMPUS LEXEDU</div>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                Iniciar práctica <ArrowUpRight size={12} />
+                Abrir plataforma <ArrowUpRight size={12} />
               </div>
             </button>
           </div>

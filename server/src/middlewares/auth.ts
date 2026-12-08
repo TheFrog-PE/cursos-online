@@ -1,7 +1,13 @@
-import { Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction } from 'express';
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'bV9xW3@Kp#mL7nTqZfR2sE8uYdA5cGjH!iN4oP6wX1yB0vQ_ipc_2026_production_secure';
+const DEV_EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
+export const JWT_SECRET = process.env.JWT_SECRET || DEV_EPHEMERAL_SECRET;
+
+if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('[CRITICAL SECURITY ERROR] JWT_SECRET environment variable is required in production mode!');
+}
 
 export interface AuthenticatedRequest extends Request {
   user?: {

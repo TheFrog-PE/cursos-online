@@ -4,6 +4,7 @@ import { StudentHeader } from './StudentHeader';
 import { DollarSign, Clock, BookOpen, ChevronLeft, ChevronRight, LayoutGrid, List, ChevronDown, X, User as UserIcon, Phone, Mail, FileText } from 'lucide-react';
 import { paymentService } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import { StudentPaymentsSkeleton } from './StudentPaymentsSkeleton';
 
 const statusConfig: Record<string, { bg: string; color: string; dot: string; label: string }> = {
   PENDIENTE: { bg: 'rgba(245,158,11,0.12)', color: '#f59e0b', dot: '#f59e0b', label: 'EN REVISIÓN' },
@@ -42,14 +43,24 @@ export const StudentPaymentsPage: React.FC = () => {
   const loadPayments = async () => {
     try {
       const res = await paymentService.getUserPayments();
-      setPaymentsList(res.payments.map((p: any) => ({
-        id: p.id,
-        course: p.courseTitle || 'Curso Adquirido',
-        amount: `S/ ${p.amount}`,
-        date: new Date(p.date).toLocaleDateString('es-PE'),
-        status: p.status,
-        comprobanteUrl: p.comprobanteUrl
-      })));
+      setPaymentsList(res.payments.map((p: any) => {
+        let formattedDate = 'Reciente';
+        const rawDate = p.date || p.createdAt || p.created_at;
+        if (rawDate) {
+          const d = new Date(rawDate);
+          if (!isNaN(d.getTime())) {
+            formattedDate = d.toLocaleDateString('es-PE', { year: 'numeric', month: 'short', day: 'numeric' });
+          }
+        }
+        return {
+          id: p.id,
+          course: p.courseTitle || 'Curso Adquirido',
+          amount: typeof p.amount === 'number' ? `S/ ${p.amount.toFixed(2)}` : (p.amount ? (p.amount.toString().startsWith('S/') || p.amount.toString().startsWith('$') ? p.amount : `S/ ${p.amount}`) : 'S/ 0.00'),
+          date: formattedDate,
+          status: p.status,
+          comprobanteUrl: p.comprobanteUrl || p.voucherUrl
+        };
+      }));
     } catch (err) {
       // ignore
     } finally {
@@ -59,6 +70,8 @@ export const StudentPaymentsPage: React.FC = () => {
 
   useEffect(() => {
     loadPayments();
+    window.addEventListener('storage', loadPayments);
+    return () => window.removeEventListener('storage', loadPayments);
   }, []);
 
   const filtered = paymentsList.filter(p => {
@@ -77,10 +90,6 @@ export const StudentPaymentsPage: React.FC = () => {
       const val = parseFloat(p.amount.replace(/[^0-9.]/g, ''));
       return s + (isNaN(val) ? 0 : val);
     }, 0);
-
-  if (loading) {
-    return <div style={{ color: 'var(--text-main)', padding: '40px', textAlign: 'center' }}>Cargando tus pagos...</div>;
-  }
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', fontFamily: 'var(--font-body)' }}>
@@ -109,14 +118,18 @@ export const StudentPaymentsPage: React.FC = () => {
             </p>
           </div>
 
-          {/* KPI Cards (3 cols layout) */}
-          <div className="kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '32px' }}>
-            {/* EN REVISION */}
-            <div className="glass-panel" style={{ padding: '24px', borderRadius: '14px', border: '1px solid var(--overlay-light)', position: 'relative', overflow: 'hidden' }}>
-              <div style={{ position: 'absolute', right: '-10px', top: '-10px', opacity: 0.06 }}>
-                <Clock size={80} />
-              </div>
-              <div style={{ fontSize: '10px', color: 'var(--primary)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>EN REVISIÓN</div>
+          {loading ? (
+            <StudentPaymentsSkeleton />
+          ) : (
+            <>
+              {/* KPI Cards (3 cols layout) */}
+              <div className="kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '32px' }}>
+                {/* EN REVISION */}
+                <div className="glass-panel" style={{ padding: '24px', borderRadius: '14px', border: '1px solid var(--overlay-light)', position: 'relative', overflow: 'hidden' }}>
+                  <div style={{ position: 'absolute', right: '-10px', top: '-10px', opacity: 0.06 }}>
+                    <Clock size={80} />
+                  </div>
+              <div style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>EN REVISIÓN</div>
               <div style={{ fontSize: '36px', fontWeight: 800, marginBottom: '8px' }}>{totalPending}</div>
               <div style={{ fontSize: '11px', color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f59e0b', display: 'inline-block' }} />
@@ -129,8 +142,8 @@ export const StudentPaymentsPage: React.FC = () => {
               <div style={{ position: 'absolute', right: '-10px', top: '-10px', opacity: 0.06 }}>
                 <DollarSign size={80} />
               </div>
-              <div style={{ fontSize: '10px', color: 'var(--primary)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>TOTAL INVERTIDO</div>
-              <div style={{ fontSize: '32px', fontWeight: 800, marginBottom: '8px', color: 'var(--primary)' }}>
+              <div style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>TOTAL INVERTIDO</div>
+              <div style={{ fontSize: '32px', fontWeight: 800, marginBottom: '8px', color: 'var(--text-main)' }}>
                 S/ {totalInvested.toLocaleString('es-PE', { minimumFractionDigits: 2 })}
               </div>
               <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -143,7 +156,7 @@ export const StudentPaymentsPage: React.FC = () => {
               <div style={{ position: 'absolute', right: '-10px', top: '-10px', opacity: 0.06 }}>
                 <BookOpen size={80} />
               </div>
-              <div style={{ fontSize: '10px', color: 'var(--primary)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>CURSOS ADQUIRIDOS</div>
+              <div style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>CURSOS ADQUIRIDOS</div>
               <div style={{ fontSize: '36px', fontWeight: 800, marginBottom: '8px' }}>{totalApproved}</div>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                 Cursos activos en tu cuenta
@@ -313,7 +326,7 @@ export const StudentPaymentsPage: React.FC = () => {
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
                       {['CURSO', 'MONTO', 'FECHA DE PAGO', 'ESTADO', 'ACCIONES'].map(h => (
-                        <th key={h} style={{ padding: '14px 20px', fontSize: '10px', color: 'var(--primary)', letterSpacing: '0.1em', fontWeight: 700, textAlign: 'left' }}>{h}</th>
+                        <th key={h} style={{ padding: '14px 20px', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.1em', fontWeight: 700, textAlign: 'left' }}>{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -669,6 +682,8 @@ export const StudentPaymentsPage: React.FC = () => {
                 Estamos verificando tus comprobantes de pago. Una vez aprobados, tendrás acceso inmediato a los cursos correspondientes.
               </p>
             </div>
+          )}
+          </>
           )}
 
         </div>

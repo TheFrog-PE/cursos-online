@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { Mail, Lock, Eye, EyeOff, GraduationCap } from 'lucide-react';
-import { authService } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { CustomSelect } from './CustomSelect';
@@ -8,7 +7,7 @@ import { CustomSelect } from './CustomSelect';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, register } = useAuth();
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
   
   const [email, setEmail] = useState('');
@@ -111,13 +110,12 @@ export const LoginPage: React.FC = () => {
         if (regPassword !== regConfirmPassword) {
           throw new Error('Las contraseñas no coinciden.');
         }
-        const res = await authService.register({
+        await register({
           name: regName,
           email: regEmail,
           password: regPassword,
           role: 'STUDENT'
         });
-        localStorage.setItem('user_session', JSON.stringify(res.user));
         navigate('/dashboard');
       } else {
         alert('Enlace de recuperación enviado al correo.');

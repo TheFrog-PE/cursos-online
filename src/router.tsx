@@ -14,6 +14,8 @@ const TicketViewerPage = lazy(() => import('./components/TicketViewerPage').then
 const StudentSupportPage = lazy(() => import('./components/StudentSupportPage').then(m => ({ default: m.StudentSupportPage })));
 const StudentPaymentsPage = lazy(() => import('./components/StudentPaymentsPage').then(m => ({ default: m.StudentPaymentsPage })));
 const StudentCertificatesPage = lazy(() => import('./components/StudentCertificatesPage').then(m => ({ default: m.StudentCertificatesPage })));
+const StudentBenefitsPage = lazy(() => import('./components/StudentBenefitsPage').then(m => ({ default: m.StudentBenefitsPage })));
+const StudentEventsCalendarPage = lazy(() => import('./components/StudentEventsCalendarPage').then(m => ({ default: m.StudentEventsCalendarPage })));
 
 
 const withSuspense = (Component: React.ComponentType) => (
@@ -58,6 +60,22 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         {withSuspense(DashboardPage)}
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/beneficios',
+    element: (
+      <ProtectedRoute>
+        {withSuspense(StudentBenefitsPage)}
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/eventos',
+    element: (
+      <ProtectedRoute>
+        {withSuspense(StudentEventsCalendarPage)}
       </ProtectedRoute>
     ),
   },

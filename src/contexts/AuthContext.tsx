@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../services/supabase';
+import { authService } from '../services/api';
+import { hashPasswordSha256 } from '../utils/security';
 
 export interface User {
   id: string;
@@ -13,6 +15,7 @@ interface AuthContextValue {
   isLoading: boolean;
   isDemoMode: boolean;
   login: (email: string, password: string) => Promise<User>;
+  register: (data: { name: string; email: string; password: string; role?: 'ADMIN' | 'EDITOR' | 'STUDENT' }) => Promise<User>;
   logout: () => Promise<void>;
 }
 
@@ -88,12 +91,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
+    // Restore existing session from localStorage if available
+    const storedSession = localStorage.getItem('user_session');
+    if (storedSession) {
+      try {
+        const parsed = JSON.parse(storedSession);
+        if (parsed?.id && parsed?.role) {
+          setUser(parsed);
+        }
+      } catch {
+        localStorage.removeItem('user_session');
+      }
+    }
+
     // Check existing Supabase session on mount
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session?.user) {
         const profile = await fetchProfile(session.user.id);
-        setUser(profile);
+        if (profile) {
+          setUser(profile);
+          localStorage.setItem('user_session', JSON.stringify(profile));
+        }
       }
+      setIsLoading(false);
+    }).catch(() => {
       setIsLoading(false);
     });
 
@@ -101,9 +122,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session?.user) {
         const profile = await fetchProfile(session.user.id);
-        setUser(profile);
-      } else {
-        setUser(null);
+        if (profile) {
+          setUser(profile);
+          localStorage.setItem('user_session', JSON.stringify(profile));
+        }
       }
       setIsLoading(false);
     });
@@ -112,24 +134,92 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (email: string, password: string): Promise<User> => {
+    const cleanEmail = email.toLowerCase().trim();
+
+    // Predefined demo accounts for seamless presentation
+    const demoAccounts: Record<string, { role: 'ADMIN' | 'EDITOR' | 'STUDENT'; name: string }> = {
+      'admin@ipdcompliance.com': { role: 'ADMIN', name: 'Admin Principal' },
+      'editor@ipdcompliance.com': { role: 'EDITOR', name: 'Editor de Contenido' },
+      'estudiante@ipdcompliance.com': { role: 'STUDENT', name: 'Estudiante Prueba' },
+      'admin@demo.ipdcompliance': { role: 'ADMIN', name: 'Admin Principal' },
+      'editor@demo.ipdcompliance': { role: 'EDITOR', name: 'Editor de Contenido' },
+      'student@demo.ipdcompliance': { role: 'STUDENT', name: 'Estudiante Prueba' },
+    };
+
+    if (demoAccounts[cleanEmail]) {
+      if (password === '123456' || password === 'admin123' || password === 'demo123') {
+        const demoUser: User = {
+          id: `demo-${cleanEmail.replace(/[^a-zA-Z0-9]/g, '-')}`,
+          name: demoAccounts[cleanEmail].name,
+          email: cleanEmail,
+          role: demoAccounts[cleanEmail].role,
+        };
+        setUser(demoUser);
+        localStorage.setItem('user_session', JSON.stringify(demoUser));
+        return demoUser;
+      }
+    }
+
+    // Check locally registered accounts if offline/demo (comparing SHA-256 hash)
+    try {
+      const candidateHash = await hashPasswordSha256(password);
+      const localUsers = JSON.parse(localStorage.getItem('ipc_local_users') || '[]');
+      const localMatch = localUsers.find((u: any) =>
+        u.email === cleanEmail && (u.passwordHash ? u.passwordHash === candidateHash : u.password === password)
+      );
+      if (localMatch) {
+        const localUser: User = {
+          id: localMatch.id,
+          name: localMatch.name,
+          email: localMatch.email,
+          role: localMatch.role || 'STUDENT',
+        };
+        setUser(localUser);
+        localStorage.setItem('user_session', JSON.stringify(localUser));
+        return localUser;
+      }
+    } catch {
+      // ignore
+    }
+
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw new Error(error.message);
+    if (error) {
+      throw new Error('Correo o contraseña incorrectos.');
+    }
 
     const profile = await fetchProfile(data.user.id);
     if (!profile) throw new Error('No se encontró el perfil del usuario.');
 
     setUser(profile);
+    localStorage.setItem('user_session', JSON.stringify(profile));
     return profile;
   };
 
+  const register = async (data: { name: string; email: string; password: string; role?: 'ADMIN' | 'EDITOR' | 'STUDENT' }): Promise<User> => {
+    const res = await authService.register(data);
+    const created: User = {
+      id: res.user.id,
+      name: res.user.name,
+      email: res.user.email,
+      role: res.user.role || 'STUDENT',
+    };
+    setUser(created);
+    localStorage.setItem('user_session', JSON.stringify(created));
+    return created;
+  };
+
   const logout = async () => {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // safe to ignore
+    }
     setUser(null);
     localStorage.removeItem('user_session');
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isDemoMode, login, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, isDemoMode, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

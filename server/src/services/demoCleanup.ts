@@ -46,9 +46,8 @@ export const resetDemoDatabase = async () => {
     });
 
     console.log(`✓ Datos de demo limpiados - [${new Date().toISOString()}]`);
-  } catch (err) {
-    console.error('[DEMO CLEANUP ERROR] Error al limpiar los datos de demo:', err);
-    throw err;
+  } catch (err: any) {
+    console.warn('[DEMO CLEANUP WARNING] No se pudo limpiar la base de datos (posible fallo de red o modo offline):', err?.message || err);
   }
 };
 
@@ -58,10 +57,16 @@ export const startDemoCleanupJob = () => {
 
   const SIX_HOURS = 6 * 60 * 60 * 1000;
 
-  // Programar el intervalo
-  setInterval(resetDemoDatabase, SIX_HOURS);
+  // Programar el intervalo protegiendo de excepciones no capturadas
+  setInterval(() => {
+    resetDemoDatabase().catch((err) => {
+      console.warn('[DEMO CLEANUP WARNING] Error en ejecución de limpieza:', err?.message || err);
+    });
+  }, SIX_HOURS);
   console.log('[DEMO CLEANUP] Job de limpieza programado cada 6 horas.');
   
   // Ejecutar una limpieza inicial para mantener el estado de demo consistente al encender
-  resetDemoDatabase();
+  resetDemoDatabase().catch((err) => {
+    console.warn('[DEMO CLEANUP WARNING] Limpieza inicial diferida o no disponible:', err?.message || err);
+  });
 };
