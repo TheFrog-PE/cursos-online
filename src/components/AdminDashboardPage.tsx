@@ -1019,6 +1019,8 @@ export const AdminDashboardPage: React.FC = () => {
           {(section === 'courses' || section === 'events') && !editingCourse && (
             <Suspense fallback={<AdminCoursesSkeleton />}>
               <AdminCoursesPage
+                key={section}
+                mode={section === 'events' ? 'event' : 'course'}
                 initialFilterType={section === 'events' ? 'Eventos' : 'Cursos'}
                 onEditCourse={(name) => setEditingCourse(name)}
               />
@@ -1030,6 +1032,8 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="admin-course-editor-wrapper">
               <Suspense fallback={<AdminCoursesSkeleton />}>
                 <AdminCourseEditorPage
+                  key={`${section}-${editingCourse}`}
+                  mode={section === 'events' ? 'event' : 'course'}
                   courseName={editingCourse}
                   onBack={() => setEditingCourse(null)}
                 />

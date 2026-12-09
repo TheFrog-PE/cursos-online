@@ -159,6 +159,7 @@ interface Module {
 interface AdminCourseEditorProps {
   courseName?: string;
   onBack: () => void;
+  mode?: 'course' | 'event';
 }
 
 interface Course {
@@ -458,7 +459,8 @@ const getInitialModules = (courseName: string): Module[] => {
 
 
 
-export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ courseName = 'Especialista en Compliance', onBack }) => {
+export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ courseName = 'Especialista en Compliance', onBack, mode }) => {
+  const isEventMode = mode ? mode === 'event' : courseName.toLowerCase().includes('evento') || courseName.toLowerCase().includes('masterclass');
   const [modules, setModules] = useState<Module[]>(() => getInitialModules(courseName));
   const [activeModuleId, setActiveModuleId] = useState<number>(1);
   const [activeSubModule, setActiveSubModule] = useState<number | null>(1);
@@ -583,20 +585,30 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
       category: c.category || 'Compliance'
     }));
   });
+  const visibleCoursesList = coursesList.filter((c: CourseListItem) =>
+    isEventMode ? c.itemType === 'event' : c.itemType !== 'event'
+  );
+
   const [activeCourseId, setActiveCourseId] = useState<number>(() => {
-    const saved = localStorage.getItem('ipc_courses');
-    if (saved) {
-      const list = JSON.parse(saved);
-      const found = list.find((c: any) => c.title.toLowerCase().trim() === courseName.toLowerCase().trim());
-      if (found) return found.id;
-    }
-    return 1;
+    const normalizedName = courseName.toLowerCase().trim();
+    const targetName =
+      normalizedName === 'nuevo evento' || normalizedName === 'nuevo evento en vivo'
+        ? 'nuevo evento en vivo'
+        : normalizedName;
+    const matched = visibleCoursesList.find(
+      (c: CourseListItem) => c.name.toLowerCase().trim() === targetName
+    );
+    if (matched) return matched.id;
+    return visibleCoursesList[0]?.id ?? coursesList[0]?.id ?? 1;
   });
   const [editingCourseId, setEditingCourseId] = useState<number | null>(null);
   const [editingModuleId, setEditingModuleId] = useState<number | null>(null);
   const [editingSubModuleId, setEditingSubModuleId] = useState<number | null>(null);
 
-  const activeCourse = coursesList.find((c: CourseListItem) => c.id === activeCourseId) || coursesList[0];
+  const activeCourse =
+    visibleCoursesList.find((c: CourseListItem) => c.id === activeCourseId) ||
+    visibleCoursesList[0] ||
+    coursesList[0];
 
   React.useEffect(() => {
     const saved = localStorage.getItem('ipc_courses');
@@ -821,7 +833,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                 >
                   {generalConfigExpanded ? (
                     <div style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '0.15em', color: 'var(--text-muted)', textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
-                      MIS CURSOS Y EVENTOS
+                      {isEventMode ? 'MIS EVENTOS' : 'MIS CURSOS'}
                     </div>
                   ) : (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -854,7 +866,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                 
                 {generalConfigExpanded && (
                   <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px', borderTop: '1px solid var(--overlay-light)' }}>
-                    {coursesList.map((courseItem) => {
+                    {visibleCoursesList.map((courseItem) => {
                       const isSelected = courseItem.id === activeCourseId;
                       const isEvent = courseItem.itemType === 'event';
                       const IconComponent = (() => {
@@ -1493,69 +1505,11 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                             {activeCourse.itemType === 'event' ? 'SESIÓN EN VIVO' : 'FORMACIÓN ASÍNCRONA'}
                           </span>
                         </div>
-                        <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)', maxWidth: '480px' }}>
+                        <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)', maxWidth: '560px' }}>
                           {activeCourse.itemType === 'event'
-                            ? 'Este programa se visibilizará en el dashboard de Estudiantes como Evento / Masterclass en vivo con fecha, hora y enlace a sala Zoom/Meet.'
-                            : 'Este programa se visibilizará en el catálogo general como Curso Asíncrono estructurado en módulos y lecciones.'}
+                            ? 'Este registro pertenece exclusivamente a la sección de Eventos en Vivo y aparecerá en el Calendario de Eventos.'
+                            : 'Este registro pertenece exclusivamente a la sección de Cursos Asíncronos y aparecerá en el Catálogo de Cursos.'}
                         </p>
-                      </div>
-
-                      {/* Pill toggle */}
-                      <div style={{ display: 'flex', gap: '10px' }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { ...c, itemType: 'course' } : c));
-                          }}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '10px 18px',
-                            borderRadius: '10px',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            border: activeCourse.itemType !== 'event' ? '2px solid #38bdf8' : '1px solid var(--border-color)',
-                            backgroundColor: activeCourse.itemType !== 'event' ? 'rgba(56, 189, 248, 0.15)' : 'transparent',
-                            color: activeCourse.itemType !== 'event' ? '#38bdf8' : 'var(--text-muted)',
-                            boxShadow: activeCourse.itemType !== 'event' ? '0 0 12px rgba(56, 189, 248, 0.2)' : 'none',
-                            transition: 'all 0.2s'
-                          }}
-                        >
-                          <BookOpen size={14} strokeWidth={2.4} /> Curso Asíncrono
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { 
-                              ...c, 
-                              itemType: 'event',
-                              eventDate: c.eventDate || '28 de Octubre, 2026 - 19:00 hrs',
-                              eventLink: c.eventLink || 'https://zoom.us/j/demo-ipc',
-                              location: c.location || 'En Vivo vía Zoom',
-                              instructor: c.instructor || 'Instituto Peruano de Compliance'
-                            } : c));
-                          }}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '10px 18px',
-                            borderRadius: '10px',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            border: activeCourse.itemType === 'event' ? '2px solid #4ade80' : '1px solid var(--border-color)',
-                            backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'transparent',
-                            color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--text-muted)',
-                            boxShadow: activeCourse.itemType === 'event' ? '0 0 12px rgba(74, 222, 128, 0.2)' : 'none',
-                            transition: 'all 0.2s'
-                          }}
-                        >
-                          <Video size={14} strokeWidth={2.4} /> Evento en Vivo
-                        </button>
                       </div>
                     </div>
 

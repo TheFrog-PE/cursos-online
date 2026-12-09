@@ -157,9 +157,11 @@ function CoursePreviewModal({ course, onClose }: CoursePreviewModalProps) {
 interface AdminCoursesPageProps {
   onEditCourse?: (courseName: string) => void;
   initialFilterType?: 'Todos' | 'Cursos' | 'Eventos';
+  mode?: 'course' | 'event';
 }
 
-export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse, initialFilterType }) => {
+export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse, initialFilterType, mode }) => {
+  const isEventSection = mode ? mode === 'event' : initialFilterType === 'Eventos';
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('Todos');
   const [filterCat, setFilterCat] = useState('Todas');
@@ -202,14 +204,6 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
   const [attendeesEventId, setAttendeesEventId] = useState<number | null>(null);
 
   const { isDemoMode } = useAuth();
-
-  const [filterType, setFilterType] = useState<'Todos' | 'Cursos' | 'Eventos'>(initialFilterType || 'Todos');
-
-  useEffect(() => {
-    if (initialFilterType) {
-      setFilterType(initialFilterType);
-    }
-  }, [initialFilterType]);
 
   // Form state
   const [form, setForm] = useState({ 
@@ -272,16 +266,18 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
   const categories = ['Todas', 'Finanzas', 'Arbitraje', 'Legal', 'Seguridad'];
   const statuses = ['Todos', 'Publicado', 'Borrador', 'Archivado'];
 
-  const filtered = courses.filter(c => {
+  const sectionItems = courses.filter(c => (isEventSection ? c.itemType === 'event' : c.itemType !== 'event'));
+  const sectionTrash = trash.filter(c => (isEventSection ? c.itemType === 'event' : c.itemType !== 'event'));
+
+  const filtered = sectionItems.filter(c => {
     const matchSearch = c.title.toLowerCase().includes(search.toLowerCase()) || c.instructor.toLowerCase().includes(search.toLowerCase());
     const matchStatus = filterStatus === 'Todos' || c.status === filterStatus;
     const matchCat = filterCat === 'Todas' || c.category === filterCat;
-    const matchType = filterType === 'Todos' || (filterType === 'Eventos' ? c.itemType === 'event' : c.itemType !== 'event');
-    return matchSearch && matchStatus && matchCat && matchType;
+    return matchSearch && matchStatus && matchCat;
   });
 
   const openCreate = () => {
-    const isEventContext = filterType === 'Eventos';
+    const isEventContext = isEventSection;
     if (onEditCourse) {
       onEditCourse(isEventContext ? 'Nuevo Evento' : 'Nuevo Curso');
       return;
@@ -400,10 +396,12 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
       {/* Header */}
       <div style={{ marginBottom: '40px' }}>
         <h2 style={{ fontSize: '36px', fontWeight: 800, fontFamily: 'var(--font-title)', margin: '0 0 8px 0', textTransform: 'uppercase', color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
-          Gestión de Catálogo
+          {isEventSection ? 'Gestión de Eventos' : 'Gestión de Cursos'}
         </h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '14px', margin: 0 }}>
-          Administra y publica los cursos asíncronos y eventos en vivo de la plataforma institucional.
+          {isEventSection
+            ? 'Administra y publica los eventos en vivo, webinars y sesiones sincrónicas de la comunidad.'
+            : 'Administra y publica los cursos asíncronos y programas de especialización de la plataforma.'}
         </p>
       </div>
 
@@ -414,10 +412,10 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
           {/* Stats Row */}
       <div className="kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '40px' }}>
         {[
-          { label: 'Cursos Publicados', value: courses.filter(c => c.itemType !== 'event' && c.status === 'Publicado').length, color: '#22c55e' },
-          { label: 'Eventos Programados', value: courses.filter(c => c.itemType === 'event' && c.status === 'Publicado').length, color: '#38bdf8' },
-          { label: 'Total Inscritos', value: courses.reduce((s, c) => s + c.students, 0).toLocaleString(), color: 'var(--primary)' },
-          { label: 'Calificación Prom.', value: (courses.filter(c=>c.rating>0).reduce((s,c)=>s+c.rating,0)/courses.filter(c=>c.rating>0).length||0).toFixed(1)+'★', color: '#f59e0b' },
+          { label: isEventSection ? 'Eventos Publicados' : 'Cursos Publicados', value: sectionItems.filter(c => c.status === 'Publicado').length, color: '#22c55e' },
+          { label: 'En Borrador', value: sectionItems.filter(c => c.status !== 'Publicado').length, color: '#38bdf8' },
+          { label: isEventSection ? 'Total Inscritos' : 'Total Alumnos', value: sectionItems.reduce((s, c) => s + c.students, 0).toLocaleString(), color: 'var(--primary)' },
+          { label: 'Calificación Prom.', value: (sectionItems.filter(c=>c.rating>0).reduce((s,c)=>s+c.rating,0)/sectionItems.filter(c=>c.rating>0).length||0).toFixed(1)+'★', color: '#f59e0b' },
         ].map((stat, i) => (
           <div key={i} className="glass-panel" style={{ padding: '20px 24px', borderRadius: '12px', border: '1px solid var(--overlay-light)' }}>
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.1em' }}>{stat.label}</div>
@@ -428,32 +426,6 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
 
       {/* Toolbar */}
       <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap' }}>
-        {/* Type pills filter */}
-        <div style={{ display: 'flex', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '3px', gap: '3px' }}>
-          {(['Todos', 'Cursos', 'Eventos'] as const).map(t => (
-            <button
-              key={t}
-              onClick={() => setFilterType(t)}
-              style={{
-                padding: '8px 14px',
-                borderRadius: '7px',
-                fontSize: '12px',
-                fontWeight: 700,
-                border: 'none',
-                cursor: 'pointer',
-                backgroundColor: filterType === t ? 'var(--primary)' : 'transparent',
-                color: filterType === t ? '#fff' : 'var(--text-muted)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              {t === 'Eventos' ? <><Calendar size={13} /> Eventos</> : t === 'Cursos' ? <><BookOpen size={13} /> Cursos</> : 'Todos'}
-            </button>
-          ))}
-        </div>
-
         {/* Category filter */}
         <div style={{ position: 'relative', zIndex: 30 }}>
           <CustomSelect
@@ -563,23 +535,23 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
             alignItems: 'center', 
             gap: '8px', 
             whiteSpace: 'nowrap',
-            backgroundColor: showTrash ? '#16a34a' : (trash.length > 0 ? 'rgba(239, 68, 68, 0.1)' : 'var(--overlay-light)'), 
-            border: showTrash ? 'none' : (trash.length > 0 ? '1px solid #ef4444' : '1px solid var(--border-color)'),
-            color: showTrash ? '#ffffff' : (trash.length > 0 ? '#ef4444' : 'var(--text-main)'),
+            backgroundColor: showTrash ? '#16a34a' : (sectionTrash.length > 0 ? 'rgba(239, 68, 68, 0.1)' : 'var(--overlay-light)'), 
+            border: showTrash ? 'none' : (sectionTrash.length > 0 ? '1px solid #ef4444' : '1px solid var(--border-color)'),
+            color: showTrash ? '#ffffff' : (sectionTrash.length > 0 ? '#ef4444' : 'var(--text-main)'),
             cursor: 'pointer',
             transition: 'all 0.2s'
           }}
         >
           {showTrash ? (
-            <><ArrowLeft size={16} /> Ver Cursos Activos</>
+            <><ArrowLeft size={16} /> {isEventSection ? 'Ver Eventos Activos' : 'Ver Cursos Activos'}</>
           ) : (
-            <><Trash2 size={16} /> Basurero ({trash.length})</>
+            <><Trash2 size={16} /> Basurero ({sectionTrash.length})</>
           )}
         </button>
 
         {/* Create button */}
         <button onClick={openCreate} className="btn-primary" style={{ padding: '10px 20px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}>
-          <Plus size={16} /> Nuevo Curso / Evento
+          <Plus size={16} /> {isEventSection ? 'Nuevo Evento' : 'Nuevo Curso'}
         </button>
       </div>
 
@@ -588,28 +560,30 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
         <div className="glass-panel" style={{ borderRadius: '16px', overflow: 'hidden', border: '1px solid var(--overlay-light)' }}>
           <div style={{ padding: '20px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Trash2 size={18} color="#ef4444" /> Basurero (Cursos eliminados temporalmente)
+              <Trash2 size={18} color="#ef4444" /> {isEventSection ? 'Basurero (Eventos eliminados temporalmente)' : 'Basurero (Cursos eliminados temporalmente)'}
             </h3>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Los cursos se eliminarán permanentemente después de 7 días.</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+              {isEventSection ? 'Los eventos se eliminarán permanentemente después de 7 días.' : 'Los cursos se eliminarán permanentemente después de 7 días.'}
+            </span>
           </div>
           <div className="table-scroll-wrap" style={{ overflow: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '600px' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
-                  {['CURSO', 'CATEGORÍA', 'ELIMINADO EL', 'DÍAS RESTANTES', 'ACCIONES'].map(h => (
+                  {[isEventSection ? 'EVENTO' : 'CURSO', 'CATEGORÍA', 'ELIMINADO EL', 'DÍAS RESTANTES', 'ACCIONES'].map(h => (
                     <th key={h} style={{ padding: '14px 20px', fontSize: '10px', color: 'var(--primary)', letterSpacing: '0.1em', fontWeight: 700, textAlign: 'left' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {trash.length === 0 ? (
+                {sectionTrash.length === 0 ? (
                   <tr>
                     <td colSpan={5} style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '14px' }}>
                       El basurero está vacío.
                     </td>
                   </tr>
                 ) : (
-                  trash.map((course) => {
+                  sectionTrash.map((course) => {
                     const daysRemaining = getDaysRemaining(course.deletedAt);
                     return (
                       <tr key={course.id} style={{ borderBottom: '1px solid var(--overlay-light)' }}>
