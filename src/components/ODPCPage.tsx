@@ -15,6 +15,8 @@ import {
 import { CheckoutPage } from './CheckoutPage';
 import { PaymentPendingBox } from './PaymentPendingBox';
 import { getMergedCourses, resolveCoursePath } from '../types/courses';
+import { courseEngagementService } from '../services/courseEngagementService';
+import { CourseEngagementPanel } from './CourseEngagementPanel';
 
 export const ODPCPage: React.FC = () => {
   const { user } = useAuth();
@@ -29,6 +31,12 @@ export const ODPCPage: React.FC = () => {
   const [currentModuleIdx, setCurrentModuleIdx] = useState<number>(0);
   const [currentLessonIdx, setCurrentLessonIdx] = useState<number>(0);
   const [completedLessons, setCompletedLessons] = useState<string[]>([]);
+  const effectiveCourseId = Number(courseData?.id || 1);
+  const [ratingStats, setRatingStats] = useState(() => courseEngagementService.getRatingStats(1));
+
+  useEffect(() => {
+    setRatingStats(courseEngagementService.getRatingStats(effectiveCourseId));
+  }, [effectiveCourseId]);
 
   useEffect(() => {
     if (!user) {
@@ -259,13 +267,6 @@ export const ODPCPage: React.FC = () => {
     { icon: <CheckCircle2 size={20} />, title: "Acreditación OCPD", desc: "Obtén la certificación habilitante como Oficial de Datos Personales reconocida en el mercado peruano." },
   ];
 
-  const testimonios = [
-    { text: "El módulo del RGPD comparado con la Ley 29733 es brillante. Me permitió asesorar a un cliente internacional en su expansión al Perú.", author: "Abogada especialista en tecnología" },
-    { text: "Aprobé la evaluación OCPD a la primera. El programa prepara muy bien para el examen y sobre todo para la práctica real.", author: "DPO en empresa de telecomunicaciones" },
-    { text: "Excelente cobertura del tema de brechas de seguridad y el rol de la ANPD. Conocimiento que hoy aplico diariamente en mi trabajo.", author: "Jefe de Seguridad de la Información" },
-    { text: "El mejor programa de protección de datos disponible en el mercado peruano. Equilibrado, actualizado y con casos completamente relevantes.", author: "Gerente de Sistemas en retail" },
-  ];
-
   const otrosCursos = useMemo(() => {
     void courseData;
     const list = getMergedCourses();
@@ -327,10 +328,17 @@ export const ODPCPage: React.FC = () => {
                   </p>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '32px' }}>
-                    <div style={{ display: 'flex', color: 'var(--primary)' }}>
-                      {[...Array(5)].map((_, i) => <Star key={i} size={16} fill="currentColor" />)}
+                    <div style={{ display: 'flex', color: '#f59e0b' }}>
+                      {[...Array(5)].map((_, i) => (
+                        <Star key={i} size={16} fill={i < Math.round(ratingStats.average) ? 'currentColor' : 'none'} />
+                      ))}
                     </div>
-                    <span style={{ fontSize: '13px', fontWeight: 700 }}>4.8/5 <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(1,200 valoraciones)</span></span>
+                    <span style={{ fontSize: '13px', fontWeight: 700 }}>
+                      {ratingStats.average.toFixed(1)}/5{' '}
+                      <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
+                        ({ratingStats.count} {ratingStats.count === 1 ? 'valoración' : 'valoraciones'})
+                      </span>
+                    </span>
                   </div>
 
                   {/* Desktop Only Buttons */}
@@ -623,31 +631,13 @@ export const ODPCPage: React.FC = () => {
 
               </div>
 
-              {/* Testimonios */}
-              <div style={{ marginBottom: '80px' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '16px', marginBottom: '32px' }}>
-                  <h3 style={{ fontSize: '24px', fontWeight: 800, margin: 0, fontFamily: 'var(--font-title)', textTransform: 'uppercase' }}>OPINIONES DE ALUMNOS</h3>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--bg-main)', backgroundColor: 'var(--primary)', padding: '2px 8px', borderRadius: '4px', fontWeight: 800, fontSize: '12px' }}>
-                    4.8 <Star size={12} fill="currentColor" />
-                  </div>
-                </div>
-
-                <div className="reviews-horizontal-scroll">
-                  {testimonios.map((t, i) => (
-                    <div key={i} style={{ padding: '24px', borderRadius: '12px', border: '1px solid var(--overlay-light)', backgroundColor: 'var(--overlay-light)' }}>
-                      <div style={{ display: 'flex', color: 'var(--primary)', marginBottom: '16px' }}>
-                        {[...Array(5)].map((_, idx) => <Star key={idx} size={12} fill="currentColor" />)}
-                      </div>
-                      <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '24px', fontStyle: 'italic' }}>
-                        "{t.text}"
-                      </p>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div style={{ width: '24px', height: '24px', borderRadius: '50%', backgroundColor: 'var(--bg-card-alt)' }} />
-                        <div style={{ fontSize: '12px', fontWeight: 600 }}>{t.author}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              {/* Comentarios, Preguntas y Valoraciones Interactivas */}
+              <div style={{ marginBottom: '64px' }}>
+                <CourseEngagementPanel
+                  courseId={effectiveCourseId}
+                  defaultTab="reviews"
+                  onStatsChange={setRatingStats}
+                />
               </div>
 
               {/* CTA Banner */}
@@ -752,6 +742,15 @@ export const ODPCPage: React.FC = () => {
                       SIGUIENTE LECCIÓN <ArrowRight size={16} />
                     </button>
                   </div>
+
+                  {/* Preguntas de la lección y Reseñas del curso */}
+                  <CourseEngagementPanel
+                    courseId={effectiveCourseId}
+                    lessonKey={`${currentModuleIdx}_${currentLessonIdx}`}
+                    lessonLabel={`${currentModuleIdx + 1}.${currentLessonIdx + 1} ${currentLesson?.title || 'Lección'}`}
+                    defaultTab="comments"
+                    onStatsChange={setRatingStats}
+                  />
 
                   {/* CERTIFICATE DOWNLOAD SECTION */}
                   <div style={{

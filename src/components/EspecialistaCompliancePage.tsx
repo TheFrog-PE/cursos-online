@@ -18,6 +18,8 @@ import { getMergedCourses, resolveCoursePath } from '../types/courses';
 import { communityService } from '../services/communityService';
 import { openSafeExternalUrl } from '../utils/security';
 import { getYouTubeEmbedUrl } from '../utils/media';
+import { courseEngagementService } from '../services/courseEngagementService';
+import { CourseEngagementPanel } from './CourseEngagementPanel';
 
 function formatEventDateReadable(raw?: string): string {
   if (!raw) return 'Fecha por confirmar';
@@ -48,6 +50,12 @@ export const EspecialistaCompliancePage: React.FC = () => {
   const [currentLessonIdx, setCurrentLessonIdx] = useState<number>(0);
   const [completedLessons, setCompletedLessons] = useState<string[]>([]);
   const [eventRegVersion, setEventRegVersion] = useState(0);
+  const effectiveCourseId = Number(courseData?.id || 2);
+  const [ratingStats, setRatingStats] = useState(() => courseEngagementService.getRatingStats(2));
+
+  useEffect(() => {
+    setRatingStats(courseEngagementService.getRatingStats(effectiveCourseId));
+  }, [effectiveCourseId]);
 
   const isEventRegistered = React.useMemo(() => {
     void eventRegVersion;
@@ -450,10 +458,17 @@ export const EspecialistaCompliancePage: React.FC = () => {
                   )}
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '32px' }}>
-                    <div style={{ display: 'flex', color: 'var(--primary)' }}>
-                      {[...Array(5)].map((_, i) => <Star key={i} size={16} fill="currentColor" />)}
+                    <div style={{ display: 'flex', color: '#f59e0b' }}>
+                      {[...Array(5)].map((_, i) => (
+                        <Star key={i} size={16} fill={i < Math.round(ratingStats.average) ? 'currentColor' : 'none'} />
+                      ))}
                     </div>
-                    <span style={{ fontSize: '13px', fontWeight: 700 }}>4.9/5 <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(1,800 valoraciones)</span></span>
+                    <span style={{ fontSize: '13px', fontWeight: 700 }}>
+                      {ratingStats.average.toFixed(1)}/5{' '}
+                      <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
+                        ({ratingStats.count} {ratingStats.count === 1 ? 'valoración' : 'valoraciones'})
+                      </span>
+                    </span>
                   </div>
 
                   {courseData?.itemType === 'event' ? (
@@ -805,31 +820,14 @@ export const EspecialistaCompliancePage: React.FC = () => {
 
               </div>
 
-              {/* Testimonios */}
-              <div style={{ marginBottom: '80px' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '16px', marginBottom: '32px' }}>
-                  <h3 style={{ fontSize: '24px', fontWeight: 800, margin: 0, fontFamily: 'var(--font-title)', textTransform: 'uppercase' }}>OPINIONES DE ALUMNOS</h3>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--bg-main)', backgroundColor: 'var(--primary)', padding: '2px 8px', borderRadius: '4px', fontWeight: 800, fontSize: '12px' }}>
-                    4.9 <Star size={12} fill="currentColor" />
-                  </div>
-                </div>
-
-                <div className="reviews-horizontal-scroll">
-                  {testimonios.map((t, i) => (
-                    <div key={i} style={{ padding: '24px', borderRadius: '12px', border: '1px solid var(--overlay-light)', backgroundColor: 'var(--overlay-light)' }}>
-                      <div style={{ display: 'flex', color: 'var(--primary)', marginBottom: '16px' }}>
-                        {[...Array(5)].map((_, idx) => <Star key={idx} size={12} fill="currentColor" />)}
-                      </div>
-                      <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '24px', fontStyle: 'italic' }}>
-                        "{t.text}"
-                      </p>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div style={{ width: '24px', height: '24px', borderRadius: '50%', backgroundColor: 'var(--bg-card-alt)' }} />
-                        <div style={{ fontSize: '12px', fontWeight: 600 }}>{t.author}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              {/* Comentarios, Preguntas y Valoraciones Interactivas */}
+              <div style={{ marginBottom: '64px' }}>
+                <CourseEngagementPanel
+                  courseId={effectiveCourseId}
+                  isEvent={courseData?.itemType === 'event'}
+                  defaultTab="reviews"
+                  onStatsChange={setRatingStats}
+                />
               </div>
 
               {/* CTA Banner */}
@@ -999,6 +997,16 @@ export const EspecialistaCompliancePage: React.FC = () => {
                       SIGUIENTE LECCIÓN <ArrowRight size={16} />
                     </button>
                   </div>
+
+                  {/* Preguntas de la lección y Reseñas del curso */}
+                  <CourseEngagementPanel
+                    courseId={effectiveCourseId}
+                    lessonKey={`${currentModuleIdx}_${currentLessonIdx}`}
+                    lessonLabel={`${currentModuleIdx + 1}.${currentLessonIdx + 1} ${currentLesson?.title || 'Lección'}`}
+                    isEvent={courseData?.itemType === 'event'}
+                    defaultTab="comments"
+                    onStatsChange={setRatingStats}
+                  />
 
                   {/* CERTIFICATE DOWNLOAD SECTION */}
                   <div style={{
