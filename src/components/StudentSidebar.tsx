@@ -278,12 +278,15 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             style={{ ...getNavStyle('/beneficios'), justifyContent: 'space-between' }}
             className={`hover-nav ${isPathActive('/beneficios') ? 'active' : ''}`}
           >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
               <Tag size={16} /> <span>Beneficios y Cupones</span>
             </span>
             {activeBenefitsCount > 0 && (
-              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
-                {activeBenefitsCount}
+              <span style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
+                  {activeBenefitsCount}
+                </span>
+                <span style={{ width: '22px', height: '22px', flexShrink: 0 }} aria-hidden="true" />
               </span>
             )}
           </a>
