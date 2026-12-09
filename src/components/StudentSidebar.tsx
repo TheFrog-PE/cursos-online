@@ -1,24 +1,24 @@
 import React from 'react';
 import { 
   Home, 
+  BookOpen,
   Tag,
   User, 
   LogOut,
   ArrowUpRight,
   HelpCircle,
   X,
+  Keyboard,
   CreditCard,
   Award,
-  Calendar,
-  ExternalLink
+  Calendar
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { CustomSelect } from './CustomSelect';
-import { getMergedCourses } from '../types/courses';
+import { getMergedCourses, resolveCoursePath } from '../types/courses';
 import { communityService } from '../services/communityService';
-import { openSafeExternalUrl } from '../utils/security';
 import { SidebarCatalogMenu } from './SidebarCatalogMenu';
 
 interface StudentSidebarProps {
@@ -42,17 +42,19 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
     return () => window.removeEventListener('storage', handleStorage);
   }, [location]);
 
-  const { publishedEvents, activeBenefitsCount, eventsCount, lexeduUrl } = React.useMemo(() => {
+  const { publishedCourses, publishedEvents, coursesCount, activeBenefitsCount, eventsCount } = React.useMemo(() => {
     void catalogVersion;
     const merged = getMergedCourses();
     const published = merged.filter(c => c.status === 'Publicado');
+    const courses = published.filter(c => c.itemType !== 'event');
     const events = published.filter(c => c.itemType === 'event');
     const activeBenefits = communityService.getBenefits().filter(b => b.status === 'Activo');
     return {
+      publishedCourses: courses,
       publishedEvents: events,
+      coursesCount: courses.length,
       activeBenefitsCount: activeBenefits.length,
       eventsCount: events.length,
-      lexeduUrl: communityService.getLexeduUrl(),
     };
   }, [catalogVersion]);
 
@@ -61,9 +63,14 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
     onCloseSidebar?.();
   };
 
+  const currentVista = new URLSearchParams(location.search).get('vista');
+
   const isPathActive = (path: string) => {
     if (path === '/dashboard') {
-      return location.pathname === '/dashboard';
+      return location.pathname === '/dashboard' && !currentVista;
+    }
+    if (path === '/dashboard?vista=cursos') {
+      return (location.pathname === '/dashboard' && currentVista === 'cursos') || location.pathname.startsWith('/cursos/');
     }
     return location.pathname === path || location.pathname.startsWith(path + '/');
   };
@@ -116,17 +123,20 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
               <button onClick={() => { go('/dashboard'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/dashboard') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <Home size={16} /> Inicio
               </button>
+              <button onClick={() => { go('/dashboard?vista=cursos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard?vista=cursos') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/dashboard?vista=cursos') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><BookOpen size={16} /> Cursos</span>
+                {coursesCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontWeight: 700 }}>{coursesCount}</span>}
+              </button>
+              <button onClick={() => { go('/eventos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/eventos') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/eventos') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><Calendar size={16} /> Calendario Eventos</span>
+                {eventsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(34, 197, 94, 0.15)', color: '#4ade80', fontWeight: 700 }}>{eventsCount}</span>}
+              </button>
               <button onClick={() => { go('/beneficios'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/beneficios') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/beneficios') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><Tag size={16} /> Beneficios y Cupones</span>
                 {activeBenefitsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontWeight: 700 }}>{activeBenefitsCount}</span>}
               </button>
-              <button onClick={() => { go('/eventos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/eventos') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/eventos') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><Calendar size={16} /> Calendario de Eventos</span>
-                {eventsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(34, 197, 94, 0.15)', color: '#4ade80', fontWeight: 700 }}>{eventsCount}</span>}
-              </button>
-              <button onClick={() => { openSafeExternalUrl(lexeduUrl); onCloseSidebar?.(); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: 'rgba(56, 189, 248, 0.08)', color: '#38bdf8', fontSize: '13px', fontWeight: 700, border: '1px solid rgba(56, 189, 248, 0.25)', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><ExternalLink size={16} /> Campus LEXEDU</span>
-                <ArrowUpRight size={14} />
+              <button onClick={() => { go('/mecanografia'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/mecanografia') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/mecanografia') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+                <Keyboard size={16} /> Mecanografía
               </button>
               <button onClick={() => { go('/perfil'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: 'transparent', color: 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <User size={16} /> Mi Perfil
@@ -215,24 +225,29 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             <Home size={16} /> <span>Inicio</span>
           </a>
 
-          <a
-            href="#"
-            onClick={(e) => { e.preventDefault(); go('/beneficios'); }}
-            style={{ ...getNavStyle('/beneficios'), justifyContent: 'space-between' }}
-            className={`hover-nav ${isPathActive('/beneficios') ? 'active' : ''}`}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Tag size={16} /> <span>Beneficios y Cupones</span>
-            </span>
-            {activeBenefitsCount > 0 && (
-              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
-                {activeBenefitsCount}
-              </span>
-            )}
-          </a>
-
           <SidebarCatalogMenu
             groups={[
+              {
+                key: 'courses',
+                label: 'Cursos',
+                icon: <BookOpen size={16} />,
+                isActive: isPathActive('/dashboard?vista=cursos'),
+                onSelectGeneral: () => go('/dashboard?vista=cursos'),
+                navStyle: getNavStyle('/dashboard?vista=cursos'),
+                accentColor: '#38bdf8',
+                badgeBg: 'rgba(56, 189, 248, 0.15)',
+                badgeBorder: 'rgba(56, 189, 248, 0.35)',
+                emptyLabel: 'Sin cursos publicados',
+                items: publishedCourses.map(item => {
+                  const targetRoute = resolveCoursePath(item);
+                  return {
+                    id: item.id,
+                    title: item.title,
+                    isActive: location.pathname === targetRoute,
+                    onSelect: () => go(targetRoute),
+                  };
+                }),
+              },
               {
                 key: 'events',
                 label: 'Calendario Eventos',
@@ -254,6 +269,22 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             ]}
           />
 
+          <a
+            href="#"
+            onClick={(e) => { e.preventDefault(); go('/beneficios'); }}
+            style={{ ...getNavStyle('/beneficios'), justifyContent: 'space-between' }}
+            className={`hover-nav ${isPathActive('/beneficios') ? 'active' : ''}`}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Tag size={16} /> <span>Beneficios y Cupones</span>
+            </span>
+            {activeBenefitsCount > 0 && (
+              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
+                {activeBenefitsCount}
+              </span>
+            )}
+          </a>
+
           <a href="#" onClick={(e) => { e.preventDefault(); go('/soporte'); }} style={getNavStyle('/soporte')} className={`hover-nav mobile-hide-nav ${location.pathname === '/soporte' ? 'active' : ''}`}>
             <HelpCircle size={16} /> <span>Soporte Técnico</span>
           </a>
@@ -267,29 +298,29 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
           <div className="desktop-only" style={{ marginTop: 'auto', marginBottom: '16px' }}>
             <button
               type="button"
-              onClick={() => openSafeExternalUrl(lexeduUrl)}
+              onClick={() => go('/mecanografia')}
               style={{
                 width: '100%',
                 display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
                 padding: '16px', borderRadius: '12px',
                 background: 'linear-gradient(135deg, rgba(0, 78, 187, 0.18) 0%, rgba(0, 40, 110, 0.28) 100%)',
-                border: '1px solid rgba(56, 189, 248, 0.35)',
+                border: '1px solid rgba(0, 78, 187, 0.35)',
                 boxShadow: '0 4px 16px rgba(0, 78, 187, 0.12), inset 0 1px 0 rgba(255,255,255,0.04)',
                 cursor: 'pointer', transition: 'all 0.25s ease', textAlign: 'left'
               }}
               onMouseEnter={e => {
-                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 78, 187, 0.28) 0%, rgba(0, 40, 110, 0.42) 100%)';
-                e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.65)';
+                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 78, 187, 0.28) 0%, rgba(0, 40, 110, 0.40) 100%)';
+                e.currentTarget.style.borderColor = 'rgba(0, 78, 187, 0.6)';
               }}
               onMouseLeave={e => {
                 e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 78, 187, 0.18) 0%, rgba(0, 40, 110, 0.28) 100%)';
-                e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.35)';
+                e.currentTarget.style.borderColor = 'rgba(0, 78, 187, 0.35)';
               }}
             >
-              <div style={{ fontSize: '10px', color: '#38bdf8', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '4px' }}>TUS CLASES EN VIDEO</div>
-              <div style={{ fontSize: '14px', color: 'var(--text-main)', fontWeight: 800 }}>CAMPUS LEXEDU</div>
+              <div style={{ fontSize: '10px', color: 'var(--accent)', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '4px' }}>MEJORA TU</div>
+              <div style={{ fontSize: '14px', color: 'var(--text-main)', fontWeight: 800 }}>MECANOGRAFÍA</div>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                Abrir plataforma <ArrowUpRight size={12} />
+                Iniciar práctica <ArrowUpRight size={12} />
               </div>
             </button>
           </div>

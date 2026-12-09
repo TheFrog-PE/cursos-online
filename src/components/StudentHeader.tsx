@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, X, Home, User, HelpCircle, ArrowUpRight, DollarSign, Video, Award, Tag, Calendar, ExternalLink } from 'lucide-react';
+import { Search, X, Home, User, HelpCircle, ArrowUpRight, DollarSign, Video, Award, Tag, Calendar, BookOpen, Keyboard } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { configService } from '../services/api';
-import { getMergedCourses } from '../types/courses';
+import { getMergedCourses, resolveCoursePath } from '../types/courses';
 import { communityService } from '../services/communityService';
-import { openSafeExternalUrl } from '../utils/security';
 
 interface StudentHeaderProps {
   onMenuClick?: () => void;
@@ -34,9 +33,17 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
 
   const searchItems = useMemo(() => {
     void catalogVersion;
-    const publishedEvents = getMergedCourses().filter(c => c.status === 'Publicado' && c.itemType === 'event');
+    const allPublished = getMergedCourses().filter(c => c.status === 'Publicado');
+    const publishedCourses = allPublished.filter(c => c.itemType !== 'event');
+    const publishedEvents = allPublished.filter(c => c.itemType === 'event');
     const activeBenefits = communityService.getBenefits().filter(b => b.status === 'Activo');
-    const lexeduUrl = communityService.getLexeduUrl();
+
+    const courseEntries = publishedCourses.map(course => ({
+      label: course.title,
+      action: () => navigate(resolveCoursePath(course)),
+      type: 'curso',
+      icon: <BookOpen size={14} />,
+    }));
 
     const eventEntries = publishedEvents.map(ev => ({
       label: ev.title,
@@ -53,10 +60,12 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
     }));
 
     return [
-      { label: 'Inicio - Intranet de Miembros', action: () => navigate('/dashboard'), type: 'sección', icon: <Home size={14} /> },
+      { label: 'Inicio - Campus E-Learning & Club IPC', action: () => navigate('/dashboard'), type: 'sección', icon: <Home size={14} /> },
+      { label: 'Catálogo de Cursos Asíncronos', action: () => navigate('/dashboard?vista=cursos'), type: 'sección', icon: <BookOpen size={14} /> },
       { label: 'Beneficios y Cupones de Descuento', action: () => navigate('/beneficios'), type: 'sección', icon: <Tag size={14} /> },
       { label: 'Calendario de Próximos Eventos', action: () => navigate('/eventos'), type: 'sección', icon: <Calendar size={14} /> },
-      { label: 'Ir al Campus LEXEDU (Clases en Video)', action: () => openSafeExternalUrl(lexeduUrl), type: 'sección', icon: <ExternalLink size={14} /> },
+      { label: 'Práctica de Mecanografía', action: () => navigate('/mecanografia'), type: 'sección', icon: <Keyboard size={14} /> },
+      ...courseEntries,
       ...benefitEntries,
       ...eventEntries,
       { label: 'Mis Certificados', action: () => navigate('/certificados'), type: 'sección', icon: <Award size={14} /> },

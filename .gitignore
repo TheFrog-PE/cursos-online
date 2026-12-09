@@ -31,3 +31,4 @@ server/.env.*
 
 .vercel
 .agents/
+.env*
