@@ -25,12 +25,10 @@ export const StudentBenefitsPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [lexeduUrl, setLexeduUrl] = useState(() => communityService.getLexeduUrl());
 
   useEffect(() => {
     const sync = () => {
       setBenefits(communityService.getBenefits());
-      setLexeduUrl(communityService.getLexeduUrl());
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
@@ -104,7 +102,7 @@ export const StudentBenefitsPage: React.FC = () => {
                 Beneficios y Cupones Exclusivos
               </h1>
               <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-muted)', maxWidth: '580px', lineHeight: 1.55 }}>
-                Hola, <strong style={{ color: 'var(--text-main)' }}>{user?.name || 'Miembro'}</strong>. Aquí tienes tus códigos de descuento vigentes en convenios, eventos y programas en el campus LEXEDU.
+                Hola, <strong style={{ color: 'var(--text-main)' }}>{user?.name || 'Miembro'}</strong>. Aquí tienes tus códigos de descuento vigentes en convenios, eventos y programas de formación institucional.
               </p>
             </div>
 
@@ -115,14 +113,6 @@ export const StudentBenefitsPage: React.FC = () => {
                   Cupones Activos
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => openSafeExternalUrl(lexeduUrl)}
-                className="btn-primary"
-                style={{ padding: '14px 20px', borderRadius: '12px', fontSize: '12px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', border: 'none' }}
-              >
-                <ExternalLink size={14} /> Ir al Campus LEXEDU
-              </button>
             </div>
           </div>
 
