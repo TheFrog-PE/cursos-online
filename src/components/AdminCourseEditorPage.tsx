@@ -463,11 +463,36 @@ const getInitialModules = (courseName: string): Module[] => {
 
 
 
+const normalizeModules = (raw: unknown, fallbackTitle: string): Module[] => {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return getInitialModules(fallbackTitle);
+  }
+  return raw.map((m: any, idx: number) => ({
+    id: typeof m?.id === 'number' ? m.id : idx + 1,
+    title: typeof m?.title === 'string' ? m.title : `Módulo ${idx + 1}`,
+    description: typeof m?.description === 'string' ? m.description : '',
+    expanded: typeof m?.expanded === 'boolean' ? m.expanded : idx === 0,
+    mediaType: m?.mediaType === 'image' ? 'image' : 'video',
+    videoUrl: typeof m?.videoUrl === 'string' ? m.videoUrl : '',
+    imageUrl: typeof m?.imageUrl === 'string' ? m.imageUrl : '',
+    subModules: Array.isArray(m?.subModules)
+      ? m.subModules.map((s: any, sIdx: number) => ({
+          id: typeof s?.id === 'number' ? s.id : (idx + 1) * 100 + sIdx + 1,
+          title: typeof s?.title === 'string' ? s.title : `Lección ${idx + 1}.${sIdx + 1}`,
+          status: s?.status === 'EDITANDO' ? 'EDITANDO' : 'BORRADOR',
+          description: typeof s?.description === 'string' ? s.description : '',
+        }))
+      : [],
+  }));
+};
+
 export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ courseName = 'Especialista en Compliance', onBack, mode }) => {
   const isEventMode = mode ? mode === 'event' : courseName.toLowerCase().includes('evento') || courseName.toLowerCase().includes('masterclass');
-  const [modules, setModules] = useState<Module[]>(() => getInitialModules(courseName));
+  const [modules, setModules] = useState<Module[]>(() => normalizeModules(getInitialModules(courseName), courseName));
   const [activeModuleId, setActiveModuleId] = useState<number>(1);
   const [activeSubModule, setActiveSubModule] = useState<number | null>(1);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const draftModulesByCourseRef = useRef<Record<number, Module[]>>({});
   const [courseDuration, setCourseDuration] = useState('20:15');
   const [showToast, setShowToast] = useState(false);
   const showToastMsg = (msg: string, type: 'success' | 'error' | 'warning' = 'success') => {
@@ -504,7 +529,8 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
     try {
       const dataUrl = await compressImageFileToDataUrl(file, 1280, 720, 0.82);
       setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { ...c, thumbnail: dataUrl } : c));
-      showToastMsg('Miniatura actualizada. Haz clic en "Guardar Cambios" para confirmar.', 'success');
+      setHasUnsavedChanges(true);
+      showToastMsg('Miniatura en borrador. Sigue editando y haz clic en "Guardar Cambios" al terminar.', 'success');
     } catch (err) {
       showToastMsg(err instanceof Error ? err.message : 'No se pudo cargar la imagen.', 'error');
     } finally {
@@ -512,8 +538,18 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
     }
   };
 
+  const updateModulesDraft = (updater: (prev: Module[]) => Module[]) => {
+    setModules(prev => {
+      const next = updater(prev);
+      draftModulesByCourseRef.current[activeCourseId] = next;
+      return next;
+    });
+    setHasUnsavedChanges(true);
+  };
+
   const updateActiveModuleMedia = (patch: Partial<Pick<Module, 'mediaType' | 'videoUrl' | 'imageUrl'>>) => {
-    setModules(prev => prev.map(m => (m.id === activeModuleId ? { ...m, ...patch } : m)));
+    const targetId = activeModule?.id ?? activeModuleId;
+    updateModulesDraft(prev => prev.map(m => (m.id === targetId ? { ...m, ...patch } : m)));
   };
 
   const handleModuleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -522,7 +558,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
     try {
       const dataUrl = await compressImageFileToDataUrl(file, 1280, 720, 0.84);
       updateActiveModuleMedia({ mediaType: 'image', imageUrl: dataUrl });
-      showToastMsg('Imagen del módulo cargada (16:9). Recuerda guardar cambios.', 'success');
+      showToastMsg('Imagen del módulo cargada en borrador (16:9).', 'success');
     } catch (err) {
       showToastMsg(err instanceof Error ? err.message : 'No se pudo cargar la imagen.', 'error');
     } finally {
@@ -587,11 +623,16 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
         ]),
         modulesJson: JSON.stringify([
           {
+            id: 1,
+            expanded: true,
             title: isNewEvent ? "Sesión 1: Apertura y Desarrollo" : "Módulo 1: Introducción",
             lessons: 1,
             description: isNewEvent ? "Agenda de la sesión en vivo" : "Descripción del Módulo 1",
+            mediaType: 'video',
+            videoUrl: '',
+            imageUrl: '',
             subModules: [
-              { id: 1, title: isNewEvent ? "Ponencia Principal" : "Lección 1.1", description: isNewEvent ? "Desarrollo del tema central" : "Detalle de la lección 1.1" }
+              { id: 1, title: isNewEvent ? "Ponencia Principal" : "Lección 1.1", status: 'BORRADOR', description: isNewEvent ? "Desarrollo del tema central" : "Detalle de la lección 1.1" }
             ]
           }
         ])
@@ -649,34 +690,53 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
     coursesList[0];
 
   React.useEffect(() => {
+    // Preserve unsaved draft modules in memory when switching between items
+    const existingDraft = draftModulesByCourseRef.current[activeCourseId];
+    if (existingDraft && existingDraft.length > 0) {
+      setModules(existingDraft);
+      setActiveModuleId(existingDraft[0].id);
+      setActiveSubModule(existingDraft[0].subModules?.[0]?.id ?? null);
+      return;
+    }
+
     const saved = localStorage.getItem('ipc_courses');
     if (saved) {
       const list = JSON.parse(saved);
       const found = list.find((c: any) => c.id === activeCourseId);
       if (found) {
         setIsPublished(found.status === 'Publicado');
+        let loaded: Module[];
         if (found.modulesJson) {
           try {
-            setModules(JSON.parse(found.modulesJson));
+            loaded = normalizeModules(JSON.parse(found.modulesJson), found.title);
           } catch (e) {
             console.error('Failed to parse dynamic modulesJson:', e);
+            loaded = normalizeModules(getInitialModules(found.title), found.title);
           }
         } else {
-          setModules(getInitialModules(found.title));
+          loaded = normalizeModules(getInitialModules(found.title), found.title);
         }
+        setModules(loaded);
+        setActiveModuleId(loaded[0]?.id ?? 1);
+        setActiveSubModule(loaded[0]?.subModules?.[0]?.id ?? null);
       }
     }
   }, [activeCourseId]);
 
-  const handleSave = (preventCollapseGeneral = false, statusOverride?: 'Publicado' | 'Borrador') => {
+  const handleSave = (preventCollapseGeneral = true, statusOverride?: 'Publicado' | 'Borrador') => {
     const saved = localStorage.getItem('ipc_courses');
     const list = saved ? JSON.parse(saved) : [...initialCourses];
     
     const updatedList = [...list];
     const targetStatus = statusOverride !== undefined ? statusOverride : (isPublished ? 'Publicado' : 'Borrador');
+    draftModulesByCourseRef.current[activeCourseId] = modules;
     
     coursesList.forEach((cl: any) => {
       const index = updatedList.findIndex((c: any) => c.id === cl.id);
+      const courseModulesDraft = draftModulesByCourseRef.current[cl.id];
+      const serializedModules = courseModulesDraft
+        ? JSON.stringify(courseModulesDraft)
+        : (cl.modulesJson || (index !== -1 ? updatedList[index].modulesJson : '') || '');
       if (index !== -1) {
         const statusToSave = cl.id === activeCourseId ? targetStatus : (cl.status || updatedList[index].status || 'Borrador');
         updatedList[index] = {
@@ -690,7 +750,8 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
           descriptionTop: cl.descriptionTop || '',
           descriptionBottom: cl.descriptionBottom || '',
           topicsJson: cl.topicsJson || '',
-          modulesJson: cl.id === activeCourseId ? JSON.stringify(modules) : (cl.modulesJson || updatedList[index].modulesJson || ''),
+          modulesJson: serializedModules,
+          modules: courseModulesDraft ? courseModulesDraft.length : updatedList[index].modules,
           itemType: cl.itemType || 'course',
           eventDate: cl.eventDate || '',
           eventLink: cl.eventLink || '',
@@ -707,7 +768,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
           price: cl.price || '$150',
           rating: 5,
           students: 0,
-          modules: modules.length,
+          modules: courseModulesDraft ? courseModulesDraft.length : modules.length,
           duration: cl.itemType === 'event' ? '2h 00m' : '12h 00m',
           icon: cl.icon || (cl.itemType === 'event' ? 'Video' : 'BookOpen'),
           thumbnail: cl.thumbnail || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=400&q=60',
@@ -716,7 +777,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
           descriptionTop: cl.descriptionTop || '',
           descriptionBottom: cl.descriptionBottom || '',
           topicsJson: cl.topicsJson || '',
-          modulesJson: cl.id === activeCourseId ? JSON.stringify(modules) : '',
+          modulesJson: serializedModules,
           itemType: cl.itemType || 'course',
           eventDate: cl.eventDate || '',
           eventLink: cl.eventLink || '',
@@ -727,6 +788,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
 
     localStorage.setItem('ipc_courses', JSON.stringify(updatedList));
     window.dispatchEvent(new Event('storage'));
+    setHasUnsavedChanges(false);
 
     // Also, trigger connection/sync with the backend
     try {
@@ -759,23 +821,24 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
   };
 
   const updateModuleTitle = (newTitle: string, modId?: number) => {
-    const targetId = modId !== undefined ? modId : activeModuleId;
-    setModules(prev => prev.map(m => m.id === targetId ? { ...m, title: newTitle } : m));
+    const targetId = modId !== undefined ? modId : (activeModule?.id ?? activeModuleId);
+    updateModulesDraft(prev => prev.map(m => m.id === targetId ? { ...m, title: newTitle } : m));
   };
 
   const updateModuleDescription = (newDesc: string) => {
-    setModules(prev => prev.map(m => m.id === activeModuleId ? { ...m, description: newDesc } : m));
+    const targetId = activeModule?.id ?? activeModuleId;
+    updateModulesDraft(prev => prev.map(m => m.id === targetId ? { ...m, description: newDesc } : m));
   };
 
   const updateSubModuleTitle = (subId: number, newTitle: string) => {
-    setModules(prev => prev.map(m => ({
+    updateModulesDraft(prev => prev.map(m => ({
       ...m,
       subModules: m.subModules.map(s => s.id === subId ? { ...s, title: newTitle } : s)
     })));
   };
 
   const updateSubModuleDescription = (subId: number, newDesc: string) => {
-    setModules(prev => prev.map(m => ({
+    updateModulesDraft(prev => prev.map(m => ({
       ...m,
       subModules: m.subModules.map(s => s.id === subId ? { ...s, description: newDesc } : s)
     })));
@@ -784,10 +847,14 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
   const addModule = () => {
     const newModId = Date.now();
     const newSubId = Date.now() + 1;
-    setModules(prev => [...prev, {
+    updateModulesDraft(prev => [...prev, {
       id: newModId,
       title: 'SIN TÍTULO',
+      description: '',
       expanded: true,
+      mediaType: 'video',
+      videoUrl: '',
+      imageUrl: '',
       subModules: [{ id: newSubId, title: 'Sin título', status: 'BORRADOR', description: '' }]
     }]);
     setActiveModuleId(newModId);
@@ -796,7 +863,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
 
   const addSubModule = (moduleId: number) => {
     const newSubId = Date.now();
-    setModules(prev => prev.map(m => m.id === moduleId ? {
+    updateModulesDraft(prev => prev.map(m => m.id === moduleId ? {
       ...m,
       expanded: true,
       subModules: [...m.subModules, { id: newSubId, title: 'Sin título', status: 'BORRADOR', description: '' }]
@@ -1414,6 +1481,24 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                   >
                     Vista Previa
                   </button>
+                  {hasUnsavedChanges && (
+                    <span style={{
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                      border: '1px solid rgba(245, 158, 11, 0.45)',
+                      color: '#f59e0b',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      letterSpacing: '0.04em',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}>
+                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f59e0b' }} />
+                      Borrador sin guardar
+                    </span>
+                  )}
                   <button onClick={() => handleSave()} style={{ background: '#10b981', color: '#ffffff', border: 'none', padding: '12px 28px', borderRadius: '10px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', boxShadow: '0 8px 20px rgba(16, 185, 129, 0.25)', transition: 'all 0.2s' }}>
                     Guardar Cambios
                   </button>
