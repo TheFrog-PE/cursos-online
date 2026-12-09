@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -12,12 +13,13 @@ import {
   CalendarDays,
   ExternalLink,
   XCircle,
+  ArrowRight,
 } from 'lucide-react';
 import { StudentSidebar } from './StudentSidebar';
 import { StudentHeader } from './StudentHeader';
 import { StudentFooter } from './StudentFooter';
 import { useAuth } from '../contexts/AuthContext';
-import { getMergedCourses, type Course } from '../types/courses';
+import { getMergedCourses, resolveCoursePath, type Course } from '../types/courses';
 import { communityService } from '../services/communityService';
 import { openSafeExternalUrl } from '../utils/security';
 
@@ -59,6 +61,7 @@ function buildGoogleCalendarUrl(event: Course): string {
 }
 
 export const StudentEventsCalendarPage: React.FC = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [catalogVersion, setCatalogVersion] = useState(0);
@@ -423,13 +426,17 @@ export const StudentEventsCalendarPage: React.FC = () => {
                   const totalAttendees = (selectedEvent.students || 0) + getEventExtraRegsCount(selectedEvent.id);
                   return (
                     <>
-                      <div style={{
-                        height: '155px',
-                        backgroundImage: `url("${selectedEvent.thumbnail || 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=600&q=60'}")`,
-                        backgroundSize: 'cover',
-                        backgroundPosition: 'center',
-                        position: 'relative',
-                      }}>
+                      <div
+                        onClick={() => navigate(resolveCoursePath(selectedEvent))}
+                        style={{
+                          height: '155px',
+                          backgroundImage: `url("${selectedEvent.thumbnail || 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=600&q=60'}")`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                          position: 'relative',
+                          cursor: 'pointer',
+                        }}
+                      >
                         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(15,18,25,0.95) 0%, rgba(15,18,25,0.25) 100%)' }} />
                         <div style={{ position: 'absolute', top: '12px', right: '12px', padding: '4px 10px', borderRadius: '6px', backgroundColor: 'rgba(34, 197, 94, 0.2)', border: '1px solid rgba(74, 222, 128, 0.6)', color: '#4ade80', fontSize: '10px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                           <Video size={11} /> EVENTO EN VIVO
@@ -442,7 +449,10 @@ export const StudentEventsCalendarPage: React.FC = () => {
                       </div>
 
                       <div style={{ padding: '22px' }}>
-                        <h3 style={{ margin: '0 0 8px 0', fontSize: '17px', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1.35 }}>
+                        <h3
+                          onClick={() => navigate(resolveCoursePath(selectedEvent))}
+                          style={{ margin: '0 0 8px 0', fontSize: '17px', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1.35, cursor: 'pointer' }}
+                        >
                           {selectedEvent.title}
                         </h3>
                         <p style={{ margin: '0 0 16px 0', fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
@@ -468,55 +478,65 @@ export const StudentEventsCalendarPage: React.FC = () => {
                           </div>
                         </div>
 
-                        {isReg ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            <button
-                              type="button"
-                              onClick={() => openSafeExternalUrl(selectedEvent.eventLink)}
-                              className="btn-primary"
-                              style={{ width: '100%', padding: '12px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: 'none', cursor: 'pointer' }}
-                            >
-                              <ExternalLink size={14} /> Acceder a la Sala en Vivo
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => openSafeExternalUrl(buildGoogleCalendarUrl(selectedEvent))}
-                              style={{ width: '100%', padding: '10px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, border: '1px solid rgba(56, 189, 248, 0.45)', backgroundColor: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                            >
-                              <CalendarIcon size={14} /> Agregar a Google Calendar
-                            </button>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          <button
+                            type="button"
+                            onClick={() => navigate(resolveCoursePath(selectedEvent))}
+                            className="btn-primary"
+                            style={{ width: '100%', padding: '12px', borderRadius: '10px', fontSize: '12.5px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: 'none', cursor: 'pointer' }}
+                          >
+                            Ver Detalle Completo <ArrowRight size={15} />
+                          </button>
+
+                          {isReg ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openSafeExternalUrl(selectedEvent.eventLink)}
+                                style={{ width: '100%', padding: '11px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, border: '1px solid rgba(74, 222, 128, 0.55)', backgroundColor: 'rgba(34, 197, 94, 0.16)', color: '#4ade80', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                              >
+                                <ExternalLink size={14} /> Acceder a la Sala en Vivo
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openSafeExternalUrl(buildGoogleCalendarUrl(selectedEvent))}
+                                style={{ width: '100%', padding: '10px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, border: '1px solid rgba(56, 189, 248, 0.45)', backgroundColor: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                              >
+                                <CalendarIcon size={14} /> Agregar a Google Calendar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleRegistration(selectedEvent)}
+                                style={{ width: '100%', padding: '9px', borderRadius: '10px', fontSize: '11.5px', fontWeight: 600, border: '1px solid var(--border-color)', backgroundColor: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                              >
+                                <XCircle size={13} /> Cancelar mi inscripción
+                              </button>
+                            </>
+                          ) : (
                             <button
                               type="button"
                               onClick={() => handleToggleRegistration(selectedEvent)}
-                              style={{ width: '100%', padding: '9px', borderRadius: '10px', fontSize: '11.5px', fontWeight: 600, border: '1px solid var(--border-color)', backgroundColor: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                              style={{
+                                width: '100%',
+                                padding: '12px',
+                                borderRadius: '10px',
+                                fontSize: '12.5px',
+                                fontWeight: 800,
+                                border: '1px solid rgba(74, 222, 128, 0.6)',
+                                backgroundColor: 'rgba(34, 197, 94, 0.18)',
+                                color: '#4ade80',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '8px',
+                                boxShadow: '0 0 16px rgba(74, 222, 128, 0.18)',
+                              }}
                             >
-                              <XCircle size={13} /> Cancelar mi inscripción
+                              <CheckCircle2 size={15} /> Inscribirme en 1 Clic
                             </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleRegistration(selectedEvent)}
-                            style={{
-                              width: '100%',
-                              padding: '13px',
-                              borderRadius: '10px',
-                              fontSize: '13px',
-                              fontWeight: 800,
-                              border: '1px solid rgba(74, 222, 128, 0.6)',
-                              backgroundColor: 'rgba(34, 197, 94, 0.18)',
-                              color: '#4ade80',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '8px',
-                              boxShadow: '0 0 16px rgba(74, 222, 128, 0.18)',
-                            }}
-                          >
-                            <CheckCircle2 size={16} /> Inscribirme en 1 Clic
-                          </button>
-                        )}
+                          )}
+                        </div>
                       </div>
                     </>
                   );
@@ -546,7 +566,10 @@ export const StudentEventsCalendarPage: React.FC = () => {
                   const totalAttendees = (ev.students || 0) + getEventExtraRegsCount(ev.id);
                   return (
                     <div key={ev.id} className="glass-panel" style={{ borderRadius: '18px', overflow: 'hidden', border: isReg ? '1px solid rgba(74, 222, 128, 0.5)' : '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-card)' }}>
-                      <div style={{ height: '150px', backgroundImage: `url("${ev.thumbnail || 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=600&q=60'}")`, backgroundSize: 'cover', backgroundPosition: 'center', position: 'relative' }}>
+                      <div
+                        onClick={() => navigate(resolveCoursePath(ev))}
+                        style={{ height: '150px', backgroundImage: `url("${ev.thumbnail || 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=600&q=60'}")`, backgroundSize: 'cover', backgroundPosition: 'center', position: 'relative', cursor: 'pointer' }}
+                      >
                         <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(15,18,25,0.92) 0%, rgba(15,18,25,0.25) 100%)' }} />
                         <div style={{ position: 'absolute', top: '12px', right: '12px', padding: '4px 10px', borderRadius: '6px', backgroundColor: 'rgba(34, 197, 94, 0.2)', border: '1px solid rgba(74, 222, 128, 0.55)', color: '#4ade80', fontSize: '10px', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                           <Video size={11} /> EN VIVO
@@ -559,7 +582,12 @@ export const StudentEventsCalendarPage: React.FC = () => {
                       </div>
 
                       <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
-                        <h3 style={{ margin: '0 0 6px 0', fontSize: '16px', fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.35 }}>{ev.title}</h3>
+                        <h3
+                          onClick={() => navigate(resolveCoursePath(ev))}
+                          style={{ margin: '0 0 6px 0', fontSize: '16px', fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.35, cursor: 'pointer' }}
+                        >
+                          {ev.title}
+                        </h3>
                         <p style={{ margin: '0 0 14px 0', fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.45 }}>{ev.description}</p>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '12px', borderRadius: '10px', backgroundColor: 'var(--overlay-light)', marginBottom: '16px', fontSize: '12px' }}>
@@ -571,37 +599,47 @@ export const StudentEventsCalendarPage: React.FC = () => {
                           </span>
                         </div>
 
-                        <div style={{ marginTop: 'auto', display: 'flex', gap: '8px' }}>
+                        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                           <button
                             type="button"
-                            onClick={() => handleToggleRegistration(ev)}
-                            style={{
-                              flex: 1,
-                              padding: '11px',
-                              borderRadius: '10px',
-                              fontSize: '12px',
-                              fontWeight: 700,
-                              border: isReg ? '1px solid rgba(74, 222, 128, 0.55)' : 'none',
-                              backgroundColor: isReg ? 'rgba(34, 197, 94, 0.16)' : 'var(--primary)',
-                              color: isReg ? '#4ade80' : '#fff',
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '6px',
-                            }}
+                            onClick={() => navigate(resolveCoursePath(ev))}
+                            className="btn-primary"
+                            style={{ width: '100%', padding: '10px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                           >
-                            <CheckCircle2 size={14} /> {isReg ? 'Inscrito (Cancelar)' : 'Inscribirme'}
+                            Ver Detalle <ArrowRight size={14} />
                           </button>
-                          {isReg && (
+                          <div style={{ display: 'flex', gap: '8px' }}>
                             <button
                               type="button"
-                              onClick={() => openSafeExternalUrl(ev.eventLink)}
-                              style={{ padding: '11px 14px', borderRadius: '10px', border: '1px solid rgba(56, 189, 248, 0.45)', backgroundColor: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                              onClick={() => handleToggleRegistration(ev)}
+                              style={{
+                                flex: 1,
+                                padding: '10px',
+                                borderRadius: '10px',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                border: isReg ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid rgba(74, 222, 128, 0.45)',
+                                backgroundColor: isReg ? 'rgba(34, 197, 94, 0.16)' : 'rgba(34, 197, 94, 0.08)',
+                                color: '#4ade80',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '6px',
+                              }}
                             >
-                              <ExternalLink size={14} /> Sala
+                              <CheckCircle2 size={14} /> {isReg ? 'Inscrito (Cancelar)' : 'Inscribirme'}
                             </button>
-                          )}
+                            {isReg && (
+                              <button
+                                type="button"
+                                onClick={() => openSafeExternalUrl(ev.eventLink)}
+                                style={{ padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(56, 189, 248, 0.45)', backgroundColor: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                              >
+                                <ExternalLink size={14} /> Sala
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>

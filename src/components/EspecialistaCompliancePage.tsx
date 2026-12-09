@@ -9,13 +9,28 @@ import { useParams, useNavigate } from 'react-router-dom';
 
 import {
   Play, Star, CheckCircle2, MonitorPlay, ChevronDown, ChevronUp,
-  Download, ArrowRight, Lock, PlayCircle, ShieldAlert, Activity, BookOpen, FileText, Banknote,
-  Award, GraduationCap, TrendingUp, BarChart2, Clock, Video, Calendar, Radio
+  Download, ArrowRight, ArrowLeft, Lock, PlayCircle, ShieldAlert, Activity, BookOpen, FileText, Banknote,
+  Award, GraduationCap, TrendingUp, BarChart2, Clock, Video, Calendar, Radio, ExternalLink
 } from 'lucide-react';
 import { CheckoutPage } from './CheckoutPage';
 import { PaymentPendingBox } from './PaymentPendingBox';
 import { getMergedCourses, resolveCoursePath } from '../types/courses';
+import { communityService } from '../services/communityService';
 import { openSafeExternalUrl } from '../utils/security';
+
+function formatEventDateReadable(raw?: string): string {
+  if (!raw) return 'Fecha por confirmar';
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return raw;
+  return d.toLocaleString('es-PE', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export const EspecialistaCompliancePage: React.FC = () => {
   const { user } = useAuth();
@@ -31,6 +46,23 @@ export const EspecialistaCompliancePage: React.FC = () => {
   const [currentModuleIdx, setCurrentModuleIdx] = useState<number>(0);
   const [currentLessonIdx, setCurrentLessonIdx] = useState<number>(0);
   const [completedLessons, setCompletedLessons] = useState<string[]>([]);
+  const [eventRegVersion, setEventRegVersion] = useState(0);
+
+  const isEventRegistered = React.useMemo(() => {
+    void eventRegVersion;
+    if (!courseData || courseData.itemType !== 'event' || !user?.id) return false;
+    return communityService.isUserRegistered(courseData.id, user.id);
+  }, [courseData, user?.id, eventRegVersion]);
+
+  const handleToggleEventRegistration = () => {
+    if (!courseData || !user) return;
+    communityService.toggleEventRegistration(courseData.id, {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    });
+    setEventRegVersion(v => v + 1);
+  };
 
   useEffect(() => {
     if (!user) {
@@ -373,8 +405,17 @@ export const EspecialistaCompliancePage: React.FC = () => {
               <div className="hacker-course-hero-grid">
                 <div>
                   {courseData?.itemType === 'event' ? (
-                    <div style={{ fontSize: '10px', color: '#4ade80', backgroundColor: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(74, 222, 128, 0.55)', textTransform: 'uppercase', letterSpacing: '0.12em', fontWeight: 800, marginBottom: '16px', display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 10px', borderRadius: '6px' }}>
-                      <Video size={12} strokeWidth={2.4} /> EVENTO EN VIVO
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '10px', marginBottom: '16px' }}>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/eventos')}
+                        style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', padding: 0 }}
+                      >
+                        <ArrowLeft size={14} /> Volver al Calendario de Eventos
+                      </button>
+                      <div style={{ fontSize: '10px', color: '#4ade80', backgroundColor: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(74, 222, 128, 0.55)', textTransform: 'uppercase', letterSpacing: '0.12em', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 10px', borderRadius: '6px' }}>
+                        <Video size={12} strokeWidth={2.4} /> EVENTO EN VIVO
+                      </div>
                     </div>
                   ) : (
                     <div style={{ fontSize: '10px', color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '16px', display: 'inline-block', border: '1px solid var(--primary)', padding: '4px 8px', borderRadius: '4px' }}>PROGRAMA DE ESPECIALIZACIÓN</div>
@@ -396,7 +437,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', padding: '12px 16px', borderRadius: '12px', backgroundColor: 'var(--overlay-light)', border: '1px solid rgba(74, 222, 128, 0.25)', marginBottom: '24px', fontSize: '12px' }}>
                       {courseData.eventDate && (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', fontWeight: 600 }}>
-                          <Calendar size={14} color="#4ade80" /> {courseData.eventDate}
+                          <Calendar size={14} color="#4ade80" /> {formatEventDateReadable(courseData.eventDate)}
                         </span>
                       )}
                       {courseData.location && (
@@ -414,7 +455,49 @@ export const EspecialistaCompliancePage: React.FC = () => {
                     <span style={{ fontSize: '13px', fontWeight: 700 }}>4.9/5 <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(1,800 valoraciones)</span></span>
                   </div>
 
-                  {isPending ? (
+                  {courseData?.itemType === 'event' ? (
+                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={handleToggleEventRegistration}
+                        style={{
+                          padding: '14px 28px',
+                          fontSize: '13px',
+                          borderRadius: '9999px',
+                          fontWeight: 800,
+                          border: '1px solid rgba(74, 222, 128, 0.6)',
+                          backgroundColor: isEventRegistered ? 'rgba(34, 197, 94, 0.2)' : '#22c55e',
+                          color: isEventRegistered ? '#4ade80' : '#052e16',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                        }}
+                      >
+                        <CheckCircle2 size={16} />
+                        {isEventRegistered ? 'Inscrito (Cancelar)' : 'Inscribirme en 1 Clic'}
+                      </button>
+                      {isEventRegistered && courseData.eventLink && (
+                        <button
+                          type="button"
+                          onClick={() => openSafeExternalUrl(courseData.eventLink)}
+                          className="btn-primary"
+                          style={{ padding: '14px 26px', fontSize: '13px', borderRadius: '9999px', fontWeight: 700, border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                        >
+                          <ExternalLink size={15} /> Acceder a la Sala en Vivo
+                        </button>
+                      )}
+                      {Number(String(courseData.price || '0').replace(/[^0-9.]/g, '')) > 0 && !isEventRegistered && (
+                        <button
+                          type="button"
+                          onClick={() => setShowPaymentModal(true)}
+                          style={{ padding: '14px 26px', fontSize: '13px', borderRadius: '9999px', backgroundColor: 'transparent', border: '1px solid var(--overlay-medium)', color: 'var(--text-main)', cursor: 'pointer', fontWeight: 700 }}
+                        >
+                          ADQUIRIR ENTRADA — S/ {courseData.price}
+                        </button>
+                      )}
+                    </div>
+                  ) : isPending ? (
                     <div style={{ maxWidth: '360px' }}>
                       <PaymentPendingBox submittedAt={pendingSubmittedAt} />
                     </div>
@@ -752,11 +835,18 @@ export const EspecialistaCompliancePage: React.FC = () => {
               {courseData?.itemType === 'event' && (
                 <div className="glass-panel" style={{ padding: '20px 24px', borderRadius: '14px', border: '1px solid rgba(74, 222, 128, 0.35)', backgroundColor: 'rgba(34, 197, 94, 0.08)', marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
                   <div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/eventos')}
+                      style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', padding: 0, marginBottom: '6px' }}
+                    >
+                      <ArrowLeft size={13} /> Volver al Calendario de Eventos
+                    </button>
                     <div style={{ fontSize: '10px', fontWeight: 800, color: '#4ade80', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <Video size={12} /> {courseData.title}
                     </div>
                     <div style={{ fontSize: '13px', color: 'var(--text-muted)', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                      {courseData.eventDate && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', fontWeight: 600 }}><Calendar size={13} color="#4ade80" /> {courseData.eventDate}</span>}
+                      {courseData.eventDate && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', fontWeight: 600 }}><Calendar size={13} color="#4ade80" /> {formatEventDateReadable(courseData.eventDate)}</span>}
                       {courseData.location && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Radio size={13} color="var(--accent)" /> {courseData.location}</span>}
                     </div>
                   </div>

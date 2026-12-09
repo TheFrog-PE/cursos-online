@@ -47,7 +47,7 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
 
     const eventEntries = publishedEvents.map(ev => ({
       label: ev.title,
-      action: () => navigate('/eventos'),
+      action: () => navigate(resolveCoursePath(ev)),
       type: 'evento',
       icon: <Video size={14} />,
     }));
