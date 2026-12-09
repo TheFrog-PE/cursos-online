@@ -17,6 +17,7 @@ import { PaymentPendingBox } from './PaymentPendingBox';
 import { getMergedCourses, resolveCoursePath } from '../types/courses';
 import { communityService } from '../services/communityService';
 import { openSafeExternalUrl } from '../utils/security';
+import { getYouTubeEmbedUrl } from '../utils/media';
 
 function formatEventDateReadable(raw?: string): string {
   if (!raw) return 'Fecha por confirmar';
@@ -512,24 +513,48 @@ export const EspecialistaCompliancePage: React.FC = () => {
                 </div>
 
                 <div className="desktop-only-specs-card" style={{ position: 'relative' }}>
-                  <div style={{ 
-                    width: '100%', 
-                    aspectRatio: '16/9', 
-                    backgroundColor: 'var(--bg-card)', 
-                    backgroundImage: courseData?.thumbnail ? `url("${courseData.thumbnail}")` : 'none',
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                    borderRadius: '16px', 
-                    overflow: 'hidden', 
-                    border: '1px solid var(--overlay-light)', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center' 
-                  }}>
-                    <button style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 78, 187, 0.4)' }}>
-                      <Play size={24} fill="currentColor" />
-                    </button>
-                  </div>
+                  {(() => {
+                    const introMod = activeMods[0] as any;
+                    const introYt = introMod?.mediaType !== 'image' ? getYouTubeEmbedUrl(introMod?.videoUrl, { autoplay: true, mute: true }) : null;
+                    const introImg = introMod?.mediaType === 'image' && introMod?.imageUrl ? introMod.imageUrl : courseData?.thumbnail;
+
+                    if (introYt) {
+                      return (
+                        <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: '16px', overflow: 'hidden', border: '1px solid var(--overlay-light)', backgroundColor: '#0a0a0a' }}>
+                          <iframe
+                            src={introYt}
+                            title={courseData?.title || 'Presentación'}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            style={{ width: '100%', height: '100%', border: 'none' }}
+                          />
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div style={{ 
+                        width: '100%', 
+                        aspectRatio: '16/9', 
+                        backgroundColor: 'var(--bg-card)', 
+                        backgroundImage: introImg ? `url("${introImg}")` : 'none',
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        borderRadius: '16px', 
+                        overflow: 'hidden', 
+                        border: '1px solid var(--overlay-light)', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        justifyContent: 'center' 
+                      }}>
+                        {!(introMod?.mediaType === 'image' && introMod?.imageUrl) && (
+                          <button style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 78, 187, 0.4)' }}>
+                            <Play size={24} fill="currentColor" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -878,19 +903,54 @@ export const EspecialistaCompliancePage: React.FC = () => {
               <div className="player-main-grid">
                 {/* Video Player & Info */}
                 <div>
-                  <div style={{ width: '100%', aspectRatio: '16/9', backgroundColor: '#0a0a0a', borderRadius: '16px', border: '1px solid var(--overlay-light)', marginBottom: '24px', position: 'relative', overflow: 'hidden' }}>
-                    <div className="img-placeholder" style={{ width: '100%', height: '100%', opacity: 0.6 }}></div>
-                    <button style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 78, 187, 0.4)' }}>
-                      <Play size={24} fill="currentColor" />
-                    </button>
-                    {/* Fake progress bar */}
-                    <div style={{ position: 'absolute', bottom: '16px', left: '24px', right: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <div style={{ fontSize: '12px', fontWeight: 600 }}>06:20 / {currentLesson?.duration || '15:20'}</div>
-                      <div style={{ flexGrow: 1, height: '4px', backgroundColor: 'var(--overlay-heavy)', borderRadius: '2px' }}>
-                        <div style={{ width: '40%', height: '100%', backgroundColor: 'var(--primary)', borderRadius: '2px' }} />
+                  {(() => {
+                    const currentMod = activeMods[currentModuleIdx] as any;
+                    const modYt = currentMod?.mediaType !== 'image' ? getYouTubeEmbedUrl(currentMod?.videoUrl, { autoplay: true, mute: true }) : null;
+                    const modImg = currentMod?.mediaType === 'image' && currentMod?.imageUrl ? currentMod.imageUrl : null;
+
+                    return (
+                      <div style={{ width: '100%', aspectRatio: '16/9', backgroundColor: '#0a0a0a', borderRadius: '16px', border: '1px solid var(--overlay-light)', marginBottom: '24px', position: 'relative', overflow: 'hidden' }}>
+                        {modYt ? (
+                          <iframe
+                            src={modYt}
+                            title={currentLesson?.title || currentMod?.title || 'Video de lección'}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            style={{ width: '100%', height: '100%', border: 'none' }}
+                          />
+                        ) : modImg ? (
+                          <img
+                            src={modImg}
+                            alt={currentLesson?.title || currentMod?.title || 'Presentación'}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
+                        ) : (
+                          <>
+                            <div
+                              className="img-placeholder"
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                opacity: 0.55,
+                                backgroundImage: courseData?.thumbnail ? `url("${courseData.thumbnail}")` : undefined,
+                                backgroundSize: 'cover',
+                                backgroundPosition: 'center',
+                              }}
+                            />
+                            <button style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 78, 187, 0.4)' }}>
+                              <Play size={24} fill="currentColor" />
+                            </button>
+                            <div style={{ position: 'absolute', bottom: '16px', left: '24px', right: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                              <div style={{ fontSize: '12px', fontWeight: 600 }}>06:20 / {currentLesson?.duration || '15:20'}</div>
+                              <div style={{ flexGrow: 1, height: '4px', backgroundColor: 'var(--overlay-heavy)', borderRadius: '2px' }}>
+                                <div style={{ width: '40%', height: '100%', backgroundColor: 'var(--primary)', borderRadius: '2px' }} />
+                              </div>
+                            </div>
+                          </>
+                        )}
                       </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   <h3 style={{ fontSize: '24px', fontWeight: 800, marginBottom: '16px' }}>
                     {currentModuleIdx + 1}.{currentLessonIdx + 1} {currentLesson?.title || "Lección"}

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { initialCourses } from '../types/courses';
 import { demoService } from '../services/api';
+import { compressImageFileToDataUrl, getYouTubeEmbedUrl } from '../utils/media';
 interface UploadedFile {
   name: string;
   size: string;
@@ -154,6 +155,9 @@ interface Module {
   description?: string;
   expanded: boolean;
   subModules: SubModule[];
+  mediaType?: 'video' | 'image';
+  videoUrl?: string;
+  imageUrl?: string;
 }
 
 interface AdminCourseEditorProps {
@@ -489,8 +493,42 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
   const [toastMessage, setToastMessage] = useState('');
   const [toastType, setToastType] = useState<'success' | 'error' | 'warning'>('success');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const thumbnailInputRef = useRef<HTMLInputElement>(null);
+  const moduleImageInputRef = useRef<HTMLInputElement>(null);
   const moduleDescRef = useRef<HTMLTextAreaElement>(null);
   const subModuleDescRef = useRef<HTMLTextAreaElement>(null);
+
+  const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 1280, 720, 0.82);
+      setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { ...c, thumbnail: dataUrl } : c));
+      showToastMsg('Miniatura actualizada. Haz clic en "Guardar Cambios" para confirmar.', 'success');
+    } catch (err) {
+      showToastMsg(err instanceof Error ? err.message : 'No se pudo cargar la imagen.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const updateActiveModuleMedia = (patch: Partial<Pick<Module, 'mediaType' | 'videoUrl' | 'imageUrl'>>) => {
+    setModules(prev => prev.map(m => (m.id === activeModuleId ? { ...m, ...patch } : m)));
+  };
+
+  const handleModuleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 1280, 720, 0.84);
+      updateActiveModuleMedia({ mediaType: 'image', imageUrl: dataUrl });
+      showToastMsg('Imagen del módulo cargada (16:9). Recuerda guardar cambios.', 'success');
+    } catch (err) {
+      showToastMsg(err instanceof Error ? err.message : 'No se pudo cargar la imagen.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -1712,26 +1750,39 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
 
                       {/* Right Column: Thumbnail */}
                       <div>
-                        <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
-                          {activeCourse.itemType === 'event' ? 'Miniatura / Banner del Evento' : 'Miniatura del Curso'}
-                        </label>
-                        <div style={{
-                          width: '100%',
-                          height: '228px',
-                          borderRadius: '12px',
-                          overflow: 'hidden',
-                          position: 'relative',
-                          backgroundColor: '#0a0a0c',
-                          border: '1px dashed var(--overlay-medium)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: 'pointer'
-                        }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                          <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, textTransform: 'uppercase', margin: 0 }}>
+                            {activeCourse.itemType === 'event' ? 'Miniatura / Banner del Evento' : 'Miniatura del Curso'}
+                          </label>
+                          <span style={{ fontSize: '10px', color: 'var(--text-dim)', fontWeight: 600 }}>1280 × 720 px (16:9)</span>
+                        </div>
+                        <input
+                          ref={thumbnailInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleThumbnailUpload}
+                          style={{ display: 'none' }}
+                        />
+                        <div
+                          onClick={() => thumbnailInputRef.current?.click()}
+                          style={{
+                            width: '100%',
+                            height: '200px',
+                            borderRadius: '12px',
+                            overflow: 'hidden',
+                            position: 'relative',
+                            backgroundColor: '#0a0a0c',
+                            border: '1px dashed var(--overlay-medium)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer'
+                          }}
+                        >
                           {activeCourse.thumbnail ? (
                             <>
-                              <img src={activeCourse.thumbnail} alt="Curso" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.5 }} />
-                              <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.4)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                              <img src={activeCourse.thumbnail} alt="Curso" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.65 }} />
+                              <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.38)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                                 <UploadCloud size={24} color="#fff" />
                                 <span style={{ fontSize: '11px', fontWeight: 700, color: '#fff', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Reemplazar Miniatura</span>
                               </div>
@@ -1739,10 +1790,20 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                           ) : (
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', color: 'var(--text-muted)' }}>
                               <Image size={24} />
-                              <span style={{ fontSize: '11px', fontWeight: 700 }}>Subir Imagen</span>
+                              <span style={{ fontSize: '11px', fontWeight: 700 }}>Subir Imagen (JPG / PNG)</span>
                             </div>
                           )}
                         </div>
+                        <input
+                          type="url"
+                          placeholder="O pega una URL de imagen (https://...)"
+                          value={activeCourse.thumbnail?.startsWith('data:') ? '' : (activeCourse.thumbnail || '')}
+                          onChange={e => {
+                            const val = e.target.value;
+                            setCoursesList(prev => prev.map(c => c.id === activeCourseId ? { ...c, thumbnail: val } : c));
+                          }}
+                          style={{ width: '100%', marginTop: '8px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '9px 12px', color: 'var(--text-main)', fontSize: '12px', outline: 'none', boxSizing: 'border-box' }}
+                        />
                       </div>
                     </div>
 
@@ -1946,32 +2007,194 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                 </h1>
               </div>
 
-              {/* Video Player Card */}
-              <div className="admin-video-card" style={{ width: '100%', borderRadius: '16px', overflow: 'hidden', position: 'relative', backgroundColor: '#0c0b0b', border: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginBottom: '40px' }}>
-                <div style={{ position: 'absolute', inset: 0, backgroundImage: 'url("https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=60")', backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.3, filter: 'grayscale(50%)' }} />
-                
-                <div style={{ position: 'relative', zIndex: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-                  {/* Play Button */}
-                  <button style={{ width: '64px', height: '64px', borderRadius: '16px', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 78, 187, 0.35)' }}>
-                    <Play size={24} fill="#ffffff" color="#ffffff" style={{ marginLeft: '4px' }} />
-                  </button>
-                  
-                  {/* File Info */}
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '4px' }}>
-                      video_fundamentos_01.mp4
+              {/* Media Player / Visualizador (YouTube Autoplay o Imagen 16:9) */}
+              {(() => {
+                const currentMediaType = activeModule?.mediaType || 'video';
+                const ytEmbedUrl = getYouTubeEmbedUrl(activeModule?.videoUrl, { autoplay: true, mute: true });
+                const hasInvalidYt = Boolean(activeModule?.videoUrl?.trim()) && !ytEmbedUrl;
+                return (
+                  <div style={{ marginBottom: '36px' }}>
+                    {/* Mode Switcher Bar */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '12px' }}>
+                      <div style={{ display: 'inline-flex', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '3px', gap: '4px' }}>
+                        <button
+                          type="button"
+                          onClick={() => updateActiveModuleMedia({ mediaType: 'video' })}
+                          style={{
+                            padding: '8px 14px',
+                            borderRadius: '7px',
+                            border: 'none',
+                            cursor: 'pointer',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            backgroundColor: currentMediaType === 'video' ? 'var(--primary)' : 'transparent',
+                            color: currentMediaType === 'video' ? '#fff' : 'var(--text-muted)',
+                          }}
+                        >
+                          <Video size={14} /> Video YouTube
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateActiveModuleMedia({ mediaType: 'image' })}
+                          style={{
+                            padding: '8px 14px',
+                            borderRadius: '7px',
+                            border: 'none',
+                            cursor: 'pointer',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            backgroundColor: currentMediaType === 'image' ? 'var(--primary)' : 'transparent',
+                            color: currentMediaType === 'image' ? '#fff' : 'var(--text-muted)',
+                          }}
+                        >
+                          <Image size={14} /> Imagen (16:9)
+                        </button>
+                      </div>
+                      <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600 }}>
+                        {currentMediaType === 'video'
+                          ? 'Reproducción automática desde enlace de YouTube'
+                          : 'Dimensión recomendada: 1280 × 720 px (16:9)'}
+                      </span>
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      452MB • 1080p • <span style={{ color: '#60a5fa', cursor: 'pointer', textDecoration: 'underline', fontWeight: 600 }}>Reemplazar archivo</span>
+
+                    {/* Input Controls */}
+                    {currentMediaType === 'video' ? (
+                      <div style={{ marginBottom: '14px' }}>
+                        <div style={{ position: 'relative' }}>
+                          <Link2 size={15} color="#38bdf8" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
+                          <input
+                            type="url"
+                            placeholder="Pega el enlace de YouTube (Ej. https://www.youtube.com/watch?v=... o https://youtu.be/...)"
+                            value={activeModule?.videoUrl || ''}
+                            onChange={e => updateActiveModuleMedia({ mediaType: 'video', videoUrl: e.target.value })}
+                            style={{
+                              width: '100%',
+                              backgroundColor: 'var(--overlay-light)',
+                              border: hasInvalidYt ? '1px solid #ef4444' : '1px solid var(--border-color)',
+                              borderRadius: '10px',
+                              padding: '12px 14px 12px 40px',
+                              color: 'var(--text-main)',
+                              fontSize: '13px',
+                              outline: 'none',
+                              boxSizing: 'border-box',
+                            }}
+                          />
+                        </div>
+                        {hasInvalidYt && (
+                          <div style={{ fontSize: '11px', color: '#ef4444', marginTop: '6px', fontWeight: 600 }}>
+                            Ingresa un enlace válido de YouTube (youtube.com/watch?v=..., youtu.be/... o youtube.com/embed/...).
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
+                        <input
+                          ref={moduleImageInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleModuleImageUpload}
+                          style={{ display: 'none' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => moduleImageInputRef.current?.click()}
+                          className="btn-primary"
+                          style={{ padding: '10px 16px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}
+                        >
+                          <UploadCloud size={15} /> Subir Imagen (1280×720)
+                        </button>
+                        <input
+                          type="url"
+                          placeholder="O pega la URL de la imagen (https://...)"
+                          value={activeModule?.imageUrl?.startsWith('data:') ? '' : (activeModule?.imageUrl || '')}
+                          onChange={e => updateActiveModuleMedia({ mediaType: 'image', imageUrl: e.target.value })}
+                          style={{ flex: 1, minWidth: '220px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '10px 14px', color: 'var(--text-main)', fontSize: '12.5px', outline: 'none', boxSizing: 'border-box' }}
+                        />
+                      </div>
+                    )}
+
+                    {/* 16:9 Live Preview Container */}
+                    <div
+                      className="admin-video-card"
+                      style={{
+                        width: '100%',
+                        aspectRatio: '16 / 9',
+                        borderRadius: '16px',
+                        overflow: 'hidden',
+                        position: 'relative',
+                        backgroundColor: '#0c0b0b',
+                        border: '1px solid var(--overlay-light)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {currentMediaType === 'video' ? (
+                        ytEmbedUrl ? (
+                          <iframe
+                            src={ytEmbedUrl}
+                            title={activeModule?.title || 'Video de presentación'}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            style={{ width: '100%', height: '100%', border: 'none' }}
+                          />
+                        ) : (
+                          <>
+                            <div style={{ position: 'absolute', inset: 0, backgroundImage: `url("${activeCourse.thumbnail || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=60'}")`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.25 }} />
+                            <div style={{ position: 'relative', zIndex: 10, textAlign: 'center', padding: '24px', maxWidth: '420px' }}>
+                              <div style={{ width: '58px', height: '58px', borderRadius: '14px', backgroundColor: 'rgba(0, 78, 187, 0.25)', border: '1px solid rgba(56, 189, 248, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', color: '#38bdf8' }}>
+                                <Play size={24} />
+                              </div>
+                              <div style={{ fontSize: '14px', fontWeight: 700, color: '#fff', marginBottom: '6px' }}>
+                                Sin video de YouTube configurado
+                              </div>
+                              <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                                Pega un enlace de YouTube en el campo superior para que se reproduzca automáticamente aquí y en la vista del estudiante.
+                              </div>
+                            </div>
+                          </>
+                        )
+                      ) : activeModule?.imageUrl ? (
+                        <div
+                          onClick={() => moduleImageInputRef.current?.click()}
+                          style={{ width: '100%', height: '100%', position: 'relative', cursor: 'pointer' }}
+                        >
+                          <img
+                            src={activeModule.imageUrl}
+                            alt={activeModule.title || 'Imagen del módulo'}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
+                          <div style={{ position: 'absolute', bottom: '14px', right: '14px', padding: '6px 12px', borderRadius: '8px', backgroundColor: 'rgba(0,0,0,0.72)', color: '#fff', fontSize: '11px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <UploadCloud size={13} /> Cambiar Imagen
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          onClick={() => moduleImageInputRef.current?.click()}
+                          style={{ position: 'relative', zIndex: 10, textAlign: 'center', padding: '24px', cursor: 'pointer' }}
+                        >
+                          <div style={{ width: '58px', height: '58px', borderRadius: '14px', backgroundColor: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', color: '#38bdf8' }}>
+                            <Image size={24} />
+                          </div>
+                          <div style={{ fontSize: '14px', fontWeight: 700, color: '#fff', marginBottom: '6px' }}>
+                            Subir imagen de presentación (1280 × 720 px)
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                            Haz clic aquí para elegir una imagen 16:9 desde tu equipo o pega una URL arriba.
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
-
-                {/* Time badge */}
-                <div style={{ position: 'absolute', bottom: '20px', right: '20px', backgroundColor: '#000', padding: '6px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>
-                  24:15
-                </div>
-              </div>
+                );
+              })()}
 
               {/* Lesson Metadata */}
               <div className="admin-metadata-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px', marginBottom: '24px' }}>
