@@ -80,6 +80,14 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/eventos/:courseId',
+    element: (
+      <ProtectedRoute>
+        {withSuspense(EspecialistaCompliancePage)}
+      </ProtectedRoute>
+    ),
+  },
+  {
     path: '/cursos/compliance',
     element: (
       <ProtectedRoute>

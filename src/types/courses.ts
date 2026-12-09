@@ -173,7 +173,7 @@ export const initialCourses: Course[] = [
 ];
 
 export function resolveCoursePath(course: { id: number | string; title?: string; itemType?: string }): string {
-  if (course.itemType === 'event') return `/cursos/${course.id}`;
+  if (course.itemType === 'event') return `/eventos/${course.id}`;
   const lower = (course.title || '').trim().toLowerCase();
   if (Number(course.id) === 2 || lower === 'especialista en compliance') return '/cursos/compliance';
   if (Number(course.id) === 1 || lower.includes('ocpd') || lower.includes('odpc') || lower.includes('datos personales')) return '/cursos/odpc';

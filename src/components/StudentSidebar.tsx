@@ -259,12 +259,15 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 badgeBg: 'rgba(34, 197, 94, 0.15)',
                 badgeBorder: 'rgba(74, 222, 128, 0.35)',
                 emptyLabel: 'Sin eventos programados',
-                items: publishedEvents.map(item => ({
-                  id: item.id,
-                  title: item.title,
-                  isActive: false,
-                  onSelect: () => go('/eventos'),
-                })),
+                items: publishedEvents.map(item => {
+                  const targetRoute = resolveCoursePath(item);
+                  return {
+                    id: item.id,
+                    title: item.title,
+                    isActive: location.pathname === targetRoute,
+                    onSelect: () => go(targetRoute),
+                  };
+                }),
               },
             ]}
           />
