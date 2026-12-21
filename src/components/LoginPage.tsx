@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Mail, Lock, Eye, EyeOff, GraduationCap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { BrandName } from './BrandName';
 import { CustomSelect } from './CustomSelect';
 
 
@@ -187,14 +188,14 @@ export const LoginPage: React.FC = () => {
           <h1 style={{
             fontSize: '32px',
             lineHeight: '1.1',
-            color: 'var(--primary)',
+            color: 'var(--brand-primary, var(--primary))',
             fontFamily: 'var(--font-title)',
             fontWeight: 800,
             margin: '0 0 16px 0',
             letterSpacing: '-0.02em',
             textAlign: 'center'
           }}>
-            INSTITUTO PERUANO<br/>DE COMPLIANCE
+            <BrandName style={{ display: 'block', lineHeight: '1.1' }} />
           </h1>
           <p style={{
             fontSize: '11px',
@@ -297,7 +298,7 @@ export const LoginPage: React.FC = () => {
           letterSpacing: '0.1em',
           textTransform: 'uppercase'
         }}>
-          &copy; {new Date().getFullYear()} INSTITUTO PERUANO DE COMPLIANCE SYSTEMS. ALL RIGHTS RESERVED.
+          &copy; {new Date().getFullYear()} <BrandName style={{ textTransform: 'uppercase', fontWeight: 700, display: 'inline-block', marginRight: '4px' }} /> SYSTEMS. ALL RIGHTS RESERVED.
         </div>
       </div>
 

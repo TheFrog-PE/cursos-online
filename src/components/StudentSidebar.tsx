@@ -20,6 +20,8 @@ import { CustomSelect } from './CustomSelect';
 import { getMergedCourses, resolveCoursePath } from '../types/courses';
 import { communityService } from '../services/communityService';
 import { SidebarCatalogMenu } from './SidebarCatalogMenu';
+import { BrandLogo } from './BrandLogo';
+import { BrandName } from './BrandName';
 
 interface StudentSidebarProps {
   sidebarOpen?: boolean;
@@ -102,8 +104,13 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
       {sidebarOpen && (
         <div className="mobile-drawer-overlay" onClick={onCloseSidebar} style={{ zIndex: 150 }}>
           <div className="mobile-drawer-panel" onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-              <h2 style={{ fontSize: '20px', color: 'var(--accent)', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800 }}>INSTITUTO PERUANO DE COMPLIANCE</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <BrandLogo size={32} />
+                <h2 style={{ fontSize: '16px', color: 'var(--accent)', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800, textTransform: 'uppercase', lineHeight: 1.15 }}>
+                  <BrandName />
+                </h2>
+              </div>
               <button onClick={onCloseSidebar} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 4 }}>
                 <X size={20} />
               </button>
@@ -183,30 +190,34 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
 
       <aside className={`app-sidebar ${sidebarOpen ? 'open' : ''}`}>
         {/* Logo */}
-        <div style={{ padding: '32px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
-            <h1 style={{
-              fontSize: '24px',
-              lineHeight: '1',
-              color: 'var(--accent)',
-              fontFamily: 'var(--font-title)',
-              fontWeight: 800,
-              margin: 0,
-              letterSpacing: '-0.02em',
-              cursor: 'pointer'
-            }} onClick={() => go('/dashboard')}>
-              Instituto Peruano de Compliance
-            </h1>
-            <p style={{
-              fontSize: '8px',
-              fontWeight: 700,
-              color: 'var(--text-muted)',
-              letterSpacing: '0.2em',
-              textTransform: 'uppercase',
-              marginTop: '4px'
-            }}>
-              INSTITUTIONAL ARBITRAGE MASTERY
-            </p>
+        <div style={{ padding: '28px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, cursor: 'pointer' }} onClick={() => go('/dashboard')}>
+            <BrandLogo size={38} />
+            <div style={{ minWidth: 0 }}>
+              <h1 style={{
+                fontSize: '18px',
+                lineHeight: '1.15',
+                color: 'var(--accent)',
+                fontFamily: 'var(--font-title)',
+                fontWeight: 800,
+                margin: 0,
+                letterSpacing: '-0.02em',
+                textTransform: 'uppercase',
+              }}>
+                <BrandName />
+              </h1>
+              <p style={{
+                fontSize: '8px',
+                fontWeight: 700,
+                color: 'var(--text-muted)',
+                letterSpacing: '0.18em',
+                textTransform: 'uppercase',
+                marginTop: '4px',
+                marginBottom: 0,
+              }}>
+                CAMPUS E-LEARNING
+              </p>
+            </div>
           </div>
           {/* Close button — only visible on mobile */}
           {onCloseSidebar && (

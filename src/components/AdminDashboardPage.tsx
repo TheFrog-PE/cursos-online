@@ -8,6 +8,8 @@ import {
   FileText, Edit2, Trash2, ChevronLeft, ChevronRight, UserPlus, LogOut, LayoutGrid, List, X, Video, Tag
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
+import { BrandName } from './BrandName';
+import { BrandLogo } from './BrandLogo';
 import { AdminDashboardSkeleton } from './AdminDashboardSkeleton';
 import { AdminUsersSkeleton } from './AdminUsersSkeleton';
 import { AdminCoursesSkeleton } from './AdminCoursesSkeleton';
@@ -232,7 +234,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="mobile-drawer-overlay" onClick={() => setSidebarOpen(false)}>
           <div className="mobile-drawer-panel" onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-              <h2 style={{ fontSize: '20px', color: 'var(--primary)', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800 }}>IPC</h2>
+              <BrandLogo size={30} />
               <button onClick={() => setSidebarOpen(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 4 }}>
                 <X size={20} />
               </button>
@@ -283,8 +285,8 @@ export const AdminDashboardPage: React.FC = () => {
       {/* ── SIDEBAR ── */}
       <aside className={`app-sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div style={{ padding: '32px 24px' }}>
-          <h1 style={{ fontSize: '24px', lineHeight: '1', color: 'var(--primary)', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
-            Instituto Peruano de Compliance
+          <h1 style={{ fontSize: '24px', lineHeight: '1', color: 'var(--brand-primary, var(--primary))', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
+            <BrandName style={{ display: 'inline' }} />
           </h1>
           <p style={{ fontSize: '8px', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.2em', textTransform: 'uppercase', marginTop: '4px' }}>
             INSTITUTIONAL PORTAL
@@ -503,7 +505,7 @@ export const AdminDashboardPage: React.FC = () => {
                 <div>
                   <div style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px' }}>DASHBOARD INSTITUCIONAL</div>
                   <h2 className="admin-hero-title" style={{ fontSize: '36px', fontWeight: 800, margin: 0, fontFamily: 'var(--font-title)', textTransform: 'uppercase', letterSpacing: '-0.02em', wordBreak: 'break-word' }}>
-                    Bienvenido, <span style={{ color: 'var(--accent)' }}>Instituto Peruano de Compliance</span>
+                    Bienvenido, <span style={{ color: 'var(--accent)' }}><BrandName style={{ display: 'inline' }} /></span>
                   </h2>
                 </div>
                 <button onClick={() => { setSection('users'); setShowCreateUserModal(true); }} className="btn-primary" style={{ padding: '12px 24px', borderRadius: '8px', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>

@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { configService } from '../services/api';
 import { getMergedCourses, resolveCoursePath } from '../types/courses';
 import { communityService } from '../services/communityService';
+import { BrandName } from './BrandName';
 
 interface StudentHeaderProps {
   onMenuClick?: () => void;
@@ -229,9 +230,7 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
                   <span style={{ display: 'block', width: '20px', height: '2px', backgroundColor: 'var(--text-main)', borderRadius: '2px' }} />
                   <span style={{ display: 'block', width: '20px', height: '2px', backgroundColor: 'var(--text-main)', borderRadius: '2px' }} />
                 </button>
-                <span className="mobile-drawer-brand-txt" style={{ fontFamily: 'var(--font-title)', fontWeight: 800, color: 'var(--accent)', fontSize: '18px', display: 'none' }}>
-                  Instituto Peruano de Compliance
-                </span>
+                <BrandName className="mobile-drawer-brand-txt" style={{ fontFamily: 'var(--font-title)', fontWeight: 800, color: 'var(--brand-primary, var(--accent))', fontSize: '18px', display: 'none' }} />
               </div>
 
               {/* Desktop Search input block */}

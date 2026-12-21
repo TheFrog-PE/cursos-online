@@ -1,4 +1,5 @@
 import React from 'react';
+import { BrandName } from './BrandName';
 
 export const StudentFooter: React.FC = () => {
 
@@ -20,7 +21,7 @@ export const StudentFooter: React.FC = () => {
       }}>
         <div style={{ textAlign: 'left' }}>
           <h3 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px', fontFamily: 'var(--font-title)' }}>
-            Instituto Peruano de Compliance
+            <BrandName style={{ display: 'block' }} />
           </h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '13.5px', lineHeight: '1.6' }}>
             Te ayudaré a empezar a rentabilizar ahora.
@@ -49,7 +50,7 @@ export const StudentFooter: React.FC = () => {
         color: 'var(--text-dim)',
         textAlign: 'left'
       }}>
-        © 2022 - 2026 Instituto Peruano de Compliance. Todos los derechos reservados.
+        © 2022 - 2026 <BrandName style={{ fontWeight: 700, display: 'inline-block', marginRight: '4px' }} />. Todos los derechos reservados.
       </div>
     </div>
   );
