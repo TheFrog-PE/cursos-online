@@ -5,11 +5,12 @@ import {
   Search, LayoutDashboard, Users, BookOpen, CreditCard, 
   Settings, HelpCircle, UsersRound, ArrowUpRight,
   Clock, Book, DollarSign, UploadCloud, CheckCircle2,
-  FileText, Edit2, Trash2, ChevronLeft, ChevronRight, UserPlus, LogOut, LayoutGrid, List, X, Video, Tag
+  FileText, Edit2, Trash2, ChevronLeft, ChevronRight, UserPlus, LogOut, LayoutGrid, List, X, Video, Tag, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { BrandName } from './BrandName';
 import { BrandLogo } from './BrandLogo';
+import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 import { AdminDashboardSkeleton } from './AdminDashboardSkeleton';
 import { AdminUsersSkeleton } from './AdminUsersSkeleton';
 import { AdminCoursesSkeleton } from './AdminCoursesSkeleton';
@@ -48,6 +49,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [editingCourse, setEditingCourse] = useState<string | null>(null);
   const [dashboardViewingUser, setDashboardViewingUser] = useState<User | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { collapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useSidebarCollapsed();
   const [dashUserView, setDashUserView] = useState<'list' | 'cards'>('list');
   const [dashRoleFilter, setDashRoleFilter] = useState<string>('Todos');
   const [dashStatusFilter, setDashStatusFilter] = useState<string>('Todos');
@@ -284,28 +286,98 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* ── SIDEBAR ── */}
       <aside className={`app-sidebar ${sidebarOpen ? 'open' : ''}`}>
-        <div style={{ padding: '32px 24px' }}>
-          <h1 style={{ fontSize: '24px', lineHeight: '1', color: 'var(--brand-primary, var(--primary))', fontFamily: 'var(--font-title)', fontWeight: 800, margin: 0, letterSpacing: '-0.02em' }}>
-            <BrandName style={{ display: 'inline' }} />
-          </h1>
-          <p style={{ fontSize: '8px', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.2em', textTransform: 'uppercase', marginTop: '4px' }}>
-            INSTITUTIONAL PORTAL
-          </p>
+        <div
+          style={{
+            padding: sidebarCollapsed ? '20px 12px' : '26px 20px',
+            display: 'flex',
+            flexDirection: sidebarCollapsed ? 'column' : 'row',
+            alignItems: 'center',
+            justifyContent: sidebarCollapsed ? 'center' : 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              minWidth: 0,
+              cursor: 'pointer',
+            }}
+            onClick={() => setSection(role === 'EDITOR' ? 'courses' : 'dashboard')}
+          >
+            <BrandLogo size={34} />
+            {!sidebarCollapsed && (
+              <div style={{ minWidth: 0 }}>
+                <h1
+                  style={{
+                    fontSize: '17px',
+                    lineHeight: '1.1',
+                    color: 'var(--brand-primary, var(--primary))',
+                    fontFamily: 'var(--font-title)',
+                    fontWeight: 800,
+                    margin: 0,
+                    letterSpacing: '-0.02em',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  <BrandName style={{ display: 'inline' }} />
+                </h1>
+                <p
+                  style={{
+                    fontSize: '8px',
+                    fontWeight: 700,
+                    color: 'var(--text-muted)',
+                    letterSpacing: '0.18em',
+                    textTransform: 'uppercase',
+                    marginTop: '3px',
+                    marginBottom: 0,
+                  }}
+                >
+                  INSTITUTIONAL PORTAL
+                </p>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={toggleSidebarCollapsed}
+            title={sidebarCollapsed ? 'Expandir menú' : 'Minimizar menú'}
+            aria-label={sidebarCollapsed ? 'Expandir menú' : 'Minimizar menú'}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+          </button>
         </div>
 
-        <nav style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: '4px', flexGrow: 1, marginTop: '8px' }}>
+        <nav
+          style={{
+            padding: sidebarCollapsed ? '0 12px' : '0 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: sidebarCollapsed ? 'center' : 'stretch',
+            gap: '6px',
+            flexGrow: 1,
+            marginTop: '8px',
+          }}
+        >
           {visibleNavItems.map(item => {
             const isActive = section === item.id;
             const navStyle: React.CSSProperties = {
               display: 'flex', alignItems: 'center', gap: '12px',
-              padding: '11px 15px', borderRadius: '8px',
+              justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+              padding: sidebarCollapsed ? '11px' : '11px 15px',
+              width: sidebarCollapsed ? '44px' : '100%',
+              height: sidebarCollapsed ? '44px' : 'auto',
+              borderRadius: '8px',
               color: isActive ? 'var(--text-main)' : 'var(--text-muted)',
               backgroundColor: isActive ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent',
               border: isActive ? '1px solid var(--primary)' : '1px solid transparent',
               boxShadow: isActive ? '0 0 15px rgba(var(--primary-rgb), 0.25)' : 'none',
               fontSize: '13px', fontWeight: isActive ? 700 : 500,
               cursor: 'pointer',
-              width: '100%', textAlign: 'left', transition: 'all 0.25s ease'
+              textAlign: 'left', transition: 'all 0.25s ease'
             };
 
             if (item.id === 'courses' || item.id === 'events') {
@@ -314,6 +386,7 @@ export const AdminDashboardPage: React.FC = () => {
               return (
                 <SidebarCatalogMenu
                   key={item.id}
+                  collapsed={sidebarCollapsed}
                   pinnedMenu={pinnedCatalogMenu}
                   onTogglePin={(key) => setPinnedCatalogMenu(prev => (prev === key ? null : key))}
                   groups={[
@@ -349,66 +422,128 @@ export const AdminDashboardPage: React.FC = () => {
             }
 
             return (
-              <button
-                key={item.id}
-                className={isActive ? 'active' : ''}
-                onClick={() => {
-                  setSection(item.id);
-                  if (item.id === 'payments') setPaymentsInitialOpenId(null);
-                  setShowCreateUserModal(false);
-                }}
-                style={navStyle}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
+              <div key={item.id} className="sidebar-item-wrap">
+                <button
+                  className={isActive ? 'active' : ''}
+                  aria-label={item.label}
+                  onClick={() => {
+                    setSection(item.id);
+                    if (item.id === 'payments') setPaymentsInitialOpenId(null);
+                    setShowCreateUserModal(false);
+                  }}
+                  style={navStyle}
+                >
+                  {item.icon}
+                  {!sidebarCollapsed && <span>{item.label}</span>}
+                </button>
+                {sidebarCollapsed && (
+                  <div className="sidebar-hover-bubble">{item.label}</div>
+                )}
+              </div>
             );
           })}
         </nav>
 
-        <div style={{ padding: '24px 16px', borderTop: '1px solid var(--overlay-light)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', marginBottom: '8px' }}>
+        <div style={{ padding: sidebarCollapsed ? '16px 12px' : '24px 16px', borderTop: '1px solid var(--overlay-light)' }}>
+          <div
+            className="sidebar-item-wrap"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+              gap: '12px',
+              padding: sidebarCollapsed ? '8px 0' : '12px 16px',
+              marginBottom: '8px',
+            }}
+          >
             <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '12px', flexShrink: 0 }}>{userInitials}</div>
-            <div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
-              <div style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} /> {ROLE_TRANSLATIONS[role] || 'Activo'}
+            {!sidebarCollapsed && (
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
+                <div style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} /> {ROLE_TRANSLATIONS[role] || 'Activo'}
+                </div>
               </div>
-            </div>
+            )}
+            {sidebarCollapsed && (
+              <div className="sidebar-hover-bubble">
+                <span>{userDisplayName}</span>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>· {ROLE_TRANSLATIONS[role] || 'Activo'}</span>
+              </div>
+            )}
           </div>
-          <div style={{ padding: '16px 0', borderTop: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <div style={{ padding: '12px 0 0', borderTop: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column', alignItems: sidebarCollapsed ? 'center' : 'stretch', gap: '6px' }}>
             {role === 'ADMIN' && (
               <>
-                <button onClick={() => { setSection('support'); setShowCreateUserModal(false); }} className={section === 'support' ? 'active' : ''} style={{
-                   display: 'flex', alignItems: 'center', gap: '12px',
-                   padding: '11px 15px', borderRadius: '8px',
-                   backgroundColor: section === 'support' ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent',
-                   color: section === 'support' ? 'var(--text-main)' : 'var(--text-muted)',
-                   border: section === 'support' ? '1px solid var(--primary)' : '1px solid transparent',
-                   boxShadow: section === 'support' ? '0 0 15px rgba(var(--primary-rgb), 0.25)' : 'none',
-                   fontSize: '13px', fontWeight: section === 'support' ? 700 : 500,
-                   cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s ease'
-                 }}>
-                   <HelpCircle size={16} /> Soporte
-                 </button>
-                 <button onClick={() => { setSection('settings'); setShowCreateUserModal(false); }} className={section === 'settings' ? 'active' : ''} style={{
-                   display: 'flex', alignItems: 'center', gap: '12px',
-                   padding: '11px 15px', borderRadius: '8px',
-                   backgroundColor: section === 'settings' ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent',
-                   color: section === 'settings' ? 'var(--text-main)' : 'var(--text-muted)',
-                   border: section === 'settings' ? '1px solid var(--primary)' : '1px solid transparent',
-                   boxShadow: section === 'settings' ? '0 0 15px rgba(var(--primary-rgb), 0.25)' : 'none',
-                   fontSize: '13px', fontWeight: section === 'settings' ? 700 : 500,
-                   cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s ease'
-                 }}>
-                   <Settings size={16} /> Settings
-                 </button>
+                <div className="sidebar-item-wrap">
+                  <button
+                    onClick={() => { setSection('support'); setShowCreateUserModal(false); }}
+                    className={section === 'support' ? 'active' : ''}
+                    aria-label="Soporte"
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: '12px',
+                      justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                      padding: sidebarCollapsed ? '11px' : '11px 15px',
+                      width: sidebarCollapsed ? '44px' : '100%',
+                      height: sidebarCollapsed ? '44px' : 'auto',
+                      borderRadius: '8px',
+                      backgroundColor: section === 'support' ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent',
+                      color: section === 'support' ? 'var(--text-main)' : 'var(--text-muted)',
+                      border: section === 'support' ? '1px solid var(--primary)' : '1px solid transparent',
+                      boxShadow: section === 'support' ? '0 0 15px rgba(var(--primary-rgb), 0.25)' : 'none',
+                      fontSize: '13px', fontWeight: section === 'support' ? 700 : 500,
+                      cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s ease'
+                    }}
+                  >
+                    <HelpCircle size={16} /> {!sidebarCollapsed && 'Soporte'}
+                  </button>
+                  {sidebarCollapsed && <div className="sidebar-hover-bubble">Soporte</div>}
+                </div>
+                <div className="sidebar-item-wrap">
+                  <button
+                    onClick={() => { setSection('settings'); setShowCreateUserModal(false); }}
+                    className={section === 'settings' ? 'active' : ''}
+                    aria-label="Settings"
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: '12px',
+                      justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                      padding: sidebarCollapsed ? '11px' : '11px 15px',
+                      width: sidebarCollapsed ? '44px' : '100%',
+                      height: sidebarCollapsed ? '44px' : 'auto',
+                      borderRadius: '8px',
+                      backgroundColor: section === 'settings' ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent',
+                      color: section === 'settings' ? 'var(--text-main)' : 'var(--text-muted)',
+                      border: section === 'settings' ? '1px solid var(--primary)' : '1px solid transparent',
+                      boxShadow: section === 'settings' ? '0 0 15px rgba(var(--primary-rgb), 0.25)' : 'none',
+                      fontSize: '13px', fontWeight: section === 'settings' ? 700 : 500,
+                      cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s ease'
+                    }}
+                  >
+                    <Settings size={16} /> {!sidebarCollapsed && 'Settings'}
+                  </button>
+                  {sidebarCollapsed && <div className="sidebar-hover-bubble">Configuración</div>}
+                </div>
               </>
             )}
-            <button onClick={async () => { await logout(); navigate('/login'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 16px', color: '#ef4444', background: 'none', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', width: '100%', borderRadius: '8px', marginTop: '4px' }}>
-              <LogOut size={16} /> Cerrar Sesión
-            </button>
-            <ThemeToggle />
+            <div className="sidebar-item-wrap">
+              <button
+                onClick={async () => { await logout(); navigate('/login'); }}
+                aria-label="Cerrar Sesión"
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '12px',
+                  justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                  padding: sidebarCollapsed ? '11px' : '10px 16px',
+                  width: sidebarCollapsed ? '44px' : '100%',
+                  height: sidebarCollapsed ? '44px' : 'auto',
+                  color: '#ef4444', background: 'none', border: 'none',
+                  fontSize: '13px', fontWeight: 600, cursor: 'pointer', borderRadius: '8px', marginTop: '4px'
+                }}
+              >
+                <LogOut size={16} /> {!sidebarCollapsed && 'Cerrar Sesión'}
+              </button>
+              {sidebarCollapsed && <div className="sidebar-hover-bubble" style={{ color: '#f87171' }}>Cerrar Sesión</div>}
+            </div>
+            {!sidebarCollapsed && <ThemeToggle />}
           </div>
         </div>
       </aside>

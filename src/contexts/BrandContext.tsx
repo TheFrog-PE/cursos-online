@@ -12,6 +12,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   useRef,
 } from 'react';
 import {
@@ -26,6 +27,8 @@ interface BrandContextValue {
   brand: BrandSettings;
   /** Guarda cambios parciales de la marca (nombre, logo, color). */
   setBrand: (partial: Partial<BrandSettings>) => void;
+  /** Aplica una vista previa temporal en toda la ventana sin guardar en localStorage. Pasar null revierte. */
+  previewBrand: (partial: Partial<BrandSettings> | null) => void;
   /** Aplica y persiste una plantilla preconfigurada según categoría. */
   applyBrandCategory: (category: BrandCategory) => BrandSettings;
   /** Restaura los valores en blanco neutro del producto. */
@@ -104,8 +107,13 @@ function isSameBrand(a: BrandSettings, b: BrandSettings): boolean {
 }
 
 export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [brand, setBrandState] = useState<BrandSettings>(() => brandingService.getBrand());
-  const brandRef = useRef<BrandSettings>(brand);
+  const [savedBrand, setSavedBrandState] = useState<BrandSettings>(() => brandingService.getBrand());
+  const [draftPreview, setDraftPreview] = useState<Partial<BrandSettings> | null>(null);
+  const brand = useMemo<BrandSettings>(
+    () => (draftPreview ? { ...savedBrand, ...draftPreview } : savedBrand),
+    [savedBrand, draftPreview],
+  );
+  const brandRef = useRef<BrandSettings>(savedBrand);
   const appliedColorRef = useRef<string>(
     normalizeHexColor(brand.primaryColor) ?? BLANK_BRAND.primaryColor,
   );
@@ -128,7 +136,8 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const syncAppliedBrand = useCallback(
     (next: BrandSettings) => {
       brandRef.current = next;
-      setBrandState((prev) => (isSameBrand(prev, next) ? prev : next));
+      setDraftPreview(null);
+      setSavedBrandState((prev) => (isSameBrand(prev, next) ? prev : next));
       applyPrimaryColor(next.primaryColor);
       syncSurfaceTokens(next);
       syncConfiguredAttribute(next.isConfigured);
@@ -136,6 +145,10 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     },
     [applyPrimaryColor],
   );
+
+  const previewBrand = useCallback((partial: Partial<BrandSettings> | null) => {
+    setDraftPreview(partial);
+  }, []);
 
   const setBrand = useCallback(
     (partial: Partial<BrandSettings>) => {
@@ -165,7 +178,6 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [resetToBlank]);
 
   useEffect(() => {
-    brandRef.current = brand;
     applyPrimaryColor(brand.primaryColor);
     syncSurfaceTokens(brand);
     syncConfiguredAttribute(brand.isConfigured);
@@ -179,7 +191,8 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
       brandRef.current = next;
-      setBrandState(next);
+      setDraftPreview(null);
+      setSavedBrandState(next);
       applyPrimaryColor(next.primaryColor);
       syncSurfaceTokens(next);
       syncConfiguredAttribute(next.isConfigured);
@@ -213,6 +226,7 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       value={{
         brand,
         setBrand,
+        previewBrand,
         applyBrandCategory,
         resetToBlank,
         resetBrand,

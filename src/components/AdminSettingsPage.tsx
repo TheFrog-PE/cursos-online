@@ -11,9 +11,7 @@ import {
   ImageMinus,
   Check,
   AlertCircle,
-  Eye,
   RotateCcw,
-  LayoutDashboard,
   Sliders,
   ShieldCheck,
   ChevronDown,
@@ -32,11 +30,10 @@ import {
   BRAND_COLOR_PALETTES,
   normalizeHexColor,
   getContrastTextColor,
-  deriveBrandTokens,
 } from '../utils/brandColor';
 
 export const AdminSettingsPage: React.FC = () => {
-  const { brand, setBrand, resetBrand, applyPrimaryColor } = useBrand();
+  const { brand, setBrand, previewBrand, resetBrand, applyPrimaryColor } = useBrand();
   const [modulesConfig, setModulesConfig] = useState<PlatformModulesConfig>(() =>
     moduleConfigService.getModules(),
   );
@@ -50,12 +47,12 @@ export const AdminSettingsPage: React.FC = () => {
 
   const initialColor = normalizeHexColor(brand.primaryColor) ?? DEFAULT_BRAND.primaryColor;
 
-  const [syncedBrand, setSyncedBrand] = useState(brand);
   const [brandName, setBrandName] = useState(brand.name);
   const [brandLogo, setBrandLogo] = useState(brand.logoUrl ?? '');
   const [bgColorDraft, setBgColorDraft] = useState(brand.backgroundColor ?? '');
   const [surfaceColorDraft, setSurfaceColorDraft] = useState(brand.surfaceColor ?? '');
   const [hasPreviousBrand, setHasPreviousBrand] = useState(() => Boolean(brandingService.getPreviousBrand()));
+  const hasEditedRef = useRef(false);
 
   const handleRestorePreviousBrand = () => {
     const restored = brandingService.restorePreviousBrand();
@@ -89,26 +86,42 @@ export const AdminSettingsPage: React.FC = () => {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const saveTimerRef = useRef<number | null>(null);
 
-  if (syncedBrand !== brand) {
-    const syncedColor = normalizeHexColor(brand.primaryColor) ?? DEFAULT_BRAND.primaryColor;
-    setSyncedBrand(brand);
-    setBrandName(brand.name);
-    setBrandLogo(brand.logoUrl ?? '');
-    setPreviewColor(syncedColor);
-    setHexInput(syncedColor);
-    setColorError(null);
-    setLogoPreview(null);
-    setRemovingLogo(false);
-    setHasPreviousBrand(Boolean(brandingService.getPreviousBrand()));
-  }
+  // Live full-window preview: applies draft edits immediately across the entire window
+  // without persisting to localStorage. Unmounting (switching tabs) discards unsaved changes.
+  useEffect(() => {
+    const saved = brandingService.getBrand();
+    const nextLogo = removingLogo ? null : brandLogo.trim() || null;
+    const nextBg = bgColorDraft.trim() ? normalizeHexColor(bgColorDraft) : null;
+    const nextSurface = surfaceColorDraft.trim() ? normalizeHexColor(surfaceColorDraft) : null;
+    const isDirty =
+      brandName !== saved.name ||
+      nextLogo !== (saved.logoUrl ?? null) ||
+      previewColor !== (normalizeHexColor(saved.primaryColor) ?? DEFAULT_BRAND.primaryColor) ||
+      nextBg !== (saved.backgroundColor ?? null) ||
+      nextSurface !== (saved.surfaceColor ?? null);
+
+    if (isDirty) {
+      hasEditedRef.current = true;
+      previewBrand({
+        name: brandName.trim() || DEFAULT_BRAND.name,
+        logoUrl: nextLogo,
+        primaryColor: previewColor,
+        backgroundColor: nextBg,
+        surfaceColor: nextSurface,
+      });
+    } else if (hasEditedRef.current) {
+      previewBrand(null);
+    }
+  }, [brandName, brandLogo, removingLogo, previewColor, bgColorDraft, surfaceColorDraft, previewBrand]);
 
   useEffect(() => {
     return () => {
+      previewBrand(null);
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
       }
     };
-  }, []);
+  }, [previewBrand]);
 
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -224,19 +237,6 @@ export const AdminSettingsPage: React.FC = () => {
     document.documentElement.setAttribute('data-theme', newTheme);
   };
 
-  const previewTokens = deriveBrandTokens(
-    previewColor,
-    theme === 'light' ? 'light' : 'dark',
-  );
-  const previewBrandName = brandName.trim() || DEFAULT_BRAND.name;
-  const previewInitials =
-    previewBrandName
-      .split(' ')
-      .filter(Boolean)
-      .map((w) => w[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2) || '?';
   const activeLogoSrc = logoPreview || brandLogo;
 
   return (
@@ -720,57 +720,6 @@ export const AdminSettingsPage: React.FC = () => {
                   (se eliminará al guardar)
                 </span>
               )}
-            </div>
-          </div>
-
-          {/* Pre-save Live Preview Panel */}
-          <div
-            className="brand-preview-card"
-            data-testid="brand-live-preview"
-            style={previewTokens as React.CSSProperties}
-          >
-            <div className="brand-preview-header">
-              <span className="brand-preview-title">
-                <Eye size={15} /> Vista previa en tiempo real
-              </span>
-              <span className="brand-preview-hex-pill">{previewColor}</span>
-            </div>
-
-            <div className="brand-preview-body">
-              <div className="brand-preview-identity">
-                <div className="brand-preview-avatar">
-                  {activeLogoSrc ? (
-                    <img
-                      src={activeLogoSrc}
-                      alt={`${previewBrandName} preview`}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  ) : (
-                    previewInitials
-                  )}
-                </div>
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>
-                    {previewBrandName}
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    Así lucirán tus botones y acentos antes de guardar
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <span className="brand-preview-nav-pill">
-                  <LayoutDashboard size={15} /> Panel Principal
-                </span>
-              </div>
-            </div>
-
-            <div className="brand-preview-actions">
-              <span className="brand-preview-cta">Acción Principal</span>
-              <span className="brand-preview-secondary">Acción Secundaria</span>
-              <span className="brand-preview-badge">Insignia de Marca</span>
-              <span className="brand-preview-link">Enlace destacado</span>
             </div>
           </div>
         </section>

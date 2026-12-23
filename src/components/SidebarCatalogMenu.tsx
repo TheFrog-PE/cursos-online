@@ -124,11 +124,12 @@ interface SidebarCatalogMenuProps {
   groups: SidebarCatalogGroup[];
   pinnedMenu?: 'courses' | 'events' | null;
   onTogglePin?: (key: 'courses' | 'events') => void;
+  collapsed?: boolean;
 }
 
 /**
  * Collapsible sidebar groups for Cursos and Eventos:
- * - Hovering opens the animated submenu smoothly.
+ * - Hovering opens the animated submenu smoothly (or a floating flyout bubble when sidebar is minimized).
  * - Clicking the chevron button pins/unpins that submenu until another arrow is clicked.
  * - Clicking the group label navigates directly to the general view.
  */
@@ -136,6 +137,7 @@ export const SidebarCatalogMenu: React.FC<SidebarCatalogMenuProps> = ({
   groups,
   pinnedMenu: controlledPinned,
   onTogglePin,
+  collapsed = false,
 }) => {
   const [hoveredMenu, setHoveredMenu] = useState<'courses' | 'events' | null>(null);
   const [internalPinned, setInternalPinned] = useState<'courses' | 'events' | null>(null);
@@ -174,6 +176,108 @@ export const SidebarCatalogMenu: React.FC<SidebarCatalogMenuProps> = ({
       {groups.map(group => {
         const isPinned = pinnedMenu === group.key;
         const isOpen = isPinned || hoveredMenu === group.key;
+
+        if (collapsed) {
+          const isFlyoutOpen = hoveredMenu === group.key;
+          return (
+            <div
+              key={group.key}
+              className="sidebar-item-wrap"
+              onMouseEnter={() => openHoverMenu(group.key)}
+              onMouseLeave={closeHoverMenu}
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}
+            >
+              <button
+                type="button"
+                onClick={group.onSelectGeneral}
+                aria-label={group.label}
+                style={{
+                  ...group.navStyle,
+                  justifyContent: 'center',
+                  padding: '11px',
+                  width: '44px',
+                  height: '44px',
+                  position: 'relative',
+                }}
+                className={`hover-nav ${group.isActive ? 'active' : ''}`}
+              >
+                {group.icon}
+                {group.items.length > 0 && (
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '6px',
+                      right: '6px',
+                      width: '7px',
+                      height: '7px',
+                      borderRadius: '50%',
+                      backgroundColor: group.accentColor,
+                    }}
+                  />
+                )}
+              </button>
+
+              {isFlyoutOpen && (
+                <div className="sidebar-flyout-bubble">
+                  <button
+                    type="button"
+                    onClick={group.onSelectGeneral}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      backgroundColor: group.badgeBg,
+                      color: 'var(--text-main)',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      width: '100%',
+                      textAlign: 'left',
+                      marginBottom: '4px',
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      {group.icon}
+                      {group.label}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        padding: '1px 7px',
+                        borderRadius: '999px',
+                        color: group.accentColor,
+                        border: `1px solid ${group.badgeBorder}`,
+                      }}
+                    >
+                      {group.items.length}
+                    </span>
+                  </button>
+                  {group.items.length === 0 ? (
+                    <div style={{ fontSize: '11px', color: 'var(--text-dim)', padding: '6px 10px', fontStyle: 'italic' }}>
+                      {group.emptyLabel}
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', maxHeight: '260px', overflowY: 'auto' }}>
+                      {group.items.map(item => (
+                        <MarqueeDropdownItem
+                          key={item.id}
+                          item={item}
+                          accentColor={group.accentColor}
+                          badgeBg={group.badgeBg}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        }
 
         return (
           <div

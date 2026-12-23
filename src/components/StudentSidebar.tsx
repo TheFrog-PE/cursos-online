@@ -11,7 +11,9 @@ import {
   Keyboard,
   CreditCard,
   Award,
-  Calendar
+  Calendar,
+  PanelLeftClose,
+  PanelLeftOpen
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -23,6 +25,7 @@ import { moduleConfigService } from '../services/moduleConfigService';
 import { SidebarCatalogMenu } from './SidebarCatalogMenu';
 import { BrandLogo } from './BrandLogo';
 import { BrandName } from './BrandName';
+import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 
 interface StudentSidebarProps {
   sidebarOpen?: boolean;
@@ -36,6 +39,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const { collapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useSidebarCollapsed();
 
   const [catalogVersion, setCatalogVersion] = React.useState(0);
 
@@ -192,35 +196,57 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
 
       <aside className={`app-sidebar ${sidebarOpen ? 'open' : ''}`}>
         {/* Logo */}
-        <div style={{ padding: '28px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, cursor: 'pointer' }} onClick={() => go('/dashboard')}>
-            <BrandLogo size={38} />
-            <div style={{ minWidth: 0 }}>
-              <h1 style={{
-                fontSize: '18px',
-                lineHeight: '1.15',
-                color: 'var(--accent)',
-                fontFamily: 'var(--font-title)',
-                fontWeight: 800,
-                margin: 0,
-                letterSpacing: '-0.02em',
-                textTransform: 'uppercase',
-              }}>
-                <BrandName />
-              </h1>
-              <p style={{
-                fontSize: '8px',
-                fontWeight: 700,
-                color: 'var(--text-muted)',
-                letterSpacing: '0.18em',
-                textTransform: 'uppercase',
-                marginTop: '4px',
-                marginBottom: 0,
-              }}>
-                CAMPUS E-LEARNING
-              </p>
-            </div>
+        <div
+          style={{
+            padding: sidebarCollapsed ? '20px 12px' : '24px 20px',
+            display: 'flex',
+            flexDirection: sidebarCollapsed ? 'column' : 'row',
+            alignItems: 'center',
+            justifyContent: sidebarCollapsed ? 'center' : 'space-between',
+            gap: '10px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, cursor: 'pointer' }} onClick={() => go('/dashboard')}>
+            <BrandLogo size={34} />
+            {!sidebarCollapsed && (
+              <div style={{ minWidth: 0 }}>
+                <h1 style={{
+                  fontSize: '17px',
+                  lineHeight: '1.1',
+                  color: 'var(--accent)',
+                  fontFamily: 'var(--font-title)',
+                  fontWeight: 800,
+                  margin: 0,
+                  letterSpacing: '-0.02em',
+                  textTransform: 'uppercase',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}>
+                  <BrandName />
+                </h1>
+                <p style={{
+                  fontSize: '8px',
+                  fontWeight: 700,
+                  color: 'var(--text-muted)',
+                  letterSpacing: '0.18em',
+                  textTransform: 'uppercase',
+                  marginTop: '3px',
+                  marginBottom: 0,
+                }}>
+                  CAMPUS E-LEARNING
+                </p>
+              </div>
+            )}
           </div>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={toggleSidebarCollapsed}
+            title={sidebarCollapsed ? 'Expandir menú' : 'Minimizar menú'}
+            aria-label={sidebarCollapsed ? 'Expandir menú' : 'Minimizar menú'}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+          </button>
           {/* Close button — only visible on mobile */}
           {onCloseSidebar && (
             <button 
@@ -233,12 +259,37 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
         </div>
 
         {/* Navigation */}
-        <nav style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: '8px', flexGrow: 1 }}>
-          <a href="#" onClick={(e) => { e.preventDefault(); go('/dashboard'); }} style={getNavStyle('/dashboard')} className={`hover-nav ${isPathActive('/dashboard') ? 'active' : ''}`}>
-            <Home size={16} /> <span>Inicio</span>
-          </a>
+        <nav
+          style={{
+            padding: sidebarCollapsed ? '0 12px' : '0 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: sidebarCollapsed ? 'center' : 'stretch',
+            gap: '8px',
+            flexGrow: 1,
+          }}
+        >
+          <div className="sidebar-item-wrap">
+            <a
+              href="#"
+              onClick={(e) => { e.preventDefault(); go('/dashboard'); }}
+              aria-label="Inicio"
+              style={{
+                ...getNavStyle('/dashboard'),
+                justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                padding: sidebarCollapsed ? '11px' : '11px 15px',
+                width: sidebarCollapsed ? '44px' : 'auto',
+                height: sidebarCollapsed ? '44px' : 'auto',
+              }}
+              className={`hover-nav ${isPathActive('/dashboard') ? 'active' : ''}`}
+            >
+              <Home size={16} /> {!sidebarCollapsed && <span>Inicio</span>}
+            </a>
+            {sidebarCollapsed && <div className="sidebar-hover-bubble">Inicio</div>}
+          </div>
 
           <SidebarCatalogMenu
+            collapsed={sidebarCollapsed}
             groups={[
               {
                 key: 'courses',
@@ -286,80 +337,214 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
           />
 
           {activeModules.benefits && (
+            <div className="sidebar-item-wrap">
+              <a
+                href="#"
+                onClick={(e) => { e.preventDefault(); go('/beneficios'); }}
+                aria-label="Beneficios y Cupones"
+                style={{
+                  ...getNavStyle('/beneficios'),
+                  justifyContent: sidebarCollapsed ? 'center' : 'space-between',
+                  padding: sidebarCollapsed ? '11px' : '11px 15px',
+                  width: sidebarCollapsed ? '44px' : 'auto',
+                  height: sidebarCollapsed ? '44px' : 'auto',
+                }}
+                className={`hover-nav ${isPathActive('/beneficios') ? 'active' : ''}`}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                  <Tag size={16} /> {!sidebarCollapsed && <span>Beneficios y Cupones</span>}
+                </span>
+                {!sidebarCollapsed && activeBenefitsCount > 0 && (
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                    <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', border: '1px solid var(--primary-border)' }}>
+                      {activeBenefitsCount}
+                    </span>
+                    <span style={{ width: '22px', height: '22px', flexShrink: 0 }} aria-hidden="true" />
+                  </span>
+                )}
+              </a>
+              {sidebarCollapsed && (
+                <div className="sidebar-hover-bubble">
+                  Beneficios y Cupones
+                  {activeBenefitsCount > 0 && (
+                    <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)' }}>
+                      {activeBenefitsCount}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="sidebar-item-wrap mobile-hide-nav">
             <a
               href="#"
-              onClick={(e) => { e.preventDefault(); go('/beneficios'); }}
-              style={{ ...getNavStyle('/beneficios'), justifyContent: 'space-between' }}
-              className={`hover-nav ${isPathActive('/beneficios') ? 'active' : ''}`}
+              onClick={(e) => { e.preventDefault(); go('/soporte'); }}
+              aria-label="Soporte Técnico"
+              style={{
+                ...getNavStyle('/soporte'),
+                justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                padding: sidebarCollapsed ? '11px' : '11px 15px',
+                width: sidebarCollapsed ? '44px' : 'auto',
+                height: sidebarCollapsed ? '44px' : 'auto',
+              }}
+              className={`hover-nav ${location.pathname === '/soporte' ? 'active' : ''}`}
             >
-              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-                <Tag size={16} /> <span>Beneficios y Cupones</span>
-              </span>
-              {activeBenefitsCount > 0 && (
-                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                  <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', border: '1px solid var(--primary-border)' }}>
-                    {activeBenefitsCount}
-                  </span>
-                  <span style={{ width: '22px', height: '22px', flexShrink: 0 }} aria-hidden="true" />
-                </span>
-              )}
+              <HelpCircle size={16} /> {!sidebarCollapsed && <span>Soporte Técnico</span>}
             </a>
+            {sidebarCollapsed && <div className="sidebar-hover-bubble">Soporte Técnico</div>}
+          </div>
+
+          {activeModules.payments && (
+            <div className="sidebar-item-wrap mobile-hide-nav">
+              <a
+                href="#"
+                onClick={(e) => { e.preventDefault(); go('/pagos'); }}
+                aria-label="Mis Pagos"
+                style={{
+                  ...getNavStyle('/pagos'),
+                  justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                  padding: sidebarCollapsed ? '11px' : '11px 15px',
+                  width: sidebarCollapsed ? '44px' : 'auto',
+                  height: sidebarCollapsed ? '44px' : 'auto',
+                }}
+                className={`hover-nav ${location.pathname === '/pagos' ? 'active' : ''}`}
+              >
+                <CreditCard size={16} /> {!sidebarCollapsed && <span>Mis Pagos</span>}
+              </a>
+              {sidebarCollapsed && <div className="sidebar-hover-bubble">Mis Pagos</div>}
+            </div>
           )}
 
-          <a href="#" onClick={(e) => { e.preventDefault(); go('/soporte'); }} style={getNavStyle('/soporte')} className={`hover-nav mobile-hide-nav ${location.pathname === '/soporte' ? 'active' : ''}`}>
-            <HelpCircle size={16} /> <span>Soporte Técnico</span>
-          </a>
-          {activeModules.payments && (
-            <a href="#" onClick={(e) => { e.preventDefault(); go('/pagos'); }} style={getNavStyle('/pagos')} className={`hover-nav mobile-hide-nav ${location.pathname === '/pagos' ? 'active' : ''}`}>
-              <CreditCard size={16} /> <span>Mis Pagos</span>
+          <div className="sidebar-item-wrap mobile-hide-nav">
+            <a
+              href="#"
+              onClick={(e) => { e.preventDefault(); go('/certificados'); }}
+              aria-label="Mis Certificados"
+              style={{
+                ...getNavStyle('/certificados'),
+                justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                padding: sidebarCollapsed ? '11px' : '11px 15px',
+                width: sidebarCollapsed ? '44px' : 'auto',
+                height: sidebarCollapsed ? '44px' : 'auto',
+              }}
+              className={`hover-nav ${location.pathname === '/certificados' ? 'active' : ''}`}
+            >
+              <Award size={16} /> {!sidebarCollapsed && <span>Mis Certificados</span>}
             </a>
-          )}
-          <a href="#" onClick={(e) => { e.preventDefault(); go('/certificados'); }} style={getNavStyle('/certificados')} className={`hover-nav mobile-hide-nav ${location.pathname === '/certificados' ? 'active' : ''}`}>
-            <Award size={16} /> <span>Mis Certificados</span>
-          </a>
+            {sidebarCollapsed && <div className="sidebar-hover-bubble">Mis Certificados</div>}
+          </div>
 
           {activeModules.typing && (
-            <div className="desktop-only" style={{ marginTop: 'auto', marginBottom: '16px' }}>
-            <button
-              type="button"
-              onClick={() => go('/mecanografia')}
-              style={{
-                width: '100%',
-                display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
-                padding: '16px', borderRadius: '12px',
-                background: 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.18) 0%, rgba(var(--primary-rgb), 0.28) 100%)',
-                border: '1px solid rgba(var(--primary-rgb), 0.35)',
-                boxShadow: '0 4px 16px rgba(var(--primary-rgb), 0.12), inset 0 1px 0 rgba(255,255,255,0.04)',
-                cursor: 'pointer', transition: 'all 0.25s ease', textAlign: 'left'
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.28) 0%, rgba(var(--primary-rgb), 0.40) 100%)';
-                e.currentTarget.style.borderColor = 'rgba(var(--primary-rgb), 0.6)';
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.18) 0%, rgba(var(--primary-rgb), 0.28) 100%)';
-                e.currentTarget.style.borderColor = 'rgba(var(--primary-rgb), 0.35)';
-              }}
-            >
-              <div style={{ fontSize: '10px', color: 'var(--accent)', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '4px' }}>MEJORA TU</div>
-              <div style={{ fontSize: '14px', color: 'var(--text-main)', fontWeight: 800 }}>MECANOGRAFÍA</div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                Iniciar práctica <ArrowUpRight size={12} />
-              </div>
-            </button>
-          </div>
+            <div className="desktop-only sidebar-item-wrap" style={{ marginTop: 'auto', marginBottom: '16px' }}>
+              {sidebarCollapsed ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => go('/mecanografia')}
+                    aria-label="Mecanografía"
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: '10px',
+                      background: 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.18) 0%, rgba(var(--primary-rgb), 0.28) 100%)',
+                      border: '1px solid rgba(var(--primary-rgb), 0.35)',
+                      color: 'var(--primary-text, var(--primary))',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Keyboard size={16} />
+                  </button>
+                  <div className="sidebar-hover-bubble">Mejora tu Mecanografía</div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => go('/mecanografia')}
+                  style={{
+                    width: '100%',
+                    display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
+                    padding: '16px', borderRadius: '12px',
+                    background: 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.18) 0%, rgba(var(--primary-rgb), 0.28) 100%)',
+                    border: '1px solid rgba(var(--primary-rgb), 0.35)',
+                    boxShadow: '0 4px 16px rgba(var(--primary-rgb), 0.12), inset 0 1px 0 rgba(255,255,255,0.04)',
+                    cursor: 'pointer', transition: 'all 0.25s ease', textAlign: 'left'
+                  }}
+                  onMouseEnter={e => {
+                    e.currentTarget.style.background = 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.28) 0%, rgba(var(--primary-rgb), 0.40) 100%)';
+                    e.currentTarget.style.borderColor = 'rgba(var(--primary-rgb), 0.6)';
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.background = 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.18) 0%, rgba(var(--primary-rgb), 0.28) 100%)';
+                    e.currentTarget.style.borderColor = 'rgba(var(--primary-rgb), 0.35)';
+                  }}
+                >
+                  <div style={{ fontSize: '10px', color: 'var(--accent)', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '4px' }}>MEJORA TU</div>
+                  <div style={{ fontSize: '14px', color: 'var(--text-main)', fontWeight: 800 }}>MECANOGRAFÍA</div>
+                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    Iniciar práctica <ArrowUpRight size={12} />
+                  </div>
+                </button>
+              )}
+            </div>
           )}
         </nav>
 
         {/* Bottom Actions */}
-        <div style={{ padding: '24px 16px', borderTop: '1px solid var(--overlay-light)' }}>
-          <a href="#" onClick={(e) => { e.preventDefault(); go('/perfil'); }} style={getNavStyle('/perfil')}>
-            <User size={16} /> <span>Mi Perfil</span>
-          </a>
-          <a href="#" onClick={async (e) => { e.preventDefault(); await logout(); navigate('/login'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', color: '#ef4444', textDecoration: 'none', fontSize: '13px', fontWeight: 600 }}>
-            <LogOut size={16} /> Logout
-          </a>
-          <ThemeToggle />
+        <div
+          style={{
+            padding: sidebarCollapsed ? '16px 12px' : '24px 16px',
+            borderTop: '1px solid var(--overlay-light)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: sidebarCollapsed ? 'center' : 'stretch',
+            gap: '6px',
+          }}
+        >
+          <div className="sidebar-item-wrap">
+            <a
+              href="#"
+              onClick={(e) => { e.preventDefault(); go('/perfil'); }}
+              aria-label="Mi Perfil"
+              style={{
+                ...getNavStyle('/perfil'),
+                justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                padding: sidebarCollapsed ? '11px' : '11px 15px',
+                width: sidebarCollapsed ? '44px' : 'auto',
+                height: sidebarCollapsed ? '44px' : 'auto',
+              }}
+            >
+              <User size={16} /> {!sidebarCollapsed && <span>Mi Perfil</span>}
+            </a>
+            {sidebarCollapsed && <div className="sidebar-hover-bubble">Mi Perfil</div>}
+          </div>
+          <div className="sidebar-item-wrap">
+            <a
+              href="#"
+              onClick={async (e) => { e.preventDefault(); await logout(); navigate('/login'); }}
+              aria-label="Cerrar Sesión"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                gap: '12px',
+                padding: sidebarCollapsed ? '11px' : '12px 16px',
+                width: sidebarCollapsed ? '44px' : 'auto',
+                height: sidebarCollapsed ? '44px' : 'auto',
+                color: '#ef4444',
+                textDecoration: 'none',
+                fontSize: '13px',
+                fontWeight: 600,
+              }}
+            >
+              <LogOut size={16} /> {!sidebarCollapsed && 'Logout'}
+            </a>
+            {sidebarCollapsed && <div className="sidebar-hover-bubble" style={{ color: '#f87171' }}>Cerrar Sesión</div>}
+          </div>
+          {!sidebarCollapsed && <ThemeToggle />}
         </div>
       </aside>
     </>

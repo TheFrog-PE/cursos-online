@@ -430,6 +430,103 @@ html {
   top: 0;
   left: 0;
   overflow-y: auto;
+  transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.app-main {
+  transition: margin-left 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-sidebar-collapsed='true'] .app-sidebar {
+  width: 76px !important;
+  overflow: visible !important;
+}
+
+[data-sidebar-collapsed='true'] .app-main {
+  margin-left: 76px !important;
+}
+
+.sidebar-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--overlay-light);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.sidebar-collapse-btn:hover {
+  color: var(--primary-text, var(--primary));
+  border-color: var(--primary);
+  background: rgba(var(--primary-rgb), 0.12);
+}
+
+.sidebar-item-wrap {
+  position: relative;
+}
+
+.sidebar-hover-bubble {
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-6px);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar-item-wrap:hover > .sidebar-hover-bubble {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+.sidebar-flyout-bubble {
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 0;
+  min-width: 240px;
+  max-width: 280px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  z-index: 220;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+@media (max-width: 768px) {
+  .sidebar-collapse-btn {
+    display: none !important;
+  }
+  [data-sidebar-collapsed='true'] .app-main {
+    margin-left: 0 !important;
+  }
+  .sidebar-hover-bubble,
+  .sidebar-flyout-bubble {
+    display: none !important;
+  }
 }
 
 .landing-hero-gradient {

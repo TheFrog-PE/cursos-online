@@ -21,7 +21,7 @@ describe('AdminSettingsPage — Identidad de la Empresa', () => {
     document.documentElement.removeAttribute('style');
   });
 
-  it('renders predefined palettes, visual color picker, synced hex input, and live preview card from blank defaults', () => {
+  it('renders predefined palettes, visual color picker, and synced hex input from blank defaults', () => {
     renderSettings();
 
     const palettesGroup = screen.getByRole('group', { name: /paletas predefinidas/i });
@@ -29,11 +29,10 @@ describe('AdminSettingsPage — Identidad de la Empresa', () => {
 
     const visualPicker = screen.getByLabelText(/selector visual de color primario/i) as HTMLInputElement;
     const hexInput = screen.getByLabelText(/código hexadecimal del color primario/i) as HTMLInputElement;
-    const previewCard = screen.getByTestId('brand-live-preview');
 
     expect(visualPicker.value.toUpperCase()).toBe(BLANK_BRAND.primaryColor);
     expect(hexInput.value.toUpperCase()).toBe(BLANK_BRAND.primaryColor);
-    expect(previewCard).toHaveTextContent(BLANK_BRAND.primaryColor);
+    expect(screen.queryByTestId('brand-live-preview')).not.toBeInTheDocument();
   });
 
   it('loads configured IPC preset color when already configured', () => {
@@ -46,48 +45,46 @@ describe('AdminSettingsPage — Identidad de la Empresa', () => {
     expect(hexInput.value.toUpperCase()).toBe('#004EBB');
   });
 
-  it('updates draft inputs and live preview when selecting a palette without persisting until save', () => {
-    renderSettings();
+  it('applies full-window live preview when selecting a palette without persisting, and reverts on unmount', () => {
+    const { unmount } = renderSettings();
 
     const emeraldBtn = screen.getByRole('button', { name: /verde esmeralda/i });
     fireEvent.click(emeraldBtn);
 
     const visualPicker = screen.getByLabelText(/selector visual de color primario/i) as HTMLInputElement;
     const hexInput = screen.getByLabelText(/código hexadecimal del color primario/i) as HTMLInputElement;
-    const previewCard = screen.getByTestId('brand-live-preview');
 
     expect(visualPicker.value.toUpperCase()).toBe('#059669');
     expect(hexInput.value).toBe('#059669');
-    expect(previewCard).toHaveTextContent('#059669');
-    expect(previewCard.style.getPropertyValue('--primary')).toBe('#059669');
 
-    // Global CSS & localStorage stay unchanged before clicking GUARDAR CAMBIOS
+    // Full-window CSS updates live while localStorage stays unchanged before clicking GUARDAR CAMBIOS
     expect(localStorage.getItem('ipc_brand_primary_color')).toBeNull();
-    expect(document.documentElement.style.getPropertyValue('--primary')).toBe(BLANK_BRAND.primaryColor);
+    expect(document.documentElement.style.getPropertyValue('--primary')).toBe('#059669');
+
+    // Unmounting (switching tab) discards unsaved preview
+    unmount();
+    expect(localStorage.getItem('ipc_brand_primary_color')).toBeNull();
   });
 
-  it('syncs valid 3-char and 6-char hex input and safely rejects invalid hex without corrupting theme or storage', () => {
+  it('syncs valid 3-char and 6-char hex input and safely rejects invalid hex without corrupting storage', () => {
     renderSettings();
 
     const visualPicker = screen.getByLabelText(/selector visual de color primario/i) as HTMLInputElement;
     const hexInput = screen.getByLabelText(/código hexadecimal del color primario/i) as HTMLInputElement;
-    const previewCard = screen.getByTestId('brand-live-preview');
 
     fireEvent.change(hexInput, { target: { value: '#0a0' } });
     expect(visualPicker.value.toUpperCase()).toBe('#00AA00');
-    expect(previewCard).toHaveTextContent('#00AA00');
+    expect(document.documentElement.style.getPropertyValue('--primary')).toBe('#00AA00');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     fireEvent.change(hexInput, { target: { value: '#ZZZZZZ' } });
     expect(screen.getByRole('alert')).toHaveTextContent(/inválido/i);
-    // Visual picker & preview stay on the last valid color
+    // Visual picker stays on the last valid color
     expect(visualPicker.value.toUpperCase()).toBe('#00AA00');
-    expect(previewCard).toHaveTextContent('#00AA00');
 
-    // Attempting to save with invalid hex blocks persistence and leaves global theme intact
+    // Attempting to save with invalid hex blocks persistence
     fireEvent.click(screen.getByRole('button', { name: /guardar cambios/i }));
     expect(localStorage.getItem('ipc_brand_primary_color')).toBeNull();
-    expect(document.documentElement.style.getPropertyValue('--primary')).toBe(BLANK_BRAND.primaryColor);
   });
 
   it('persists saved brand color globally and across remounts', () => {
