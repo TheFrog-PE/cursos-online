@@ -194,9 +194,9 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
                 style={{
                   padding: '8px 18px', borderRadius: '8px', cursor: 'pointer',
                   fontSize: '12px', fontWeight: isSelected ? 700 : 600, transition: 'all 0.15s',
-                  backgroundColor: isSelected ? 'rgba(0, 78, 187, 0.15)' : 'transparent',
+                  backgroundColor: isSelected ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent',
                   border: isSelected ? '1px solid var(--primary)' : '1px solid transparent',
-                  color: isSelected ? '#fff' : 'var(--text-muted)',
+                  color: isSelected ? 'var(--primary-text)' : 'var(--text-muted)',
                 }}
               >
                 {tab}
@@ -295,7 +295,7 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
                           padding: '8px 12px',
                           borderRadius: '6px',
                           border: 'none',
-                          backgroundColor: isSelected ? 'rgba(0, 78, 187, 0.12)' : 'transparent',
+                          backgroundColor: isSelected ? 'rgba(var(--primary-rgb), 0.12)' : 'transparent',
                           color: isSelected ? 'var(--primary)' : 'var(--text-main)',
                           fontSize: '12px',
                           fontWeight: isSelected ? 700 : 500,
@@ -533,7 +533,7 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
                           width: '36px', height: '36px', borderRadius: '8px',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           backgroundColor: 'var(--primary)', border: 'none',
-                          color: '#0c0b0b', cursor: 'pointer', transition: 'all 0.2s',
+                          color: 'var(--primary-foreground, #ffffff)', cursor: 'pointer', transition: 'all 0.2s',
                           padding: 0, boxSizing: 'border-box'
                         }} title="Activar Usuario">
                           <CheckCircle size={18} style={{ strokeWidth: 2.5 }} />
@@ -648,7 +648,7 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
       </div>
 
       {/* Detail Modal Placeholder - shown for pending items */}
-      <div className="glass-panel" style={{ borderRadius: '14px', padding: '20px 24px', border: '1px solid rgba(0, 78, 187, 0.3)', backgroundColor: 'rgba(0, 78, 187, 0.08)' }}>
+      <div className="glass-panel" style={{ borderRadius: '14px', padding: '20px 24px', border: '1px solid rgba(var(--primary-rgb), 0.3)', backgroundColor: 'rgba(var(--primary-rgb), 0.08)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
           <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b', boxShadow: '0 0 8px #f59e0b' }} />
           <span style={{ fontSize: '12px', color: '#f59e0b', fontWeight: 700, letterSpacing: '0.08em' }}>

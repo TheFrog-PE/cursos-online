@@ -61,7 +61,7 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
     }));
 
     return [
-      { label: 'Inicio - Campus E-Learning & Club IPC', action: () => navigate('/dashboard'), type: 'sección', icon: <Home size={14} /> },
+      { label: 'Inicio - Campus E-Learning & Club', action: () => navigate('/dashboard'), type: 'sección', icon: <Home size={14} /> },
       { label: 'Catálogo de Cursos Asíncronos', action: () => navigate('/dashboard?vista=cursos'), type: 'sección', icon: <BookOpen size={14} /> },
       { label: 'Beneficios y Cupones de Descuento', action: () => navigate('/beneficios'), type: 'sección', icon: <Tag size={14} /> },
       { label: 'Calendario de Próximos Eventos', action: () => navigate('/eventos'), type: 'sección', icon: <Calendar size={14} /> },
@@ -125,7 +125,7 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
               transition: 'all 0.2s'
             }}
             onMouseEnter={e => {
-              e.currentTarget.style.backgroundColor = 'rgba(0, 78, 187, 0.12)';
+              e.currentTarget.style.backgroundColor = 'rgba(var(--primary-rgb), 0.12)';
             }}
             onMouseLeave={e => {
               e.currentTarget.style.backgroundColor = 'transparent';
@@ -253,7 +253,7 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
                     fontSize: '13px',
                     outline: 'none',
                     transition: 'all 0.2s ease',
-                    boxShadow: isFocused ? '0 0 0 2px rgba(118, 192, 227, 0.25)' : 'none'
+                    boxShadow: isFocused ? '0 0 0 2px rgba(var(--primary-rgb), 0.25)' : 'none'
                   }}
                 />
                 {/* Desktop Global Search Results Overlay Panel */}
@@ -293,11 +293,11 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: avatar ? 'transparent' : 'var(--bg-main)',
+                  color: avatar ? 'transparent' : 'var(--primary-foreground, #ffffff)',
                   fontWeight: 700,
                   fontSize: '12px',
                   cursor: 'pointer',
-                  border: '1px solid rgba(0, 78, 187, 0.45)',
+                  border: '1px solid rgba(var(--primary-rgb), 0.45)',
                   boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
                   overflow: 'hidden'
                 }}

@@ -185,9 +185,9 @@ export const TicketViewerPage: React.FC = () => {
                   </div>
                   <div style={{ 
                     maxWidth: '80%', 
-                    backgroundColor: msg.sender === 'Dev' ? 'rgba(0, 78, 187, 0.18)' : '#1a1a1a', 
+                    backgroundColor: msg.sender === 'Dev' ? 'rgba(var(--primary-rgb), 0.18)' : 'var(--bg-card-alt)', 
                     border: '1px solid',
-                    borderColor: msg.sender === 'Dev' ? 'rgba(0, 78, 187, 0.4)' : 'var(--overlay-medium)',
+                    borderColor: msg.sender === 'Dev' ? 'rgba(var(--primary-rgb), 0.4)' : 'var(--overlay-medium)',
                     padding: '16px', 
                     borderRadius: '12px',
                     borderTopRightRadius: msg.sender === 'Dev' ? '4px' : '12px',
@@ -246,7 +246,7 @@ export const TicketViewerPage: React.FC = () => {
                       <button 
                         onClick={handleSendMessage} 
                         disabled={!devName.trim() || (!newMessage.trim() && !chatFile)} 
-                        style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '6px', backgroundColor: 'var(--primary)', color: '#000', fontSize: '13px', fontWeight: 700, border: 'none', cursor: (!devName.trim() || (!newMessage.trim() && !chatFile)) ? 'not-allowed' : 'pointer', opacity: (!devName.trim() || (!newMessage.trim() && !chatFile)) ? 0.5 : 1 }}
+                        style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '6px', backgroundColor: 'var(--primary)', color: 'var(--primary-foreground, #ffffff)', fontSize: '13px', fontWeight: 700, border: 'none', cursor: (!devName.trim() || (!newMessage.trim() && !chatFile)) ? 'not-allowed' : 'pointer', opacity: (!devName.trim() || (!newMessage.trim() && !chatFile)) ? 0.5 : 1 }}
                       >
                         Enviar <Send size={14} />
                       </button>

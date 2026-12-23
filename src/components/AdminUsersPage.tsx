@@ -72,8 +72,8 @@ function getUserAvatar(user: any): string | null {
 
 const roleBadgeStyle = (role: User['role']): React.CSSProperties => {
   const map: Record<User['role'], React.CSSProperties> = {
-    EDITOR:  { backgroundColor: 'rgba(0, 78, 187, 0.15)',  color: 'var(--primary)' },
-    STUDENT: { backgroundColor: 'rgba(59,130,246,0.12)', color: '#60a5fa'        },
+    EDITOR:  { backgroundColor: 'rgba(var(--primary-rgb), 0.15)',  color: 'var(--primary-text)' },
+    STUDENT: { backgroundColor: 'var(--accent-tint)', color: 'var(--accent)' },
     ADMIN:   { backgroundColor: 'rgba(168,85,247,0.12)', color: '#c084fc'        },
   };
   return map[role];
@@ -426,7 +426,7 @@ function CreateUserSidePanel({ focusTrigger = 0, onCreateSuccess }: CreateUserPa
       style={{
         backgroundColor: 'var(--bg-card)',
         border: highlighted ? '1px solid var(--primary)' : '1px solid var(--border-color)',
-        boxShadow: highlighted ? '0 0 24px rgba(0, 78, 187, 0.3)' : undefined,
+        boxShadow: highlighted ? '0 0 24px rgba(var(--primary-rgb), 0.3)' : undefined,
         borderRadius: 16,
         padding: '24px',
         transition: 'border-color 0.25s ease, box-shadow 0.25s ease',
@@ -434,7 +434,7 @@ function CreateUserSidePanel({ focusTrigger = 0, onCreateSuccess }: CreateUserPa
     >
       <div style={{ marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: 'rgba(0, 78, 187, 0.15)', border: '1px solid rgba(0, 78, 187, 0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', flexShrink: 0 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: 'rgba(var(--primary-rgb), 0.15)', border: '1px solid rgba(var(--primary-rgb), 0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', flexShrink: 0 }}>
             <UserPlus size={16} />
           </div>
           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-main)', fontFamily: 'var(--font-title)', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
@@ -476,7 +476,7 @@ function CreateUserSidePanel({ focusTrigger = 0, onCreateSuccess }: CreateUserPa
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
               }}
-              style={{ flex: 1, padding: '11px', borderRadius: 10, backgroundColor: 'var(--primary)', color: '#fff', border: 'none', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
+              style={{ flex: 1, padding: '11px', borderRadius: 10, backgroundColor: 'var(--primary)', color: 'var(--primary-foreground, #ffffff)', border: 'none', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}
             >
               {copied ? '¡Copiado!' : 'Copiar Credenciales'}
             </button>
@@ -525,7 +525,7 @@ function CreateUserSidePanel({ focusTrigger = 0, onCreateSuccess }: CreateUserPa
                       padding: '13px 6px', borderRadius: 10, cursor: 'pointer',
                       border: selectedRole === r.key ? '1.5px solid var(--primary)' : '1.5px solid var(--overlay-medium)',
                       backgroundColor: selectedRole === r.key ? 'var(--primary)' : 'var(--overlay-light)',
-                      color: selectedRole === r.key ? '#ffffff' : 'var(--text-muted)',
+                      color: selectedRole === r.key ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
                       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
                       fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', transition: 'all 0.15s',
                     }}
@@ -683,7 +683,7 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
 
           <div style={{ paddingTop: 4 }}>
             {/* ID badge */}
-            <div style={{ display: 'inline-flex', alignItems: 'center', backgroundColor: 'rgba(0, 78, 187, 0.12)', border: '1px solid rgba(0, 78, 187, 0.35)', color: 'var(--primary)', padding: '3px 10px', borderRadius: 20, fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 10 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', backgroundColor: 'rgba(var(--primary-rgb), 0.12)', border: '1px solid rgba(var(--primary-rgb), 0.35)', color: 'var(--primary-text)', padding: '3px 10px', borderRadius: 20, fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 10 }}>
               ID: {idCode}
             </div>
             <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-main)', lineHeight: 1.2 }}>{editName}</h2>
@@ -831,7 +831,7 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {profile.courses.map((course, i) => (
                     <div key={i} style={{ backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: 10, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <div style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: 'rgba(0, 78, 187, 0.12)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <div style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: 'rgba(var(--primary-rgb), 0.12)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <BookOpen size={18} color="var(--primary)" />
                       </div>
                       <div style={{ flexGrow: 1, minWidth: 0 }}>
@@ -866,7 +866,7 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '220px', overflowY: 'auto', paddingRight: '6px' }}>
                   {profile.certs.map((cert, i) => (
                     <div key={i} style={{ backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderLeft: '3px solid var(--primary)', borderRadius: 10, padding: '14px 18px', display: 'grid', gridTemplateColumns: 'auto 1fr auto auto', alignItems: 'center', gap: 16 }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: 'rgba(0, 78, 187, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: 'rgba(var(--primary-rgb), 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <Award size={18} color="var(--primary)" />
                       </div>
                       <div style={{ minWidth: 0 }}>
@@ -885,7 +885,7 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
                           link.target = '_blank';
                           link.click();
                         }}
-                        style={{ background: 'var(--primary)', border: 'none', color: '#fff', borderRadius: '6px', cursor: 'pointer', padding: '6px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '11px', fontWeight: 700, justifySelf: 'end' }}
+                        style={{ background: 'var(--primary)', border: 'none', color: 'var(--primary-foreground, #ffffff)', borderRadius: '6px', cursor: 'pointer', padding: '6px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '11px', fontWeight: 700, justifySelf: 'end' }}
                       >
                         <Download size={12} /> Descargar
                       </button>
@@ -1075,7 +1075,7 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
             onFocus={e => {
               e.target.style.borderColor = 'var(--primary)';
               e.target.style.backgroundColor = 'var(--overlay-light)';
-              e.target.style.boxShadow = '0 0 0 2px rgba(0, 78, 187, 0.25)';
+              e.target.style.boxShadow = '0 0 0 2px rgba(var(--primary-rgb), 0.25)';
             }}
             onBlur={e => {
               e.target.style.borderColor = 'var(--overlay-light)';
@@ -1101,7 +1101,7 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
               border: 'none',
               borderRadius: '6px',
               padding: '6px 10px',
-              color: viewType === 'list' ? '#ffffff' : 'var(--text-muted)',
+              color: viewType === 'list' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -1119,7 +1119,7 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
               border: 'none',
               borderRadius: '6px',
               padding: '6px 10px',
-              color: viewType === 'cards' ? '#ffffff' : 'var(--text-muted)',
+              color: viewType === 'cards' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',

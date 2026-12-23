@@ -2,66 +2,193 @@
  * BrandContext.tsx
  * ----------------------------------------------------------------------------
  * Contexto React que expone la identidad institucional (nombre, logo, color)
- * a toda la aplicación. Reacciona a cambios en localStorage para mantener
- * sincronizadas las pestañas abiertas.
+ * a toda la aplicación. Reacciona a cambios en localStorage y al tema activo
+ * (`data-theme`) para propagar los tokens CSS derivados de la marca.
  * ----------------------------------------------------------------------------
  */
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { brandingService, type BrandSettings } from '../services/brandingService';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from 'react';
+import {
+  brandingService,
+  BLANK_BRAND,
+  type BrandCategory,
+  type BrandSettings,
+} from '../services/brandingService';
+import { deriveBrandTokens, normalizeHexColor } from '../utils/brandColor';
 
 interface BrandContextValue {
   brand: BrandSettings;
   /** Guarda cambios parciales de la marca (nombre, logo, color). */
   setBrand: (partial: Partial<BrandSettings>) => void;
+  /** Aplica y persiste una plantilla preconfigurada según categoría. */
+  applyBrandCategory: (category: BrandCategory) => BrandSettings;
+  /** Restaura los valores en blanco neutro del producto. */
+  resetToBlank: () => BrandSettings;
   /** Restaura los valores por defecto del producto. */
   resetBrand: () => void;
-  /** Aplica el color primario como variable CSS en <html>. */
+  /** Aplica el color primario y sus tokens derivados como variables CSS en <html>. */
   applyPrimaryColor: (color: string) => void;
 }
 
 const BrandContext = createContext<BrandContextValue | null>(null);
 
+function getActiveTheme(): 'dark' | 'light' {
+  try {
+    const attr = document.documentElement.getAttribute('data-theme');
+    return attr === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+function syncConfiguredAttribute(isConfigured: boolean): void {
+  try {
+    document.documentElement.setAttribute(
+      'data-brand-configured',
+      isConfigured ? 'true' : 'false',
+    );
+  } catch {
+    // ignore
+  }
+}
+
+function syncDocumentTitle(next: BrandSettings): void {
+  try {
+    document.title = next.isConfigured ? next.name || BLANK_BRAND.name : BLANK_BRAND.name;
+  } catch {
+    // ignore
+  }
+}
+
+function isSameBrand(a: BrandSettings, b: BrandSettings): boolean {
+  return (
+    a.name === b.name &&
+    a.logoUrl === b.logoUrl &&
+    a.primaryColor === b.primaryColor &&
+    a.isConfigured === b.isConfigured &&
+    a.category === b.category
+  );
+}
+
 export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [brand, setBrandState] = useState<BrandSettings>(brandingService.getBrand());
+  const [brand, setBrandState] = useState<BrandSettings>(() => brandingService.getBrand());
+  const brandRef = useRef<BrandSettings>(brand);
+  const appliedColorRef = useRef<string>(
+    normalizeHexColor(brand.primaryColor) ?? BLANK_BRAND.primaryColor,
+  );
 
   const applyPrimaryColor = useCallback((color: string) => {
+    const normalized = normalizeHexColor(color);
+    if (!normalized) return;
+
+    appliedColorRef.current = normalized;
     try {
-      document.documentElement.style.setProperty('--brand-primary', color);
-      document.documentElement.style.setProperty('--primary', color);
+      const tokens = deriveBrandTokens(normalized, getActiveTheme());
+      for (const [key, value] of Object.entries(tokens)) {
+        document.documentElement.style.setProperty(key, value);
+      }
     } catch {
       // ignore
     }
   }, []);
 
-  const setBrand = useCallback(
-    (partial: Partial<BrandSettings>) => {
-      const next = brandingService.setBrand(partial);
-      setBrandState(next);
-      if (partial.primaryColor) {
-        applyPrimaryColor(next.primaryColor);
-      }
+  const syncAppliedBrand = useCallback(
+    (next: BrandSettings) => {
+      brandRef.current = next;
+      setBrandState((prev) => (isSameBrand(prev, next) ? prev : next));
+      applyPrimaryColor(next.primaryColor);
+      syncConfiguredAttribute(next.isConfigured);
+      syncDocumentTitle(next);
     },
     [applyPrimaryColor],
   );
 
+  const setBrand = useCallback(
+    (partial: Partial<BrandSettings>) => {
+      const next = brandingService.setBrand(partial);
+      syncAppliedBrand(next);
+    },
+    [syncAppliedBrand],
+  );
+
+  const applyBrandCategory = useCallback(
+    (category: BrandCategory): BrandSettings => {
+      const next = brandingService.applyPreset(category);
+      syncAppliedBrand(next);
+      return next;
+    },
+    [syncAppliedBrand],
+  );
+
+  const resetToBlank = useCallback((): BrandSettings => {
+    const next = brandingService.resetToBlank();
+    syncAppliedBrand(next);
+    return next;
+  }, [syncAppliedBrand]);
+
   const resetBrand = useCallback(() => {
-    const next = brandingService.resetBrand();
-    setBrandState(next);
-    applyPrimaryColor(next.primaryColor);
-  }, [applyPrimaryColor]);
+    resetToBlank();
+  }, [resetToBlank]);
 
   useEffect(() => {
+    brandRef.current = brand;
     applyPrimaryColor(brand.primaryColor);
-    if (brand.name) {
-      document.title = brand.name;
-    }
-    const handleStorage = () => setBrandState(brandingService.getBrand());
+    syncConfiguredAttribute(brand.isConfigured);
+    syncDocumentTitle(brand);
+  }, [applyPrimaryColor, brand]);
+
+  useEffect(() => {
+    const handleStorage = () => {
+      const next = brandingService.getBrand();
+      if (isSameBrand(brandRef.current, next)) {
+        return;
+      }
+      brandRef.current = next;
+      setBrandState(next);
+      applyPrimaryColor(next.primaryColor);
+      syncConfiguredAttribute(next.isConfigured);
+      syncDocumentTitle(next);
+    };
+
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, [applyPrimaryColor, brand.primaryColor, brand.name]);
+
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.type === 'attributes' && mutation.attributeName === 'data-theme') {
+          applyPrimaryColor(appliedColorRef.current);
+          break;
+        }
+      }
+    });
+
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      observer.disconnect();
+    };
+  }, [applyPrimaryColor]);
 
   return (
-    <BrandContext.Provider value={{ brand, setBrand, resetBrand, applyPrimaryColor }}>
+    <BrandContext.Provider
+      value={{
+        brand,
+        setBrand,
+        applyBrandCategory,
+        resetToBlank,
+        resetBrand,
+        applyPrimaryColor,
+      }}
+    >
       {children}
     </BrandContext.Provider>
   );

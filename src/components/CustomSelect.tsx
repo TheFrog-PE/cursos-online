@@ -50,7 +50,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({ options, value, onCh
           alignItems: 'center',
           gap: '8px',
           transition: 'all 0.2s ease',
-          boxShadow: isOpen ? '0 0 0 2px rgba(0, 78, 187, 0.2)' : 'none'
+          boxShadow: isOpen ? '0 0 0 2px rgba(var(--primary-rgb), 0.2)' : 'none'
         }}
       >
         <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

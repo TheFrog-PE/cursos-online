@@ -224,7 +224,7 @@ export const TypingPracticePage: React.FC = () => {
                 {/* Indicador sutil para recomendado */}
                 <div style={{ position: 'absolute', top: '6px', right: '6px', width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f6b896' }} title="Recomendado" />
                 
-                <div style={{ backgroundColor: 'rgba(0, 78, 187, 0.1)', padding: '6px', borderRadius: '6px', display: 'inline-flex' }}>
+                <div style={{ backgroundColor: 'rgba(var(--primary-rgb), 0.1)', padding: '6px', borderRadius: '6px', display: 'inline-flex' }}>
                   <TrendingUp size={14} color="var(--primary)" />
                 </div>
                 <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
@@ -286,8 +286,8 @@ export const TypingPracticePage: React.FC = () => {
                   <div style={{ fontSize: 'clamp(16px, 5vw, 24px)', fontWeight: 700, color: 'var(--text-main)' }}>{precision}%</div>
                 </div>
                 <div className="glass-panel" style={{ padding: '12px 8px', borderRadius: '12px', textAlign: 'center', backgroundColor: 'var(--primary)' }}>
-                  <div style={{ fontSize: '8px', color: 'rgba(0,0,0,0.5)', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '4px' }}>TIEMPO</div>
-                  <div style={{ fontSize: 'clamp(16px, 5vw, 24px)', fontWeight: 800, color: 'var(--bg-main)' }}>
+                  <div style={{ fontSize: '8px', color: 'var(--primary-foreground, #ffffff)', opacity: 0.75, fontWeight: 800, letterSpacing: '0.1em', marginBottom: '4px' }}>TIEMPO</div>
+                  <div style={{ fontSize: 'clamp(16px, 5vw, 24px)', fontWeight: 800, color: 'var(--primary-foreground, #ffffff)' }}>
                     0:{timeLeft.toString().padStart(2, '0')}
                   </div>
                 </div>

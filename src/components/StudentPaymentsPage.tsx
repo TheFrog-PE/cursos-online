@@ -178,9 +178,9 @@ export const StudentPaymentsPage: React.FC = () => {
                     style={{
                       padding: '8px 18px', borderRadius: '8px', cursor: 'pointer',
                       fontSize: '12px', fontWeight: isSelected ? 700 : 600, transition: 'all 0.15s',
-                      backgroundColor: isSelected ? 'rgba(0, 78, 187, 0.15)' : 'transparent',
+                      backgroundColor: isSelected ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent',
                       border: isSelected ? '1px solid var(--primary)' : '1px solid transparent',
-                      color: isSelected ? '#fff' : 'var(--text-muted)',
+                      color: isSelected ? 'var(--primary-text)' : 'var(--text-muted)',
                     }}
                   >
                     {tab}
@@ -269,7 +269,7 @@ export const StudentPaymentsPage: React.FC = () => {
                               padding: '8px 12px',
                               borderRadius: '6px',
                               border: 'none',
-                              backgroundColor: isSelected ? 'rgba(0, 78, 187, 0.12)' : 'transparent',
+                              backgroundColor: isSelected ? 'rgba(var(--primary-rgb), 0.12)' : 'transparent',
                               color: isSelected ? 'var(--primary)' : 'var(--text-main)',
                               fontSize: '12px',
                               fontWeight: isSelected ? 700 : 500,
@@ -348,7 +348,7 @@ export const StudentPaymentsPage: React.FC = () => {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                               <div style={{
                                 width: '32px', height: '32px', borderRadius: '50%',
-                                backgroundColor: 'rgba(0, 78, 187, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                backgroundColor: 'rgba(var(--primary-rgb), 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 color: 'var(--primary)', fontSize: '11px', fontWeight: 700, flexShrink: 0
                               }}>
                                 {getInitials(payment.course)}
@@ -456,7 +456,7 @@ export const StudentPaymentsPage: React.FC = () => {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                           <div style={{
                             width: '32px', height: '32px', borderRadius: '50%',
-                            backgroundColor: 'rgba(0, 78, 187, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            backgroundColor: 'rgba(var(--primary-rgb), 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center',
                             color: 'var(--primary)', fontSize: '11px', fontWeight: 700, flexShrink: 0
                           }}>
                             {getInitials(payment.course)}
@@ -525,7 +525,7 @@ export const StudentPaymentsPage: React.FC = () => {
                             style={{
                               background: 'var(--primary)',
                               border: 'none',
-                              color: '#fff',
+                              color: 'var(--primary-foreground, #ffffff)',
                               fontSize: '10px',
                               fontWeight: 700,
                               padding: '6px 12px',
@@ -555,7 +555,7 @@ export const StudentPaymentsPage: React.FC = () => {
                   <div key={payment.id} className="glass-panel" style={{ borderRadius: '16px', padding: '24px', border: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: 'rgba(0, 78, 187, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', fontSize: '13px', fontWeight: 700, flexShrink: 0 }}>
+                        <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: 'rgba(var(--primary-rgb), 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', fontSize: '13px', fontWeight: 700, flexShrink: 0 }}>
                           {getInitials(payment.course)}
                         </div>
                         <div>
@@ -868,7 +868,7 @@ export const StudentPaymentsPage: React.FC = () => {
                         rel="noreferrer"
                         style={{
                           backgroundColor: 'var(--primary)',
-                          color: '#fff',
+                          color: 'var(--primary-foreground, #ffffff)',
                           border: 'none',
                           borderRadius: '6px',
                           padding: '6px 12px',
@@ -876,7 +876,7 @@ export const StudentPaymentsPage: React.FC = () => {
                           fontWeight: 700,
                           textDecoration: 'none',
                           cursor: 'pointer',
-                          boxShadow: '0 4px 12px rgba(0, 78, 187, 0.3)'
+                          boxShadow: '0 4px 12px rgba(var(--primary-rgb), 0.3)'
                         }}
                       >
                         Ver Pantalla Completa

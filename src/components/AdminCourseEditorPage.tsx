@@ -261,7 +261,7 @@ function CoursePreviewModal({ course, onClose }: CoursePreviewModalProps) {
           </button>
           
           <div style={{ position: 'absolute', bottom: 20, left: 32, right: 32 }}>
-            <span style={{ fontSize: '10px', fontWeight: 700, backgroundColor: 'var(--primary)', color: '#fff', padding: '4px 10px', borderRadius: 20, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '10px', fontWeight: 700, backgroundColor: 'var(--primary)', color: 'var(--primary-foreground, #ffffff)', padding: '4px 10px', borderRadius: 20, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
               {course.category}
             </span>
             <h2 style={{ fontSize: '28px', fontWeight: 800, margin: '12px 0 6px 0', fontFamily: 'var(--font-title)', color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '-0.01em' }}>
@@ -897,10 +897,10 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                   padding: '3px 9px',
                   borderRadius: '6px',
                   letterSpacing: '0.07em',
-                  backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)',
-                  color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8',
-                  border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid rgba(56, 189, 248, 0.55)',
-                  boxShadow: activeCourse.itemType === 'event' ? '0 0 10px rgba(74, 222, 128, 0.15)' : '0 0 10px rgba(56, 189, 248, 0.15)',
+                  backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'var(--primary-tint)',
+                  color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)',
+                  border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid var(--primary-border)',
+                  boxShadow: activeCourse.itemType === 'event' ? '0 0 10px rgba(74, 222, 128, 0.15)' : '0 0 10px var(--primary-glow)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '4px'
@@ -942,7 +942,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                     </div>
                   ) : (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{ color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                      <div style={{ color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                         {(() => {
                           if (activeCourse.icon === 'GraduationCap') return <GraduationCap size={16} />;
                           if (activeCourse.icon === 'TrendingUp') return <TrendingUp size={16} />;
@@ -957,10 +957,10 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <div style={{ fontSize: '8px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          {activeCourse.itemType === 'event' ? <Video size={8} color="#4ade80" /> : <BookOpen size={8} color="#38bdf8" />}
+                          {activeCourse.itemType === 'event' ? <Video size={8} color="#4ade80" /> : <BookOpen size={8} color="var(--primary-text)" />}
                           <span>{activeCourse.itemType === 'event' ? 'EVENTO SELECCIONADO' : 'CURSO SELECCIONADO'}</span>
                         </div>
-                        <div style={{ fontSize: '11px', fontWeight: 800, color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 800, color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>
                           {activeCourse.name}
                         </div>
                       </div>
@@ -997,17 +997,17 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                             padding: '12px 14px',
                             borderRadius: '10px',
                             backgroundColor: isSelected 
-                              ? (isEvent ? 'rgba(34, 197, 94, 0.12)' : 'rgba(56, 189, 248, 0.12)') 
+                              ? (isEvent ? 'rgba(34, 197, 94, 0.12)' : 'var(--primary-tint)') 
                               : 'var(--overlay-light)',
                             border: isSelected 
-                              ? (isEvent ? '1px solid #4ade80' : '1px solid #38bdf8') 
+                              ? (isEvent ? '1px solid #4ade80' : '1px solid var(--primary)') 
                               : '1px solid var(--border-color)',
                             color: isSelected ? 'var(--text-main)' : 'var(--text-muted)',
                             cursor: 'pointer',
                             transition: 'all 0.2s'
                           }}
                         >
-                          <div style={{ color: isSelected ? (isEvent ? '#4ade80' : '#38bdf8') : 'var(--text-dim)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                          <div style={{ color: isSelected ? (isEvent ? '#4ade80' : 'var(--primary-text)') : 'var(--text-dim)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                             {IconComponent}
                           </div>
                           {editingCourseId === courseItem.id ? (
@@ -1059,10 +1059,10 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                             padding: '3px 8px',
                             borderRadius: '6px',
                             flexShrink: 0,
-                            backgroundColor: isEvent ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)',
-                            color: isEvent ? '#4ade80' : '#38bdf8',
-                            border: isEvent ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid rgba(56, 189, 248, 0.55)',
-                            boxShadow: isEvent ? '0 0 10px rgba(74, 222, 128, 0.12)' : '0 0 10px rgba(56, 189, 248, 0.12)',
+                            backgroundColor: isEvent ? 'rgba(34, 197, 94, 0.15)' : 'var(--primary-tint)',
+                            color: isEvent ? '#4ade80' : 'var(--primary-text)',
+                            border: isEvent ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid var(--primary-border)',
+                            boxShadow: isEvent ? '0 0 10px rgba(74, 222, 128, 0.12)' : '0 0 10px var(--primary-glow)',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '4px'
@@ -1100,20 +1100,20 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '6px',
-                          backgroundColor: 'rgba(56, 189, 248, 0.08)',
-                          border: '1px dashed rgba(56, 189, 248, 0.5)',
-                          color: '#38bdf8',
+                          backgroundColor: 'var(--primary-tint)',
+                          border: '1px dashed var(--primary-border)',
+                          color: 'var(--primary-text)',
                           transition: 'all 0.2s ease'
                         }}
                         onMouseEnter={e => {
-                          e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.2)';
-                          e.currentTarget.style.borderColor = '#38bdf8';
-                          e.currentTarget.style.color = '#ffffff';
+                          e.currentTarget.style.backgroundColor = 'var(--primary)';
+                          e.currentTarget.style.borderColor = 'var(--primary)';
+                          e.currentTarget.style.color = 'var(--primary-foreground, #ffffff)';
                         }}
                         onMouseLeave={e => {
-                          e.currentTarget.style.backgroundColor = 'rgba(56, 189, 248, 0.08)';
-                          e.currentTarget.style.borderColor = 'rgba(56, 189, 248, 0.5)';
-                          e.currentTarget.style.color = '#38bdf8';
+                          e.currentTarget.style.backgroundColor = 'var(--primary-tint)';
+                          e.currentTarget.style.borderColor = 'var(--primary-border)';
+                          e.currentTarget.style.color = 'var(--primary-text)';
                         }}
                         title="Crear un nuevo curso asíncrono"
                       >
@@ -1203,12 +1203,12 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                     </div>
                   ) : (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <FolderOpen size={14} color="#60a5fa" />
+                      <FolderOpen size={14} color="var(--primary-text)" />
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
                         <div style={{ fontSize: '8px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
                           MÓDULOS
                         </div>
-                        <div style={{ fontSize: '11px', fontWeight: 800, color: '#60a5fa', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--primary-text)', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>
                           {activeModule?.title || 'SIN TÍTULO'}
                         </div>
                       </div>
@@ -1240,7 +1240,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                 alignItems: 'center',
                                 gap: '8px',
                                 cursor: 'pointer',
-                                color: isModuleActive ? '#60a5fa' : 'var(--text-main)',
+                                color: isModuleActive ? 'var(--primary-text)' : 'var(--text-main)',
                                 fontSize: '12px',
                                 fontWeight: 700,
                                 textTransform: 'uppercase'
@@ -1254,9 +1254,9 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                 style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}
                               >
                                 {mod.expanded ? (
-                                  <FolderOpen size={14} color={isModuleActive ? '#60a5fa' : 'var(--text-muted)'} />
+                                  <FolderOpen size={14} color={isModuleActive ? 'var(--primary-text)' : 'var(--text-muted)'} />
                                 ) : (
-                                  <Folder size={14} color={isModuleActive ? '#60a5fa' : 'var(--text-muted)'} />
+                                  <Folder size={14} color={isModuleActive ? 'var(--primary-text)' : 'var(--text-muted)'} />
                                 )}
                               </span>
                               {editingModuleId === mod.id ? (
@@ -1328,8 +1328,8 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                         justifyContent: 'space-between',
                                         padding: '8px 10px',
                                         borderRadius: '6px',
-                                        backgroundColor: isLessonActive ? 'rgba(96, 165, 250, 0.12)' : 'transparent',
-                                        color: isLessonActive ? '#60a5fa' : 'var(--text-muted)',
+                                        backgroundColor: isLessonActive ? 'var(--primary-tint)' : 'transparent',
+                                        color: isLessonActive ? 'var(--primary-text)' : 'var(--text-muted)',
                                         fontSize: '11px',
                                         fontWeight: 600,
                                         cursor: 'pointer',
@@ -1337,7 +1337,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                       }}
                                     >
                                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                        <Play size={10} fill={isLessonActive ? '#60a5fa' : 'none'} color={isLessonActive ? '#60a5fa' : 'var(--text-dim)'} />
+                                        <Play size={10} fill={isLessonActive ? 'var(--primary-text)' : 'none'} color={isLessonActive ? 'var(--primary-text)' : 'var(--text-dim)'} />
                                         {editingSubModuleId === sub.id ? (
                                           <input
                                             type="text"
@@ -1377,8 +1377,8 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                       <span style={{
                                         fontSize: '8px',
                                         fontWeight: 800,
-                                        backgroundColor: sub.status === 'EDITANDO' ? 'rgba(96, 165, 250, 0.15)' : 'rgba(255,255,255,0.05)',
-                                        color: sub.status === 'EDITANDO' ? '#93c5fd' : 'var(--text-dim)',
+                                        backgroundColor: sub.status === 'EDITANDO' ? 'var(--primary-tint)' : 'rgba(255,255,255,0.05)',
+                                        color: sub.status === 'EDITANDO' ? 'var(--primary-text)' : 'var(--text-dim)',
                                         padding: '2px 6px',
                                         borderRadius: '4px',
                                         letterSpacing: '0.05em'
@@ -1458,10 +1458,10 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       lastUpdated: 'Ahora'
                     })}
                     style={{
-                      background: 'rgba(118, 192, 227, 0.08)',
-                      border: '1px solid rgba(118, 192, 227, 0.4)',
+                      background: 'var(--accent-tint)',
+                      border: '1px solid var(--accent-border)',
                       borderRadius: '10px',
-                      color: '#76C0E3',
+                      color: 'var(--accent)',
                       padding: '12px 22px',
                       fontSize: '13px',
                       fontWeight: 700,
@@ -1471,12 +1471,12 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       transition: 'all 0.2s ease'
                     }}
                     onMouseEnter={e => {
-                      e.currentTarget.style.backgroundColor = 'rgba(118, 192, 227, 0.18)';
-                      e.currentTarget.style.color = '#ffffff';
+                      e.currentTarget.style.backgroundColor = 'var(--primary)';
+                      e.currentTarget.style.color = 'var(--primary-foreground, #ffffff)';
                     }}
                     onMouseLeave={e => {
-                      e.currentTarget.style.backgroundColor = 'rgba(118, 192, 227, 0.08)';
-                      e.currentTarget.style.color = '#76C0E3';
+                      e.currentTarget.style.backgroundColor = 'var(--accent-tint)';
+                      e.currentTarget.style.color = 'var(--accent)';
                     }}
                   >
                     Vista Previa
@@ -1539,17 +1539,17 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                   }}
                 >
                   {generalConfigExpanded ? (
-                    <div style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.15em', color: '#60a5fa', textTransform: 'uppercase', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.15em', color: 'var(--primary-text)', textTransform: 'uppercase', fontFamily: 'var(--font-title)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{
-                        backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)',
-                        color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8',
+                        backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'var(--primary-tint)',
+                        color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)',
                         padding: '4px 10px',
                         borderRadius: '6px',
                         fontSize: '9.5px',
                         fontWeight: 800,
                         letterSpacing: '0.07em',
-                        border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid rgba(56, 189, 248, 0.55)',
-                        boxShadow: activeCourse.itemType === 'event' ? '0 0 12px rgba(74, 222, 128, 0.15)' : '0 0 12px rgba(56, 189, 248, 0.15)',
+                        border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid var(--primary-border)',
+                        boxShadow: activeCourse.itemType === 'event' ? '0 0 12px rgba(74, 222, 128, 0.15)' : '0 0 12px var(--primary-glow)',
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '5px'
@@ -1571,17 +1571,17 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                         />
                       ) : (
                         <div style={{ width: '40px', height: '40px', borderRadius: '6px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          {activeCourse.itemType === 'event' ? <Video size={16} color="#4ade80" /> : <BookOpen size={16} color="#38bdf8" />}
+                          {activeCourse.itemType === 'event' ? <Video size={16} color="#4ade80" /> : <BookOpen size={16} color="var(--primary-text)" />}
                         </div>
                       )}
                       <div>
                         <div style={{ fontSize: '9px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span>CONFIGURACIÓN GENERAL</span>
-                          <span style={{ color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', fontWeight: 800 }}>
+                          <span style={{ color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)', fontWeight: 800 }}>
                             {activeCourse.itemType === 'event' ? '• EVENTO EN VIVO' : '• CURSO'}
                           </span>
                         </div>
-                        <div style={{ fontSize: '13px', fontWeight: 800, color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)' }}>
+                        <div style={{ fontSize: '13px', fontWeight: 800, color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)', textTransform: 'uppercase', letterSpacing: '0.02em', fontFamily: 'var(--font-title)' }}>
                           {activeCourse.name}
                         </div>
                       </div>
@@ -1616,10 +1616,10 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                             letterSpacing: '0.07em',
                             padding: '3px 8px',
                             borderRadius: '6px',
-                            backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)',
-                            color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8',
-                            border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid rgba(56, 189, 248, 0.55)',
-                            boxShadow: activeCourse.itemType === 'event' ? '0 0 10px rgba(74, 222, 128, 0.15)' : '0 0 10px rgba(56, 189, 248, 0.15)',
+                            backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.15)' : 'var(--primary-tint)',
+                            color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)',
+                            border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.55)' : '1px solid var(--primary-border)',
+                            boxShadow: activeCourse.itemType === 'event' ? '0 0 10px rgba(74, 222, 128, 0.15)' : '0 0 10px var(--primary-glow)',
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '4px'
@@ -1764,9 +1764,9 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                     justifyContent: 'center',
                                     cursor: 'pointer',
                                     transition: 'all 0.2s',
-                                    border: isSelected ? '1px solid #60a5fa' : '1px solid var(--border-color)',
-                                    backgroundColor: isSelected ? 'rgba(96, 165, 250, 0.15)' : 'var(--overlay-light)',
-                                    color: isSelected ? '#60a5fa' : 'var(--text-muted)'
+                                    border: isSelected ? '1px solid var(--primary-text)' : '1px solid var(--border-color)',
+                                    backgroundColor: isSelected ? 'var(--primary-tint)' : 'var(--overlay-light)',
+                                    color: isSelected ? 'var(--primary-text)' : 'var(--text-muted)'
                                   }}
                                   title={iconOpt.name}
                                 >
@@ -1780,7 +1780,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                         {/* Course Price */}
                         <div>
                           <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
-                            <Banknote size={14} color="#60a5fa" /> {activeCourse.itemType === 'event' ? 'Precio de Entrada / Inscripción' : 'Precio del Curso'}
+                            <Banknote size={14} color="var(--primary-text)" /> {activeCourse.itemType === 'event' ? 'Precio de Entrada / Inscripción' : 'Precio del Curso'}
                           </label>
                           <input
                             type="text"
@@ -1953,7 +1953,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                               {currentTopics.map((topic: any, tIdx: number) => (
                                 <div key={tIdx} style={{ backgroundColor: 'var(--overlay-light)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '10px', position: 'relative' }}>
                                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span style={{ fontSize: '10px', fontWeight: 700, color: '#60a5fa' }}>CARTA {tIdx + 1}</span>
+                                    <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--primary-text)' }}>CARTA {tIdx + 1}</span>
                                     {currentTopics.length > 1 && (
                                       <button
                                         onClick={() => {
@@ -2029,9 +2029,9 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                                               display: 'flex',
                                               alignItems: 'center',
                                               justifyContent: 'center',
-                                              border: isSel ? '1px solid #60a5fa' : '1px solid var(--border-color)',
-                                              backgroundColor: isSel ? 'rgba(96, 165, 250, 0.15)' : 'var(--bg-main)',
-                                              color: isSel ? '#60a5fa' : 'var(--text-muted)',
+                                              border: isSel ? '1px solid var(--primary-text)' : '1px solid var(--border-color)',
+                                              backgroundColor: isSel ? 'var(--primary-tint)' : 'var(--bg-main)',
+                                              color: isSel ? 'var(--primary-text)' : 'var(--text-muted)',
                                               borderRadius: '6px',
                                               cursor: 'pointer',
                                               transition: 'all 0.15s'
@@ -2084,7 +2084,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
               {/* Module Edit Header Section */}
               <div className="admin-edit-zone-wrapper" style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
                 <div style={{ marginBottom: '32px' }}>
-                <div style={{ fontSize: '11px', color: '#60a5fa', letterSpacing: '0.2em', fontWeight: 800, marginBottom: '12px', textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
+                <div style={{ fontSize: '11px', color: 'var(--primary-text)', letterSpacing: '0.2em', fontWeight: 800, marginBottom: '12px', textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
                   EDITANDO MÓDULO {displayModuleNumber}
                 </div>
                 <h1 style={{ fontSize: 'clamp(20px, 5.5vw, 28px)', fontWeight: 800, margin: '0 0 24px 0', letterSpacing: '-0.01em', color: 'var(--text-main)', fontFamily: 'var(--font-title)', textTransform: 'uppercase', wordBreak: 'break-word', whiteSpace: 'normal', lineHeight: '1.2' }}>
@@ -2116,7 +2116,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                             alignItems: 'center',
                             gap: '6px',
                             backgroundColor: currentMediaType === 'video' ? 'var(--primary)' : 'transparent',
-                            color: currentMediaType === 'video' ? '#fff' : 'var(--text-muted)',
+                            color: currentMediaType === 'video' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
                           }}
                         >
                           <Video size={14} /> Video YouTube
@@ -2135,7 +2135,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                             alignItems: 'center',
                             gap: '6px',
                             backgroundColor: currentMediaType === 'image' ? 'var(--primary)' : 'transparent',
-                            color: currentMediaType === 'image' ? '#fff' : 'var(--text-muted)',
+                            color: currentMediaType === 'image' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
                           }}
                         >
                           <Image size={14} /> Imagen (16:9)
@@ -2152,7 +2152,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                     {currentMediaType === 'video' ? (
                       <div style={{ marginBottom: '14px' }}>
                         <div style={{ position: 'relative' }}>
-                          <Link2 size={15} color="#38bdf8" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
+                          <Link2 size={15} color="var(--primary-text)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
                           <input
                             type="url"
                             placeholder="Pega el enlace de YouTube (Ej. https://www.youtube.com/watch?v=... o https://youtu.be/...)"
@@ -2234,7 +2234,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                           <>
                             <div style={{ position: 'absolute', inset: 0, backgroundImage: `url("${activeCourse.thumbnail || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=60'}")`, backgroundSize: 'cover', backgroundPosition: 'center', opacity: 0.25 }} />
                             <div style={{ position: 'relative', zIndex: 10, textAlign: 'center', padding: '24px', maxWidth: '420px' }}>
-                              <div style={{ width: '58px', height: '58px', borderRadius: '14px', backgroundColor: 'rgba(0, 78, 187, 0.25)', border: '1px solid rgba(56, 189, 248, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', color: '#38bdf8' }}>
+                              <div style={{ width: '58px', height: '58px', borderRadius: '14px', backgroundColor: 'rgba(var(--primary-rgb), 0.25)', border: '1px solid var(--primary-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', color: 'var(--primary-text)' }}>
                                 <Play size={24} />
                               </div>
                               <div style={{ fontSize: '14px', fontWeight: 700, color: '#fff', marginBottom: '6px' }}>
@@ -2265,7 +2265,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                           onClick={() => moduleImageInputRef.current?.click()}
                           style={{ position: 'relative', zIndex: 10, textAlign: 'center', padding: '24px', cursor: 'pointer' }}
                         >
-                          <div style={{ width: '58px', height: '58px', borderRadius: '14px', backgroundColor: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', color: '#38bdf8' }}>
+                          <div style={{ width: '58px', height: '58px', borderRadius: '14px', backgroundColor: 'var(--primary-tint)', border: '1px solid var(--primary-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px', color: 'var(--primary-text)' }}>
                             <Image size={24} />
                           </div>
                           <div style={{ fontSize: '14px', fontWeight: 700, color: '#fff', marginBottom: '6px' }}>
@@ -2425,13 +2425,13 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                 />
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                  <div style={{ fontSize: '11px', color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', letterSpacing: '0.15em', fontWeight: 800, textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
+                  <div style={{ fontSize: '11px', color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)', letterSpacing: '0.15em', fontWeight: 800, textTransform: 'uppercase', fontFamily: 'var(--font-title)' }}>
                     {activeCourse.itemType === 'event' ? 'RECURSOS Y MATERIALES DEL EVENTO' : 'RECURSOS DEL CURSO'}
                   </div>
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', backgroundColor: 'transparent', border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.4)' : '1px solid rgba(56, 189, 248, 0.4)', borderRadius: '8px', color: activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8', fontSize: '11px', fontWeight: 700, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', transition: 'all 0.2s' }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = activeCourse.itemType === 'event' ? 'rgba(74, 222, 128, 0.12)' : 'rgba(56, 189, 248, 0.12)'; }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 14px', backgroundColor: 'transparent', border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.4)' : '1px solid var(--primary-border)', borderRadius: '8px', color: activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)', fontSize: '11px', fontWeight: 700, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', transition: 'all 0.2s' }}
+                    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = activeCourse.itemType === 'event' ? 'rgba(74, 222, 128, 0.12)' : 'var(--primary-tint)'; }}
                     onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'transparent'; }}
                   >
                     <UploadCloud size={14} /> SUBIR
@@ -2443,7 +2443,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                     <div
                       onClick={() => fileInputRef.current?.click()}
                       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '10px', padding: '32px 16px', border: '1px dashed var(--overlay-medium)', borderRadius: '12px', cursor: 'pointer', color: 'var(--text-muted)', transition: 'border-color 0.2s' }}
-                      onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.borderColor = activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8'; }}
+                      onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.borderColor = activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)'; }}
                       onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--overlay-medium)'; }}
                     >
                       <UploadCloud size={28} color="var(--text-dim)" />
@@ -2459,8 +2459,8 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                         onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.borderColor = 'var(--overlay-light)'; }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <div style={{ width: '32px', height: '32px', borderRadius: '6px', backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.12)' : 'rgba(56, 189, 248, 0.12)', border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.25)' : '1px solid rgba(56, 189, 248, 0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                            <File size={16} color={activeCourse.itemType === 'event' ? '#4ade80' : '#38bdf8'} />
+                          <div style={{ width: '32px', height: '32px', borderRadius: '6px', backgroundColor: activeCourse.itemType === 'event' ? 'rgba(34, 197, 94, 0.12)' : 'var(--primary-tint)', border: activeCourse.itemType === 'event' ? '1px solid rgba(74, 222, 128, 0.25)' : '1px solid var(--primary-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <File size={16} color={activeCourse.itemType === 'event' ? '#4ade80' : 'var(--primary-text)'} />
                           </div>
                           <div>
                             <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>{file.name}</div>

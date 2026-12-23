@@ -1,6 +1,8 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useBrand } from '../contexts/BrandContext';
+import { isEnabledDomainEmail } from '../services/domainAuthService';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -9,6 +11,7 @@ interface ProtectedRouteProps {
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
   const { user, isLoading } = useAuth();
+  const { brand } = useBrand();
   const location = useLocation();
 
   if (isLoading) {
@@ -42,6 +45,20 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
 
   if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  const needsWelcomeOnboarding =
+    isEnabledDomainEmail(user.email) && !brand.isConfigured;
+  const isWelcomeRoute = location.pathname === '/bienvenida';
+  const defaultHome =
+    user.role === 'ADMIN' || user.role === 'EDITOR' ? '/admin' : '/dashboard';
+
+  if (needsWelcomeOnboarding && !isWelcomeRoute) {
+    return <Navigate to="/bienvenida" replace />;
+  }
+
+  if (!needsWelcomeOnboarding && isWelcomeRoute) {
+    return <Navigate to={defaultHome} replace />;
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {

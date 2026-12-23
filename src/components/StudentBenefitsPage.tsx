@@ -13,6 +13,7 @@ import {
 import { StudentSidebar } from './StudentSidebar';
 import { StudentHeader } from './StudentHeader';
 import { StudentFooter } from './StudentFooter';
+import { BrandName } from './BrandName';
 import { useAuth } from '../contexts/AuthContext';
 import { communityService } from '../services/communityService';
 import { BENEFIT_CATEGORIES, type Benefit } from '../types/benefits';
@@ -85,8 +86,8 @@ export const StudentBenefitsPage: React.FC = () => {
               padding: '28px 32px',
               borderRadius: '20px',
               marginBottom: '32px',
-              border: '1px solid rgba(56, 189, 248, 0.25)',
-              background: 'linear-gradient(135deg, rgba(0, 78, 187, 0.16) 0%, var(--bg-card) 55%, rgba(34, 197, 94, 0.08) 100%)',
+              border: '1px solid var(--primary-border)',
+              background: 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.16) 0%, var(--bg-card) 55%, rgba(34, 197, 94, 0.08) 100%)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -96,7 +97,7 @@ export const StudentBenefitsPage: React.FC = () => {
           >
             <div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '999px', backgroundColor: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(74, 222, 128, 0.45)', color: '#4ade80', fontSize: '10px', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '12px' }}>
-                <ShieldCheck size={12} /> MEMBRESÍA ACTIVA • CLUB DE MIEMBROS IPC
+                <ShieldCheck size={12} /> MEMBRESÍA ACTIVA • <BrandName style={{ textTransform: 'uppercase' }} />
               </div>
               <h1 style={{ fontSize: '30px', fontWeight: 800, margin: '0 0 8px 0', fontFamily: 'var(--font-title)', letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
                 Beneficios y Cupones Exclusivos
@@ -108,7 +109,7 @@ export const StudentBenefitsPage: React.FC = () => {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
               <div style={{ padding: '14px 20px', borderRadius: '14px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', textAlign: 'center', minWidth: '120px' }}>
-                <div style={{ fontSize: '24px', fontWeight: 800, color: '#38bdf8', lineHeight: 1 }}>{activeBenefits.length}</div>
+                <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--primary-text)', lineHeight: 1 }}>{activeBenefits.length}</div>
                 <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', marginTop: '6px' }}>
                   Cupones Activos
                 </div>
@@ -132,9 +133,9 @@ export const StudentBenefitsPage: React.FC = () => {
                       fontSize: '12px',
                       fontWeight: 700,
                       cursor: 'pointer',
-                      border: isSelected ? '1px solid rgba(56, 189, 248, 0.6)' : '1px solid var(--border-color)',
-                      backgroundColor: isSelected ? 'rgba(56, 189, 248, 0.16)' : 'var(--overlay-light)',
-                      color: isSelected ? '#38bdf8' : 'var(--text-muted)',
+                      border: isSelected ? '1px solid var(--primary-border)' : '1px solid var(--border-color)',
+                      backgroundColor: isSelected ? 'var(--primary-tint)' : 'var(--overlay-light)',
+                      color: isSelected ? 'var(--primary-text)' : 'var(--text-muted)',
                       transition: 'all 0.2s ease',
                     }}
                   >
@@ -186,7 +187,7 @@ export const StudentBenefitsPage: React.FC = () => {
                       padding: '24px',
                       display: 'flex',
                       flexDirection: 'column',
-                      border: benefit.featured ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid var(--border-color)',
+                      border: benefit.featured ? '1px solid var(--primary-border)' : '1px solid var(--border-color)',
                       backgroundColor: 'var(--bg-card)',
                       position: 'relative',
                     }}
@@ -194,7 +195,7 @@ export const StudentBenefitsPage: React.FC = () => {
                     {/* Top row: partner + discount pill */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '14px' }}>
                       <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <Tag size={12} color="#38bdf8" /> {benefit.partner}
+                        <Tag size={12} color="var(--primary-text)" /> {benefit.partner}
                       </span>
                       <span style={{
                         fontSize: '11px',
@@ -233,8 +234,8 @@ export const StudentBenefitsPage: React.FC = () => {
                         marginTop: 'auto',
                         padding: '12px 14px',
                         borderRadius: '12px',
-                        border: '1px dashed rgba(56, 189, 248, 0.5)',
-                        backgroundColor: 'rgba(56, 189, 248, 0.06)',
+                        border: '1px dashed var(--primary-border)',
+                        backgroundColor: 'var(--primary-tint)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -246,7 +247,7 @@ export const StudentBenefitsPage: React.FC = () => {
                         <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--text-dim)', textTransform: 'uppercase' }}>
                           CÓDIGO DE CUPÓN
                         </div>
-                        <div style={{ fontSize: '15px', fontWeight: 800, fontFamily: 'monospace', color: '#38bdf8', letterSpacing: '0.08em', marginTop: '2px' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 800, fontFamily: 'monospace', color: 'var(--primary-text)', letterSpacing: '0.08em', marginTop: '2px' }}>
                           {benefit.couponCode}
                         </div>
                       </div>
@@ -256,9 +257,9 @@ export const StudentBenefitsPage: React.FC = () => {
                         style={{
                           padding: '8px 12px',
                           borderRadius: '8px',
-                          border: isCopied ? '1px solid rgba(74, 222, 128, 0.6)' : '1px solid rgba(56, 189, 248, 0.4)',
-                          backgroundColor: isCopied ? 'rgba(34, 197, 94, 0.18)' : 'rgba(56, 189, 248, 0.14)',
-                          color: isCopied ? '#4ade80' : '#38bdf8',
+                          border: isCopied ? '1px solid rgba(74, 222, 128, 0.6)' : '1px solid var(--primary-border)',
+                          backgroundColor: isCopied ? 'rgba(34, 197, 94, 0.18)' : 'var(--primary-tint)',
+                          color: isCopied ? '#4ade80' : 'var(--primary-text)',
                           fontSize: '11px',
                           fontWeight: 700,
                           cursor: 'pointer',

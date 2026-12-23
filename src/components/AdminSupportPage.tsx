@@ -203,7 +203,7 @@ export const AdminSupportPage: React.FC = () => {
                       borderTopRightRadius: msg.sender === 'Admin' ? '4px' : '12px',
                       borderTopLeftRadius: msg.sender === 'Dev' ? '4px' : '12px'
                     }}>
-                      {msg.text && <div style={{ fontSize: '14px', lineHeight: 1.5, whiteSpace: 'pre-wrap', color: msg.sender === 'Admin' ? '#ffffff' : 'var(--text-main)' }}>{msg.text}</div>}
+                      {msg.text && <div style={{ fontSize: '14px', lineHeight: 1.5, whiteSpace: 'pre-wrap', color: msg.sender === 'Admin' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-main)' }}>{msg.text}</div>}
                       {msg.image && (
                         <div style={{ marginTop: msg.text ? '12px' : '0', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--overlay-medium)' }}>
                           <img src={msg.image} alt="Adjunto" style={{ display: 'block', maxWidth: '100%', maxHeight: '300px' }} />
@@ -242,7 +242,7 @@ export const AdminSupportPage: React.FC = () => {
                           <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { if(e.target.files) setAdminReplyFile(e.target.files[0]) }} />
                         </label>
                         
-                        <button onClick={handleAdminSendMessage} disabled={!adminReply.trim() && !adminReplyFile} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '6px', backgroundColor: 'var(--primary)', color: '#000', fontSize: '13px', fontWeight: 700, border: 'none', cursor: (!adminReply.trim() && !adminReplyFile) ? 'not-allowed' : 'pointer', opacity: (!adminReply.trim() && !adminReplyFile) ? 0.5 : 1 }}>
+                        <button onClick={handleAdminSendMessage} disabled={!adminReply.trim() && !adminReplyFile} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '6px', backgroundColor: 'var(--primary)', color: 'var(--primary-foreground, #ffffff)', fontSize: '13px', fontWeight: 700, border: 'none', cursor: (!adminReply.trim() && !adminReplyFile) ? 'not-allowed' : 'pointer', opacity: (!adminReply.trim() && !adminReplyFile) ? 0.5 : 1 }}>
                           Enviar <Send size={14} />
                         </button>
                       </div>
@@ -284,10 +284,10 @@ export const AdminSupportPage: React.FC = () => {
       </div>
 
       <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', borderBottom: '1px solid var(--overlay-light)', paddingBottom: '16px' }}>
-        <button onClick={() => setActiveTab('new')} style={{ padding: '8px 16px', borderRadius: '8px', background: activeTab === 'new' ? 'var(--primary)' : 'transparent', border: 'none', color: activeTab === 'new' ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+        <button onClick={() => setActiveTab('new')} style={{ padding: '8px 16px', borderRadius: '8px', background: activeTab === 'new' ? 'var(--primary)' : 'transparent', border: 'none', color: activeTab === 'new' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
           Nuevo Ticket
         </button>
-        <button onClick={() => setActiveTab('history')} style={{ padding: '8px 16px', borderRadius: '8px', background: activeTab === 'history' ? 'var(--primary)' : 'transparent', border: 'none', color: activeTab === 'history' ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
+        <button onClick={() => setActiveTab('history')} style={{ padding: '8px 16px', borderRadius: '8px', background: activeTab === 'history' ? 'var(--primary)' : 'transparent', border: 'none', color: activeTab === 'history' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
           Historial de Tickets
         </button>
       </div>

@@ -12,11 +12,23 @@
  */
 
 import { compressImageFileToDataUrl } from '../utils/media';
+import { normalizeHexColor } from '../utils/brandColor';
 
 const BRAND_NAME_KEY = 'ipc_brand_name';
 const BRAND_LOGO_KEY = 'ipc_brand_logo';
 const BRAND_PRIMARY_COLOR_KEY = 'ipc_brand_primary_color';
-const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const BRAND_CONFIGURED_KEY = 'ipc_brand_configured';
+const BRAND_CATEGORY_KEY = 'ipc_brand_category';
+
+export const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+
+export type BrandCategory = 'empresas' | 'educativas' | 'personal';
+
+const VALID_BRAND_CATEGORIES: ReadonlyArray<BrandCategory> = [
+  'empresas',
+  'educativas',
+  'personal',
+];
 
 export interface BrandSettings {
   /** Nombre de la empresa / institución mostrado en headers, footer y login. */
@@ -25,64 +37,245 @@ export interface BrandSettings {
   logoUrl: string | null;
   /** Color primario de la marca (hex). Se aplica como variable CSS `--brand-primary`. */
   primaryColor: string;
+  /** Indica si la marca ha sido configurada explícitamente por el usuario/organización. */
+  isConfigured: boolean;
+  /** Categoría institucional seleccionada durante la configuración o bienvenida. */
+  category: BrandCategory | null;
 }
 
-export const DEFAULT_BRAND: BrandSettings = {
+export const BLANK_BRAND: BrandSettings = {
+  name: 'The Frog',
+  logoUrl: null,
+  primaryColor: '#52525B',
+  isConfigured: false,
+  category: null,
+};
+
+export const DEFAULT_BRAND: BrandSettings = BLANK_BRAND;
+
+export const IPC_PRESET: BrandSettings = {
   name: 'Instituto Peruano de Compliance',
   logoUrl: null,
   primaryColor: '#004EBB',
+  isConfigured: true,
+  category: 'empresas',
 };
 
-function readJson<T>(key: string, fallback: T): T {
+export const EDUCATIONAL_PRESET: BrandSettings = {
+  name: 'Campus Educativo',
+  logoUrl: null,
+  primaryColor: '#0369A1',
+  isConfigured: true,
+  category: 'educativas',
+};
+
+export const PERSONAL_PRESET: BrandSettings = {
+  name: 'Espacio Independiente',
+  logoUrl: null,
+  primaryColor: '#059669',
+  isConfigured: true,
+  category: 'personal',
+};
+
+export const BRAND_PRESETS: Record<BrandCategory, BrandSettings> = {
+  empresas: IPC_PRESET,
+  educativas: EDUCATIONAL_PRESET,
+  personal: PERSONAL_PRESET,
+};
+
+function readStorageString(key: string): string | null {
   try {
     const raw = localStorage.getItem(key);
-    if (raw) return JSON.parse(raw) as T;
+    if (raw === null) return null;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed === 'string') return parsed;
+      if (parsed === null) return null;
+    } catch {
+      // Valor almacenado como texto plano sin comillas JSON
+    }
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+function readConfigured(): boolean {
+  try {
+    const raw = localStorage.getItem(BRAND_CONFIGURED_KEY);
+    if (raw === 'true' || raw === '"true"') return true;
+    if (raw === 'false' || raw === '"false"') return false;
   } catch {
     // ignore
   }
-  return fallback;
+  return BLANK_BRAND.isConfigured;
 }
 
-function writeJson<T>(key: string, value: T): void {
+function readCategory(): BrandCategory | null {
+  const value = readStorageString(BRAND_CATEGORY_KEY);
+  if (value && VALID_BRAND_CATEGORIES.includes(value as BrandCategory)) {
+    return value as BrandCategory;
+  }
+  return null;
+}
+
+function writeStorageItem(key: string, value: string): void {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
-    window.dispatchEvent(new Event('storage'));
+    localStorage.setItem(key, value);
   } catch (err) {
     console.error(`[brandingService] Error guardando ${key}:`, err);
   }
 }
 
+function notifyBrandChange(): void {
+  try {
+    window.dispatchEvent(new Event('storage'));
+  } catch {
+    // ignore
+  }
+}
+
+function isValidCategory(value: unknown): value is BrandCategory {
+  return typeof value === 'string' && VALID_BRAND_CATEGORIES.includes(value as BrandCategory);
+}
+
+function performResetToBlank(): BrandSettings {
+  const reset: BrandSettings = { ...BLANK_BRAND };
+  writeStorageItem(BRAND_NAME_KEY, JSON.stringify(reset.name));
+  writeStorageItem(BRAND_LOGO_KEY, JSON.stringify(reset.logoUrl));
+  writeStorageItem(BRAND_PRIMARY_COLOR_KEY, JSON.stringify(reset.primaryColor));
+  writeStorageItem(BRAND_CONFIGURED_KEY, 'false');
+  writeStorageItem(BRAND_CATEGORY_KEY, JSON.stringify(null));
+  notifyBrandChange();
+  return reset;
+}
+
 export const brandingService = {
-  /** Lee la configuración de marca actual (con valores por defecto si no hay nada guardado). */
+  /** Lee la configuración de marca actual (en blanco neutro si aún no ha sido configurada). */
   getBrand(): BrandSettings {
+    const isConfigured = readConfigured();
+    if (!isConfigured) {
+      return { ...BLANK_BRAND };
+    }
+
+    const rawName = readStorageString(BRAND_NAME_KEY);
+    const rawLogo = readStorageString(BRAND_LOGO_KEY);
+    const rawColor = readStorageString(BRAND_PRIMARY_COLOR_KEY);
+
     return {
-      name: readJson(BRAND_NAME_KEY, DEFAULT_BRAND.name),
-      logoUrl: readJson(BRAND_LOGO_KEY, DEFAULT_BRAND.logoUrl),
-      primaryColor: readJson(BRAND_PRIMARY_COLOR_KEY, DEFAULT_BRAND.primaryColor),
+      name: rawName && rawName.trim() ? rawName.trim() : BLANK_BRAND.name,
+      logoUrl: rawLogo && rawLogo.trim() ? rawLogo : null,
+      primaryColor:
+        (rawColor ? normalizeHexColor(rawColor) : null) ?? BLANK_BRAND.primaryColor,
+      isConfigured: true,
+      category: readCategory(),
     };
   },
 
   /** Fusiona cambios parciales y los persiste. Devuelve la marca resultante. */
   setBrand(partial: Partial<BrandSettings>): BrandSettings {
     const current = this.getBrand();
-    const next: BrandSettings = { ...current, ...partial };
-    writeJson(BRAND_NAME_KEY, next.name);
-    writeJson(BRAND_LOGO_KEY, next.logoUrl);
-    writeJson(BRAND_PRIMARY_COLOR_KEY, next.primaryColor);
+
+    let nextName = current.name;
+    let hasNameUpdate = false;
+    if (typeof partial.name === 'string' && partial.name.trim()) {
+      nextName = partial.name.trim();
+      hasNameUpdate = true;
+    }
+
+    let nextLogoUrl = current.logoUrl;
+    let hasLogoUpdate = false;
+    if ('logoUrl' in partial && partial.logoUrl !== undefined) {
+      nextLogoUrl = partial.logoUrl ? partial.logoUrl : null;
+      hasLogoUpdate = true;
+    }
+
+    let nextPrimaryColor = current.primaryColor;
+    let hasValidColorUpdate = false;
+    if (partial.primaryColor !== undefined) {
+      const normalized = normalizeHexColor(partial.primaryColor);
+      if (normalized) {
+        nextPrimaryColor = normalized;
+        hasValidColorUpdate = true;
+      } else {
+        console.warn('[brandingService] Color primario inválido ignorado:', partial.primaryColor);
+      }
+    }
+
+    let nextCategory = current.category;
+    let hasCategoryUpdate = false;
+    if ('category' in partial && partial.category !== undefined) {
+      if (partial.category === null || isValidCategory(partial.category)) {
+        nextCategory = partial.category;
+        hasCategoryUpdate = true;
+      }
+    }
+
+    let nextConfigured = current.isConfigured;
+    if (partial.isConfigured !== undefined) {
+      nextConfigured = Boolean(partial.isConfigured);
+    } else if (hasNameUpdate || hasLogoUpdate || hasValidColorUpdate || hasCategoryUpdate) {
+      nextConfigured = true;
+    }
+
+    const next: BrandSettings = {
+      name: nextName,
+      logoUrl: nextLogoUrl,
+      primaryColor: nextPrimaryColor,
+      isConfigured: nextConfigured,
+      category: nextCategory,
+    };
+
+    const hasAnyWrite =
+      hasNameUpdate ||
+      hasLogoUpdate ||
+      hasValidColorUpdate ||
+      hasCategoryUpdate ||
+      partial.isConfigured !== undefined;
+
+    if (!hasAnyWrite) {
+      return current;
+    }
+
+    writeStorageItem(BRAND_NAME_KEY, JSON.stringify(next.name));
+    writeStorageItem(BRAND_LOGO_KEY, JSON.stringify(next.logoUrl));
+    writeStorageItem(BRAND_PRIMARY_COLOR_KEY, JSON.stringify(next.primaryColor));
+    writeStorageItem(BRAND_CONFIGURED_KEY, next.isConfigured ? 'true' : 'false');
+    writeStorageItem(BRAND_CATEGORY_KEY, JSON.stringify(next.category));
+    notifyBrandChange();
+
     return next;
+  },
+
+  /** Aplica y persiste una plantilla preconfigurada según la categoría elegida. */
+  applyPreset(category: BrandCategory): BrandSettings {
+    const preset = BRAND_PRESETS[category];
+    if (!preset) {
+      throw new Error(`Categoría de marca inválida: ${String(category)}`);
+    }
+    const next: BrandSettings = { ...preset };
+    writeStorageItem(BRAND_NAME_KEY, JSON.stringify(next.name));
+    writeStorageItem(BRAND_LOGO_KEY, JSON.stringify(next.logoUrl));
+    writeStorageItem(BRAND_PRIMARY_COLOR_KEY, JSON.stringify(next.primaryColor));
+    writeStorageItem(BRAND_CONFIGURED_KEY, 'true');
+    writeStorageItem(BRAND_CATEGORY_KEY, JSON.stringify(next.category));
+    notifyBrandChange();
+    return next;
+  },
+
+  /** Restaura el estado en blanco neutro del producto. */
+  resetToBlank(): BrandSettings {
+    return performResetToBlank();
   },
 
   /** Restaura los valores por defecto del producto. */
   resetBrand(): BrandSettings {
-    writeJson(BRAND_NAME_KEY, DEFAULT_BRAND.name);
-    writeJson(BRAND_LOGO_KEY, DEFAULT_BRAND.logoUrl);
-    writeJson(BRAND_PRIMARY_COLOR_KEY, DEFAULT_BRAND.primaryColor);
-    return DEFAULT_BRAND;
+    return performResetToBlank();
   },
 
   /** Valida y comprime un archivo de imagen (PNG/JPG/WEBP) a data-URL ligero (máx. 512px). */
   toDataUrl(file: File): Promise<string> {
-    if (!ALLOWED_LOGO_TYPES.includes(file.type)) {
+    if (!ALLOWED_LOGO_TYPES.includes(file.type as (typeof ALLOWED_LOGO_TYPES)[number])) {
       return Promise.reject(new Error('Formato no permitido. Usa PNG, JPG o WEBP.'));
     }
     return compressImageFileToDataUrl(file, 512, 512, 0.85);

@@ -225,7 +225,7 @@ export const StudentSupportPage: React.FC = () => {
                         borderTopRightRadius: msg.sender === 'Admin' ? '4px' : '12px',
                         borderTopLeftRadius: msg.sender === 'Dev' ? '4px' : '12px'
                       }}>
-                        {msg.text && <div style={{ fontSize: '14px', lineHeight: 1.5, whiteSpace: 'pre-wrap', color: msg.sender === 'Admin' ? '#ffffff' : 'var(--text-main)' }}>{msg.text}</div>}
+                        {msg.text && <div style={{ fontSize: '14px', lineHeight: 1.5, whiteSpace: 'pre-wrap', color: msg.sender === 'Admin' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-main)' }}>{msg.text}</div>}
                         {msg.image && (
                           <div style={{ marginTop: msg.text ? '12px' : '0', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--overlay-medium)' }}>
                             <img src={msg.image} alt="Adjunto" style={{ display: 'block', maxWidth: '100%', maxHeight: '300px' }} />
@@ -264,7 +264,7 @@ export const StudentSupportPage: React.FC = () => {
                             <input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { if(e.target.files) setReplyFile(e.target.files[0]) }} />
                           </label>
                           
-                          <button onClick={handleSendMessage} disabled={!replyText.trim() && !replyFile} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '6px', backgroundColor: 'var(--primary)', color: '#000', fontSize: '13px', fontWeight: 700, border: 'none', cursor: (!replyText.trim() && !replyFile) ? 'not-allowed' : 'pointer', opacity: (!replyText.trim() && !replyFile) ? 0.5 : 1 }}>
+                          <button onClick={handleSendMessage} disabled={!replyText.trim() && !replyFile} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '6px', backgroundColor: 'var(--primary)', color: 'var(--primary-foreground, #ffffff)', fontSize: '13px', fontWeight: 700, border: 'none', cursor: (!replyText.trim() && !replyFile) ? 'not-allowed' : 'pointer', opacity: (!replyText.trim() && !replyFile) ? 0.5 : 1 }}>
                             Enviar <Send size={14} />
                           </button>
                         </div>
@@ -312,9 +312,9 @@ export const StudentSupportPage: React.FC = () => {
             <button
               onClick={() => setActiveTab('new')}
               style={{
-                background: activeTab === 'new' ? 'rgba(0, 78, 187, 0.1)' : 'transparent',
+                background: activeTab === 'new' ? 'rgba(var(--primary-rgb), 0.12)' : 'transparent',
                 border: 'none',
-                color: activeTab === 'new' ? '#fff' : 'var(--text-dim)',
+                color: activeTab === 'new' ? 'var(--primary-text)' : 'var(--text-dim)',
                 padding: '8px 16px',
                 borderRadius: '6px',
                 fontSize: '12px',
@@ -331,9 +331,9 @@ export const StudentSupportPage: React.FC = () => {
             <button
               onClick={() => setActiveTab('history')}
               style={{
-                background: activeTab === 'history' ? 'rgba(0, 78, 187, 0.1)' : 'transparent',
+                background: activeTab === 'history' ? 'rgba(var(--primary-rgb), 0.12)' : 'transparent',
                 border: 'none',
-                color: activeTab === 'history' ? '#fff' : 'var(--text-dim)',
+                color: activeTab === 'history' ? 'var(--primary-text)' : 'var(--text-dim)',
                 padding: '8px 16px',
                 borderRadius: '6px',
                 fontSize: '12px',

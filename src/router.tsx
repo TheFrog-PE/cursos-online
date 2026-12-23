@@ -16,6 +16,7 @@ const StudentPaymentsPage = lazy(() => import('./components/StudentPaymentsPage'
 const StudentCertificatesPage = lazy(() => import('./components/StudentCertificatesPage').then(m => ({ default: m.StudentCertificatesPage })));
 const StudentBenefitsPage = lazy(() => import('./components/StudentBenefitsPage').then(m => ({ default: m.StudentBenefitsPage })));
 const StudentEventsCalendarPage = lazy(() => import('./components/StudentEventsCalendarPage').then(m => ({ default: m.StudentEventsCalendarPage })));
+const WelcomeOnboardingPage = lazy(() => import('./components/WelcomeOnboardingPage').then(m => ({ default: m.WelcomeOnboardingPage })));
 
 
 const withSuspense = (Component: React.ComponentType) => (
@@ -52,6 +53,16 @@ export const router = createBrowserRouter([
   {
     path: '/ticket/:ticketId',
     element: withSuspense(TicketViewerPage),
+  },
+
+  // ── Onboarding por dominio habilitado ──────────────────────
+  {
+    path: '/bienvenida',
+    element: (
+      <ProtectedRoute>
+        {withSuspense(WelcomeOnboardingPage)}
+      </ProtectedRoute>
+    ),
   },
 
   // ── Rutas protegidas (estudiante) ─────────────────────────

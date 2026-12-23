@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { StudentSidebar } from './StudentSidebar';
 import { StudentHeader } from './StudentHeader';
 import { CustomSelect } from './CustomSelect';
+import { BrandName } from './BrandName';
 import { 
   Edit2, Eye, EyeOff, MapPin, Fingerprint, Lock, Headphones
 } from 'lucide-react';
@@ -181,7 +182,7 @@ export const ProfilePage: React.FC = () => {
                     </div>
                     <button 
                       onClick={() => document.getElementById('avatar-input')?.click()}
-                      style={{ position: 'absolute', bottom: '-8px', right: '-8px', width: '28px', height: '28px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', cursor: 'pointer', boxShadow: '0 4px 12px rgba(0, 78, 187, 0.3)' }}
+                      style={{ position: 'absolute', bottom: '-8px', right: '-8px', width: '28px', height: '28px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', cursor: 'pointer', boxShadow: '0 4px 12px rgba(var(--primary-rgb), 0.3)' }}
                     >
                       <Edit2 size={12} />
                     </button>
@@ -309,7 +310,7 @@ export const ProfilePage: React.FC = () => {
                   opacity: isModified ? 1 : 0.5,
                   cursor: isModified ? 'pointer' : 'not-allowed',
                   border: 'none',
-                  color: '#fff',
+                  color: 'var(--primary-foreground, #ffffff)',
                   width: '100%'
                 }}
               >
@@ -371,7 +372,7 @@ export const ProfilePage: React.FC = () => {
               </div>
 
               {/* Support Card */}
-              <div className="glass-panel" style={{ padding: 'clamp(20px, 4vw, 32px)', borderRadius: '16px', border: '1px solid rgba(0, 78, 187, 0.35)' }}>
+              <div className="glass-panel" style={{ padding: 'clamp(20px, 4vw, 32px)', borderRadius: '16px', border: '1px solid rgba(var(--primary-rgb), 0.35)' }}>
                 <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 16px 0' }}>Contacta con SOPORTE</h4>
                 <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '24px' }}>
                   ¿Tienes problemas con tu perfil de usuario? Nuestros analistas están disponibles 24/7 para la conciliación de cuentas.
@@ -387,9 +388,9 @@ export const ProfilePage: React.FC = () => {
 
           <div style={{ marginTop: '80px', borderTop: '1px solid var(--overlay-light)', paddingTop: '40px', display: 'flex', justifyContent: 'space-between' }}>
             <div>
-              <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', marginBottom: '8px', fontFamily: 'var(--font-title)' }}>Instituto Peruano de Compliance</h3>
+              <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', marginBottom: '8px', fontFamily: 'var(--font-title)' }}><BrandName /></h3>
               <p style={{ color: 'var(--text-dim)', fontSize: '11px' }}>Te ayudaré a empezar a rentabilizar ahora.</p>
-              <div style={{ marginTop: '24px', fontSize: '10px', color: 'var(--text-dim)' }}>© 2022 - 2026 Instituto Peruano de Compliance. Todos los derechos reservados.</div>
+              <div style={{ marginTop: '24px', fontSize: '10px', color: 'var(--text-dim)' }}>© 2022 - 2026 <BrandName />. Todos los derechos reservados.</div>
             </div>
           </div>
 

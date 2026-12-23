@@ -211,7 +211,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                     fontSize: '12px',
                     fontWeight: 700,
                     backgroundColor: filterMode === 'all' ? 'var(--primary)' : 'transparent',
-                    color: filterMode === 'all' ? '#fff' : 'var(--text-muted)',
+                    color: filterMode === 'all' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
                   }}
                 >
                   Todos ({events.length})
@@ -251,7 +251,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                     fontSize: '12px',
                     fontWeight: 700,
                     backgroundColor: viewMode === 'calendar' ? 'var(--primary)' : 'transparent',
-                    color: viewMode === 'calendar' ? '#fff' : 'var(--text-muted)',
+                    color: viewMode === 'calendar' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
                   }}
                 >
                   <CalendarDays size={14} /> Calendario
@@ -271,7 +271,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                     fontSize: '12px',
                     fontWeight: 700,
                     backgroundColor: viewMode === 'cards' ? 'var(--primary)' : 'transparent',
-                    color: viewMode === 'cards' ? '#fff' : 'var(--text-muted)',
+                    color: viewMode === 'cards' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
                   }}
                 >
                   <LayoutGrid size={14} /> Tarjetas
@@ -371,7 +371,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                               <span style={{
                                 fontSize: '12px',
                                 fontWeight: isToday || dayEvents.length > 0 ? 800 : 600,
-                                color: isToday ? '#38bdf8' : dayEvents.length > 0 ? '#4ade80' : 'var(--text-muted)',
+                                color: isToday ? 'var(--primary-text)' : dayEvents.length > 0 ? '#4ade80' : 'var(--text-muted)',
                               }}>
                                 {dayNum}
                               </span>
@@ -395,9 +395,9 @@ export const StudentEventsCalendarPage: React.FC = () => {
                                     width: '100%',
                                     padding: '4px 6px',
                                     borderRadius: '6px',
-                                    border: registered ? '1px solid rgba(74, 222, 128, 0.65)' : '1px solid rgba(56, 189, 248, 0.4)',
-                                    backgroundColor: registered ? 'rgba(34, 197, 94, 0.2)' : 'rgba(56, 189, 248, 0.14)',
-                                    color: registered ? '#4ade80' : '#38bdf8',
+                                    border: registered ? '1px solid rgba(74, 222, 128, 0.65)' : '1px solid var(--primary-border)',
+                                    backgroundColor: registered ? 'rgba(34, 197, 94, 0.2)' : 'var(--primary-tint)',
+                                    color: registered ? '#4ade80' : 'var(--primary-text)',
                                     fontSize: '10px',
                                     fontWeight: 700,
                                     textAlign: 'left',
@@ -465,7 +465,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                             <span>{formatEventDateLabel(selectedEvent.eventDate)}</span>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)' }}>
-                            <Radio size={14} color="#38bdf8" />
+                            <Radio size={14} color="var(--primary-text)" />
                             <span>{selectedEvent.location || 'En Vivo vía Zoom'}</span>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)' }}>
@@ -500,7 +500,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => openSafeExternalUrl(buildGoogleCalendarUrl(selectedEvent))}
-                                style={{ width: '100%', padding: '10px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, border: '1px solid rgba(56, 189, 248, 0.45)', backgroundColor: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                                style={{ width: '100%', padding: '10px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, border: '1px solid var(--primary-border)', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                               >
                                 <CalendarIcon size={14} /> Agregar a Google Calendar
                               </button>
@@ -595,7 +595,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                             <CalendarIcon size={13} color="#4ade80" /> {formatEventDateLabel(ev.eventDate)}
                           </span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '11px' }}>
-                            <Radio size={13} color="#38bdf8" /> {ev.location || 'En Vivo vía Zoom'} • {totalAttendees} inscritos
+                            <Radio size={13} color="var(--primary-text)" /> {ev.location || 'En Vivo vía Zoom'} • {totalAttendees} inscritos
                           </span>
                         </div>
 
@@ -634,7 +634,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => openSafeExternalUrl(ev.eventLink)}
-                                style={{ padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(56, 189, 248, 0.45)', backgroundColor: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                style={{ padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--primary-border)', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                               >
                                 <ExternalLink size={14} /> Sala
                               </button>

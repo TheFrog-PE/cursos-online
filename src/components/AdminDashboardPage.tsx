@@ -61,7 +61,7 @@ export const AdminDashboardPage: React.FC = () => {
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  const userDisplayName = user?.name || (role === 'EDITOR' ? 'Editor IPC' : 'Administrador');
+  const userDisplayName = user?.name || (role === 'EDITOR' ? 'Editor' : 'Administrador');
   const userInitials = userDisplayName
     .split(' ')
     .filter(Boolean)
@@ -110,7 +110,7 @@ export const AdminDashboardPage: React.FC = () => {
           submittedAt: p.date,
           read: p.status !== 'PENDIENTE',
           status: p.status === 'PENDIENTE' ? 'pending' : p.status === 'APROBADO' ? 'approved' : 'rejected',
-          courseTitle: p.courseTitle || 'Curso IPC'
+          courseTitle: p.courseTitle || 'Curso'
         });
       }
     });
@@ -241,7 +241,7 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
             
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '1px solid var(--overlay-light)', marginBottom: '24px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'var(--primary)', border: '1px solid rgba(118,192,227,1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', fontWeight: 700, fontSize: '14px' }}>{userInitials}</div>
+              <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'var(--primary)', border: '1px solid var(--accent-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '14px' }}>{userInitials}</div>
               <div>
                 <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
                 <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -299,10 +299,10 @@ export const AdminDashboardPage: React.FC = () => {
             const navStyle: React.CSSProperties = {
               display: 'flex', alignItems: 'center', gap: '12px',
               padding: '11px 15px', borderRadius: '8px',
-              color: isActive ? '#fff' : 'var(--text-muted)',
-              backgroundColor: isActive ? 'rgba(0, 78, 187, 0.15)' : 'transparent',
+              color: isActive ? 'var(--text-main)' : 'var(--text-muted)',
+              backgroundColor: isActive ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent',
               border: isActive ? '1px solid var(--primary)' : '1px solid transparent',
-              boxShadow: isActive ? '0 0 15px rgba(0, 78, 187, 0.25)' : 'none',
+              boxShadow: isActive ? '0 0 15px rgba(var(--primary-rgb), 0.25)' : 'none',
               fontSize: '13px', fontWeight: isActive ? 700 : 500,
               cursor: 'pointer',
               width: '100%', textAlign: 'left', transition: 'all 0.25s ease'
@@ -328,9 +328,9 @@ export const AdminDashboardPage: React.FC = () => {
                         setShowCreateUserModal(false);
                       },
                       navStyle,
-                      accentColor: isEvents ? '#4ade80' : '#38bdf8',
-                      badgeBg: isEvents ? 'rgba(34, 197, 94, 0.15)' : 'rgba(56, 189, 248, 0.15)',
-                      badgeBorder: isEvents ? 'rgba(74, 222, 128, 0.35)' : 'rgba(56, 189, 248, 0.35)',
+                      accentColor: isEvents ? '#4ade80' : 'var(--primary-text)',
+                      badgeBg: isEvents ? 'rgba(34, 197, 94, 0.15)' : 'var(--primary-tint)',
+                      badgeBorder: isEvents ? 'rgba(74, 222, 128, 0.35)' : 'var(--primary-border)',
                       emptyLabel: isEvents ? 'Sin eventos creados' : 'Sin cursos creados',
                       items: groupItems.map((entry: any) => ({
                         id: entry.id,
@@ -368,7 +368,7 @@ export const AdminDashboardPage: React.FC = () => {
 
         <div style={{ padding: '24px 16px', borderTop: '1px solid var(--overlay-light)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 16px', marginBottom: '8px' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', fontWeight: 700, fontSize: '12px', flexShrink: 0 }}>{userInitials}</div>
+            <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '12px', flexShrink: 0 }}>{userInitials}</div>
             <div>
               <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
               <div style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -382,10 +382,10 @@ export const AdminDashboardPage: React.FC = () => {
                 <button onClick={() => { setSection('support'); setShowCreateUserModal(false); }} className={section === 'support' ? 'active' : ''} style={{
                    display: 'flex', alignItems: 'center', gap: '12px',
                    padding: '11px 15px', borderRadius: '8px',
-                   backgroundColor: section === 'support' ? 'rgba(0, 78, 187, 0.15)' : 'transparent',
-                   color: section === 'support' ? '#fff' : 'var(--text-muted)',
+                   backgroundColor: section === 'support' ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent',
+                   color: section === 'support' ? 'var(--text-main)' : 'var(--text-muted)',
                    border: section === 'support' ? '1px solid var(--primary)' : '1px solid transparent',
-                   boxShadow: section === 'support' ? '0 0 15px rgba(0, 78, 187, 0.25)' : 'none',
+                   boxShadow: section === 'support' ? '0 0 15px rgba(var(--primary-rgb), 0.25)' : 'none',
                    fontSize: '13px', fontWeight: section === 'support' ? 700 : 500,
                    cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s ease'
                  }}>
@@ -394,10 +394,10 @@ export const AdminDashboardPage: React.FC = () => {
                  <button onClick={() => { setSection('settings'); setShowCreateUserModal(false); }} className={section === 'settings' ? 'active' : ''} style={{
                    display: 'flex', alignItems: 'center', gap: '12px',
                    padding: '11px 15px', borderRadius: '8px',
-                   backgroundColor: section === 'settings' ? 'rgba(0, 78, 187, 0.15)' : 'transparent',
-                   color: section === 'settings' ? '#fff' : 'var(--text-muted)',
+                   backgroundColor: section === 'settings' ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent',
+                   color: section === 'settings' ? 'var(--text-main)' : 'var(--text-muted)',
                    border: section === 'settings' ? '1px solid var(--primary)' : '1px solid transparent',
-                   boxShadow: section === 'settings' ? '0 0 15px rgba(0, 78, 187, 0.25)' : 'none',
+                   boxShadow: section === 'settings' ? '0 0 15px rgba(var(--primary-rgb), 0.25)' : 'none',
                    fontSize: '13px', fontWeight: section === 'settings' ? 700 : 500,
                    cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s ease'
                  }}>
@@ -425,7 +425,7 @@ export const AdminDashboardPage: React.FC = () => {
               <span/><span/><span/>
             </button>
             <div className="mobile-logo-text" style={{ fontSize: '20px', fontWeight: 800, color: 'var(--primary)', fontFamily: 'var(--font-title)', letterSpacing: '-0.02em' }}>
-              IPC
+              <BrandName />
             </div>
             <div className="header-search-container" style={{ position: 'relative', width: '380px', maxWidth: '100%' }}>
               <Search size={15} color={isSearchFocused ? 'var(--primary)' : 'var(--text-muted)'} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', transition: 'color 0.2s' }} />
@@ -440,7 +440,7 @@ export const AdminDashboardPage: React.FC = () => {
                   width: '100%', backgroundColor: 'var(--overlay-light)', 
                   border: `1px solid ${isSearchFocused ? 'var(--primary)' : 'var(--overlay-light)'}`, 
                   borderRadius: '9999px', padding: '10px 14px 10px 42px', color: 'var(--text-main)', fontSize: '13px', outline: 'none',
-                  transition: 'all 0.2s ease', boxShadow: isSearchFocused ? '0 0 0 2px rgba(118,192,227,1)' : 'none'
+                  transition: 'all 0.2s ease', boxShadow: isSearchFocused ? '0 0 0 2px var(--primary-border)' : 'none'
                 }} 
               />
               {isSearchFocused && globalSearch && (
@@ -456,7 +456,7 @@ export const AdminDashboardPage: React.FC = () => {
                         }}
                         style={{ display: 'flex', alignItems: 'center', gap: '12px', width: '100%', padding: '12px 16px', background: 'none', border: 'none', color: 'var(--text-main)', fontSize: '13px', textAlign: 'left', cursor: 'pointer', transition: 'all 0.2s' }}
                         onMouseEnter={e => {
-                          e.currentTarget.style.backgroundColor = 'rgba(118,192,227,1)';
+                          e.currentTarget.style.backgroundColor = 'rgba(var(--primary-rgb), 0.12)';
                           e.currentTarget.style.color = 'var(--text-main)';
                         }}
                         onMouseLeave={e => {
@@ -491,7 +491,7 @@ export const AdminDashboardPage: React.FC = () => {
               <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
               <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--accent)', letterSpacing: '0.1em' }}>{(ROLE_TRANSLATIONS[role] || role).toUpperCase()}</div>
             </div>
-            <div className="header-user-avatar" style={{ width: '38px', height: '38px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', fontWeight: 700, fontSize: '12px' }}>{userInitials}</div>
+            <div className="header-user-avatar" style={{ width: '38px', height: '38px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '12px' }}>{userInitials}</div>
           </div>
         </header>
 
@@ -546,7 +546,7 @@ export const AdminDashboardPage: React.FC = () => {
                     badge: new Date().toLocaleDateString('es-PE', { month: 'short', year: 'numeric' }).toUpperCase(),
                     badgeColor: 'var(--accent)',
                     icon: <DollarSign size={20} color="var(--accent)" />,
-                    iconBg: 'rgba(118, 192, 227, 0.15)',
+                    iconBg: 'var(--accent-tint)',
                   },
                 ].map((kpi, i) => (
                   <div key={i} className="glass-panel" style={{ padding: '24px', borderRadius: '16px', border: '1px solid var(--overlay-light)' }}>
@@ -624,11 +624,11 @@ export const AdminDashboardPage: React.FC = () => {
                         <button
                           onClick={() => setDashUserView('list')}
                           style={{
-                            background: dashUserView === 'list' ? 'rgba(118,192,227,1)' : 'transparent',
+                            background: dashUserView === 'list' ? 'var(--primary)' : 'transparent',
                             border: 'none',
                             borderRadius: 6,
                             padding: '6px 8px',
-                            color: dashUserView === 'list' ? 'var(--primary)' : 'var(--text-muted)',
+                            color: dashUserView === 'list' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
@@ -642,11 +642,11 @@ export const AdminDashboardPage: React.FC = () => {
                         <button
                           onClick={() => setDashUserView('cards')}
                           style={{
-                            background: dashUserView === 'cards' ? 'rgba(118,192,227,1)' : 'transparent',
+                            background: dashUserView === 'cards' ? 'var(--primary)' : 'transparent',
                             border: 'none',
                             borderRadius: 6,
                             padding: '6px 8px',
-                            color: dashUserView === 'cards' ? 'var(--primary)' : 'var(--text-muted)',
+                            color: dashUserView === 'cards' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
@@ -702,8 +702,8 @@ export const AdminDashboardPage: React.FC = () => {
 
                                 const badgeStyle = (() => {
                                   const map: Record<'ADMIN' | 'EDITOR' | 'STUDENT', { backgroundColor: string; color: string }> = {
-                                    EDITOR:  { backgroundColor: 'rgba(118,192,227,1)',  color: 'var(--primary)' },
-                                    STUDENT: { backgroundColor: 'rgba(59,130,246,0.12)', color: '#60a5fa'        },
+                                    EDITOR:  { backgroundColor: 'rgba(var(--primary-rgb), 0.15)', color: 'var(--primary-text)' },
+                                    STUDENT: { backgroundColor: 'var(--accent-tint)', color: 'var(--accent)' },
                                     ADMIN:   { backgroundColor: 'rgba(168,85,247,0.12)', color: '#c084fc'        },
                                   };
                                   return map[user.role] || map.STUDENT;
@@ -777,8 +777,8 @@ export const AdminDashboardPage: React.FC = () => {
 
                             const badgeStyle = (() => {
                               const map: Record<'ADMIN' | 'EDITOR' | 'STUDENT', { backgroundColor: string; color: string }> = {
-                                EDITOR:  { backgroundColor: 'rgba(118,192,227,1)',  color: 'var(--primary)' },
-                                STUDENT: { backgroundColor: 'rgba(59,130,246,0.12)', color: '#60a5fa'        },
+                                EDITOR:  { backgroundColor: 'rgba(var(--primary-rgb), 0.15)', color: 'var(--primary-text)' },
+                                STUDENT: { backgroundColor: 'var(--accent-tint)', color: 'var(--accent)' },
                                 ADMIN:   { backgroundColor: 'rgba(168,85,247,0.12)', color: '#c084fc'        },
                               };
                               return map[user.role] || map.STUDENT;
@@ -896,7 +896,7 @@ export const AdminDashboardPage: React.FC = () => {
                                       padding: '8px', 
                                       borderRadius: '8px', 
                                       backgroundColor: 'var(--primary)', 
-                                      color: '#ffffff', 
+                                      color: 'var(--primary-foreground, #ffffff)', 
                                       border: 'none', 
                                       fontSize: '11px', 
                                       fontWeight: 600, 
@@ -958,7 +958,7 @@ export const AdminDashboardPage: React.FC = () => {
                                       padding: '8px', 
                                       borderRadius: '8px', 
                                       backgroundColor: 'var(--primary)', 
-                                      color: '#ffffff', 
+                                      color: 'var(--primary-foreground, #ffffff)', 
                                       border: 'none', 
                                       fontSize: '11px', 
                                       fontWeight: 600, 

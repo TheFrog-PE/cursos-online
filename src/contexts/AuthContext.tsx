@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../services/supabase';
 import { authService } from '../services/api';
 import { hashPasswordSha256 } from '../utils/security';
+import { isEnabledDomainEmail } from '../services/domainAuthService';
 
 export interface User {
   id: string;
@@ -135,9 +136,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (email: string, password: string): Promise<User> => {
     const cleanEmail = email.toLowerCase().trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Correo o contraseña incorrectos.');
+    }
 
     // Predefined demo accounts for seamless presentation
     const demoAccounts: Record<string, { role: 'ADMIN' | 'EDITOR' | 'STUDENT'; name: string }> = {
+      'usuario@ipc.edu.pe': { role: 'STUDENT', name: 'Usuario IPC' },
       'admin@ipdcompliance.com': { role: 'ADMIN', name: 'Admin Principal' },
       'editor@ipdcompliance.com': { role: 'EDITOR', name: 'Editor de Contenido' },
       'estudiante@ipdcompliance.com': { role: 'STUDENT', name: 'Estudiante Prueba' },
@@ -146,7 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       'student@demo.ipdcompliance': { role: 'STUDENT', name: 'Estudiante Prueba' },
     };
 
-    if (demoAccounts[cleanEmail]) {
+    if (demoAccounts[cleanEmail] && isEnabledDomainEmail(cleanEmail)) {
       if (password === '123456' || password === 'admin123' || password === 'demo123') {
         const demoUser: User = {
           id: `demo-${cleanEmail.replace(/[^a-zA-Z0-9]/g, '-')}`,
@@ -182,7 +187,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // ignore
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
     if (error) {
       throw new Error('Correo o contraseña incorrectos.');
     }

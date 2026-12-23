@@ -44,9 +44,9 @@ function getRoleBadge(role: EngagementRole): { label: string; color: string; bg:
   if (role === 'EDITOR') {
     return {
       label: 'Instructor',
-      color: '#38bdf8',
-      bg: 'rgba(56, 189, 248, 0.14)',
-      border: 'rgba(56, 189, 248, 0.4)',
+      color: 'var(--primary-text)',
+      bg: 'var(--primary-tint)',
+      border: 'var(--primary-border)',
     };
   }
   return null;
@@ -206,7 +206,7 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
               padding: '10px 16px',
               borderRadius: '10px',
               border: activeTab === 'comments' ? '1px solid var(--primary)' : '1px solid transparent',
-              backgroundColor: activeTab === 'comments' ? 'rgba(0, 78, 187, 0.16)' : 'transparent',
+              backgroundColor: activeTab === 'comments' ? 'rgba(var(--primary-rgb), 0.16)' : 'transparent',
               color: activeTab === 'comments' ? 'var(--text-main)' : 'var(--text-muted)',
               fontSize: '12.5px',
               fontWeight: 700,
@@ -216,9 +216,9 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
               gap: '8px',
             }}
           >
-            <MessageSquare size={15} color={activeTab === 'comments' ? '#38bdf8' : 'currentColor'} />
+            <MessageSquare size={15} color={activeTab === 'comments' ? 'var(--primary-text)' : 'currentColor'} />
             Preguntas y Comentarios
-            <span style={{ fontSize: '10.5px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.16)', color: '#38bdf8' }}>
+            <span style={{ fontSize: '10.5px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)' }}>
               {allCourseComments.length}
             </span>
           </button>
@@ -230,7 +230,7 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
               padding: '10px 16px',
               borderRadius: '10px',
               border: activeTab === 'reviews' ? '1px solid var(--primary)' : '1px solid transparent',
-              backgroundColor: activeTab === 'reviews' ? 'rgba(0, 78, 187, 0.16)' : 'transparent',
+              backgroundColor: activeTab === 'reviews' ? 'rgba(var(--primary-rgb), 0.16)' : 'transparent',
               color: activeTab === 'reviews' ? 'var(--text-main)' : 'var(--text-muted)',
               fontSize: '12.5px',
               fontWeight: 700,
@@ -279,7 +279,7 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
                       fontSize: '11.5px',
                       fontWeight: 700,
                       backgroundColor: scope === 'lesson' ? 'var(--primary)' : 'transparent',
-                      color: scope === 'lesson' ? '#fff' : 'var(--text-muted)',
+                      color: scope === 'lesson' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
                     }}
                   >
                     Esta lección
@@ -295,7 +295,7 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
                       fontSize: '11.5px',
                       fontWeight: 700,
                       backgroundColor: scope === 'all' ? 'var(--primary)' : 'transparent',
-                      color: scope === 'all' ? '#fff' : 'var(--text-muted)',
+                      color: scope === 'all' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
                     }}
                   >
                     Todo el {isEvent ? 'evento' : 'curso'} ({allCourseComments.length})
@@ -368,13 +368,13 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
                       style={{
                         padding: '18px 20px',
                         borderRadius: '14px',
-                        border: cmt.isPinned ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--border-color)',
-                        backgroundColor: cmt.isPinned ? 'rgba(56, 189, 248, 0.05)' : 'var(--overlay-light)',
+                        border: cmt.isPinned ? '1px solid var(--primary-border)' : '1px solid var(--border-color)',
+                        backgroundColor: cmt.isPinned ? 'var(--primary-tint)' : 'var(--overlay-light)',
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', marginBottom: '10px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                          <div style={{ width: '34px', height: '34px', borderRadius: '50%', backgroundColor: 'var(--primary)', color: '#fff', fontSize: '11px', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <div style={{ width: '34px', height: '34px', borderRadius: '50%', backgroundColor: 'var(--primary)', color: 'var(--primary-foreground, #ffffff)', fontSize: '11px', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                             {cmt.userName.slice(0, 2).toUpperCase()}
                           </div>
                           <div>
@@ -386,7 +386,7 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
                                 </span>
                               )}
                               {cmt.isPinned && (
-                                <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: '999px', color: '#38bdf8', backgroundColor: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.35)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 8px', borderRadius: '999px', color: 'var(--primary-text)', backgroundColor: 'var(--primary-tint)', border: '1px solid var(--primary-border)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                                   <Pin size={10} /> Fijado
                                 </span>
                               )}
@@ -407,7 +407,7 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
                                 courseEngagementService.togglePinComment(cmt.id);
                                 setVersion(v => v + 1);
                               }}
-                              style={{ padding: '6px', borderRadius: '7px', border: '1px solid var(--border-color)', backgroundColor: 'transparent', color: cmt.isPinned ? '#38bdf8' : 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
+                              style={{ padding: '6px', borderRadius: '7px', border: '1px solid var(--border-color)', backgroundColor: 'transparent', color: cmt.isPinned ? 'var(--primary-text)' : 'var(--text-muted)', cursor: 'pointer', display: 'flex' }}
                             >
                               <Pin size={13} />
                             </button>
@@ -436,14 +436,14 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => setReplyingToId(replyingToId === cmt.id ? null : cmt.id)}
-                        style={{ background: 'none', border: 'none', color: '#38bdf8', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                        style={{ background: 'none', border: 'none', color: 'var(--primary-text)', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                       >
                         <Reply size={13} /> Responder ({cmt.replies?.length || 0})
                       </button>
 
                       {/* Replies */}
                       {cmt.replies && cmt.replies.length > 0 && (
-                        <div style={{ marginTop: '14px', paddingLeft: '16px', borderLeft: '2px solid rgba(56, 189, 248, 0.35)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div style={{ marginTop: '14px', paddingLeft: '16px', borderLeft: '2px solid var(--primary-border)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                           {cmt.replies.map(rep => {
                             const repBadge = getRoleBadge(rep.userRole);
                             return (
@@ -706,7 +706,7 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
                       <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '8px' }}>
                         <div>
                           <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-main)' }}>{rev.userName}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{rev.userTitle || 'Miembro IPC'}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{rev.userTitle || 'Miembro'}</div>
                         </div>
                         <span style={{ fontSize: '10.5px', color: 'var(--text-dim)', flexShrink: 0 }}>{formatShortDate(rev.createdAt)}</span>
                       </div>

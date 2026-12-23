@@ -68,7 +68,7 @@ const MarqueeDropdownItem: React.FC<MarqueeItemProps> = ({ item, accentColor, ba
         borderRadius: '6px',
         border: 'none',
         backgroundColor: hovered || item.isActive ? badgeBg : 'transparent',
-        color: hovered ? '#fff' : item.isActive ? accentColor : 'var(--text-muted)',
+        color: hovered ? 'var(--text-main)' : item.isActive ? accentColor : 'var(--text-muted)',
         fontSize: '12px',
         fontWeight: item.isActive ? 600 : 500,
         cursor: 'pointer',

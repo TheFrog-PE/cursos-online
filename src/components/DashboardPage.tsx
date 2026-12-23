@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { StudentSidebar } from './StudentSidebar';
 import { StudentHeader } from './StudentHeader';
 import { StudentFooter } from './StudentFooter';
+import { BrandName } from './BrandName';
 import {
   Tag,
   Copy,
@@ -159,8 +160,8 @@ export const DashboardPage: React.FC = () => {
               padding: '4px 9px',
               borderRadius: '6px',
               backgroundColor: 'rgba(15, 23, 42, 0.82)',
-              border: '1px solid rgba(56, 189, 248, 0.45)',
-              color: '#38bdf8',
+              border: '1px solid var(--primary-border)',
+              color: 'var(--primary-text)',
               fontSize: '10px',
               fontWeight: 800,
               letterSpacing: '0.06em',
@@ -210,7 +211,7 @@ export const DashboardPage: React.FC = () => {
                 letterSpacing: '0.04em',
                 border: isUpcoming ? '1px solid var(--overlay-medium)' : 'none',
                 backgroundColor: isUpcoming ? 'transparent' : 'var(--primary)',
-                color: isUpcoming ? 'var(--text-dim)' : '#fff',
+                color: isUpcoming ? 'var(--text-dim)' : 'var(--primary-foreground, #ffffff)',
                 cursor: isUpcoming ? 'not-allowed' : 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -275,7 +276,7 @@ export const DashboardPage: React.FC = () => {
                     <ArrowLeft size={14} /> Volver al Inicio
                   </button>
                   <p style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.15em', margin: '0 0 6px 0', fontWeight: 700 }}>
-                    PLATAFORMA E-LEARNING PROPIA • IPC
+                    PLATAFORMA E-LEARNING PROPIA • <BrandName />
                   </p>
                   <h2 style={{ fontSize: '30px', fontWeight: 800, margin: 0, letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
                     Catálogo de <span style={{ color: 'var(--primary)' }}>Cursos Asíncronos</span>
@@ -313,7 +314,7 @@ export const DashboardPage: React.FC = () => {
               <div className="admin-header-wrap" style={{ marginBottom: '36px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
                 <div>
                   <p style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: '8px', fontWeight: 700 }}>
-                    CAMPUS E-LEARNING &amp; CLUB DE MIEMBROS • IPC
+                    CAMPUS E-LEARNING &amp; CLUB DE MIEMBROS • <BrandName />
                   </p>
                   <h2 style={{ fontSize: '32px', fontWeight: 800, margin: 0, letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
                     Bienvenido, <span style={{ color: 'var(--primary)' }}>{user?.name || 'Estudiante'}</span>
@@ -332,8 +333,8 @@ export const DashboardPage: React.FC = () => {
                   style={{
                     padding: '32px',
                     borderRadius: '20px',
-                    background: 'linear-gradient(135deg, rgba(0, 78, 187, 0.22) 0%, var(--bg-card) 60%, var(--bg-card-alt) 100%)',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    background: 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.22) 0%, var(--bg-card) 60%, var(--bg-card-alt) 100%)',
+                    border: '1px solid var(--primary-border)',
                     position: 'relative',
                     overflow: 'hidden',
                     display: 'flex',
@@ -342,7 +343,7 @@ export const DashboardPage: React.FC = () => {
                   }}
                 >
                   <div>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.4)', padding: '5px 11px', borderRadius: '6px', fontSize: '10px', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '16px' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', border: '1px solid var(--primary-border)', padding: '5px 11px', borderRadius: '6px', fontSize: '10px', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '16px' }}>
                       <BookOpen size={12} /> CONTINÚA TU FORMACIÓN
                     </div>
                     <h3 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 10px 0', color: 'var(--text-main)', fontFamily: 'var(--font-title)' }}>
@@ -356,10 +357,10 @@ export const DashboardPage: React.FC = () => {
                     <div style={{ marginBottom: '24px', maxWidth: '440px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', fontWeight: 700, marginBottom: '6px' }}>
                         <span style={{ color: 'var(--text-muted)' }}>Progreso del programa</span>
-                        <span style={{ color: '#38bdf8' }}>42% completado</span>
+                        <span style={{ color: 'var(--primary-text)' }}>42% completado</span>
                       </div>
                       <div style={{ height: '7px', borderRadius: '999px', backgroundColor: 'var(--overlay-medium)', overflow: 'hidden' }}>
-                        <div style={{ width: '42%', height: '100%', borderRadius: '999px', background: 'linear-gradient(90deg, #004ebb 0%, #38bdf8 100%)' }} />
+                        <div style={{ width: '42%', height: '100%', borderRadius: '999px', background: 'linear-gradient(90deg, var(--primary) 0%, var(--accent) 100%)' }} />
                       </div>
                     </div>
                   </div>
@@ -378,7 +379,7 @@ export const DashboardPage: React.FC = () => {
                       onClick={() => navigate('/dashboard?vista=cursos')}
                       style={{ padding: '12px 20px', fontSize: '13px', fontWeight: 700, borderRadius: '10px', backgroundColor: 'transparent', border: '1px solid var(--overlay-medium)', color: 'var(--text-main)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                     >
-                      <BookOpen size={14} color="#38bdf8" /> Ver Catálogo ({regularCourses.length})
+                      <BookOpen size={14} color="var(--primary-text)" /> Ver Catálogo ({regularCourses.length})
                     </button>
                   </div>
                 </div>
@@ -388,10 +389,10 @@ export const DashboardPage: React.FC = () => {
                   <div
                     className="glass-panel"
                     onClick={() => navigate('/beneficios')}
-                    style={{ padding: '22px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', cursor: 'pointer', border: '1px solid rgba(56, 189, 248, 0.25)', backgroundColor: 'var(--bg-card)' }}
+                    style={{ padding: '22px', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', cursor: 'pointer', border: '1px solid var(--primary-border)', backgroundColor: 'var(--bg-card)' }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                      <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8' }}>
+                      <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: 'var(--primary-tint)', border: '1px solid var(--primary-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-text)' }}>
                         <Tag size={20} />
                       </div>
                       <div>
@@ -399,7 +400,7 @@ export const DashboardPage: React.FC = () => {
                         <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>{activeBenefits.length} disponibles</div>
                       </div>
                     </div>
-                    <ArrowRight size={18} color="#38bdf8" />
+                    <ArrowRight size={18} color="var(--primary-text)" />
                   </div>
 
                   <div
@@ -437,7 +438,7 @@ export const DashboardPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/dashboard?vista=cursos')}
-                    style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.4)', backgroundColor: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid var(--primary-border)', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                   >
                     Ver todos los cursos <ArrowRight size={14} />
                   </button>
@@ -462,7 +463,7 @@ export const DashboardPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/beneficios')}
-                    style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.4)', backgroundColor: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid var(--primary-border)', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                   >
                     Ver todos los beneficios <ArrowRight size={14} />
                   </button>
@@ -482,12 +483,12 @@ export const DashboardPage: React.FC = () => {
                         <h4 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.35 }}>{benefit.title}</h4>
                         <p style={{ margin: '0 0 16px 0', fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.5 }}>{benefit.description}</p>
 
-                        <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '10px 12px', borderRadius: '10px', border: '1px dashed rgba(56, 189, 248, 0.45)', backgroundColor: 'rgba(56, 189, 248, 0.06)' }}>
-                          <span style={{ fontFamily: 'monospace', fontSize: '14px', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.06em' }}>{benefit.couponCode}</span>
+                        <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '10px 12px', borderRadius: '10px', border: '1px dashed var(--primary-border)', backgroundColor: 'var(--primary-tint)' }}>
+                          <span style={{ fontFamily: 'monospace', fontSize: '14px', fontWeight: 800, color: 'var(--primary-text)', letterSpacing: '0.06em' }}>{benefit.couponCode}</span>
                           <button
                             type="button"
                             onClick={() => handleCopyCoupon(benefit.id, benefit.couponCode)}
-                            style={{ padding: '6px 11px', borderRadius: '7px', border: 'none', backgroundColor: isCopied ? 'rgba(34, 197, 94, 0.22)' : 'rgba(56, 189, 248, 0.16)', color: isCopied ? '#4ade80' : '#38bdf8', fontSize: '11px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                            style={{ padding: '6px 11px', borderRadius: '7px', border: 'none', backgroundColor: isCopied ? 'rgba(34, 197, 94, 0.22)' : 'var(--primary-tint)', color: isCopied ? '#4ade80' : 'var(--primary-text)', fontSize: '11px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                           >
                             {isCopied ? <Check size={12} /> : <Copy size={12} />}
                             {isCopied ? '¡Copiado!' : 'Copiar'}
@@ -551,7 +552,7 @@ export const DashboardPage: React.FC = () => {
                               <Calendar size={13} color="#4ade80" /> {formatEventDateShort(ev.eventDate)}
                             </span>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '11px' }}>
-                              <Radio size={13} color="#38bdf8" /> {ev.location || 'En Vivo vía Zoom'}
+                              <Radio size={13} color="var(--accent)" /> {ev.location || 'En Vivo vía Zoom'}
                             </span>
                           </div>
 
@@ -590,7 +591,7 @@ export const DashboardPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openSafeExternalUrl(ev.eventLink)}
-                                  style={{ padding: '10px 13px', borderRadius: '10px', border: '1px solid rgba(56, 189, 248, 0.45)', backgroundColor: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                                  style={{ padding: '10px 13px', borderRadius: '10px', border: '1px solid var(--primary-border)', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                                 >
                                   <ExternalLink size={13} /> Sala
                                 </button>
@@ -610,8 +611,8 @@ export const DashboardPage: React.FC = () => {
                 style={{
                   padding: '26px 30px',
                   borderRadius: '18px',
-                  border: '1px solid rgba(56, 189, 248, 0.28)',
-                  background: 'linear-gradient(135deg, rgba(0, 78, 187, 0.14) 0%, var(--bg-card) 70%)',
+                  border: '1px solid var(--primary-border)',
+                  background: 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.14) 0%, var(--bg-card) 70%)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -620,11 +621,11 @@ export const DashboardPage: React.FC = () => {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '18px', maxWidth: '660px' }}>
-                  <div style={{ width: '52px', height: '52px', borderRadius: '14px', backgroundColor: 'rgba(56, 189, 248, 0.14)', border: '1px solid rgba(56, 189, 248, 0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8', flexShrink: 0 }}>
+                  <div style={{ width: '52px', height: '52px', borderRadius: '14px', backgroundColor: 'var(--primary-tint)', border: '1px solid var(--primary-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-text)', flexShrink: 0 }}>
                     <Keyboard size={24} />
                   </div>
                   <div>
-                    <div style={{ fontSize: '10px', fontWeight: 800, color: '#38bdf8', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '4px' }}>
+                    <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--primary-text)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: '4px' }}>
                       HERRAMIENTA COMPLEMENTARIA
                     </div>
                     <h4 style={{ margin: '0 0 4px 0', fontSize: '17px', fontWeight: 800, color: 'var(--text-main)' }}>

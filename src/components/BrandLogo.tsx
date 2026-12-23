@@ -29,7 +29,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 36, className }) =>
     height: size,
     borderRadius: '50%',
     backgroundColor: 'var(--brand-primary, var(--primary))',
-    color: '#ffffff',
+    color: 'var(--primary-foreground, #ffffff)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',

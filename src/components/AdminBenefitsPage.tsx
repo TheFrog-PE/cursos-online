@@ -165,7 +165,7 @@ export const AdminBenefitsPage: React.FC = () => {
         </div>
         <div className="glass-panel" style={{ padding: '18px 22px', borderRadius: '12px', border: '1px solid var(--overlay-light)' }}>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '6px' }}>Categorías Cubiertas</div>
-          <div style={{ fontSize: '26px', fontWeight: 800, color: '#38bdf8' }}>{new Set(benefits.map(b => b.category)).size}</div>
+          <div style={{ fontSize: '26px', fontWeight: 800, color: 'var(--primary-text)' }}>{new Set(benefits.map(b => b.category)).size}</div>
         </div>
       </div>
 
@@ -196,9 +196,9 @@ export const AdminBenefitsPage: React.FC = () => {
                     fontSize: '11px',
                     fontWeight: 700,
                     cursor: 'pointer',
-                    border: filterCat === cat ? '1px solid rgba(56, 189, 248, 0.55)' : '1px solid var(--border-color)',
-                    backgroundColor: filterCat === cat ? 'rgba(56, 189, 248, 0.15)' : 'transparent',
-                    color: filterCat === cat ? '#38bdf8' : 'var(--text-muted)',
+                    border: filterCat === cat ? '1px solid var(--primary-border)' : '1px solid var(--border-color)',
+                    backgroundColor: filterCat === cat ? 'var(--primary-tint)' : 'transparent',
+                    color: filterCat === cat ? 'var(--primary-text)' : 'var(--text-muted)',
                   }}
                 >
                   {cat}
@@ -252,8 +252,8 @@ export const AdminBenefitsPage: React.FC = () => {
                           fontWeight: 700,
                           padding: '3px 8px',
                           borderRadius: '999px',
-                          backgroundColor: isActive ? 'rgba(56, 189, 248, 0.14)' : 'rgba(245, 158, 11, 0.14)',
-                          color: isActive ? '#38bdf8' : '#f59e0b',
+                          backgroundColor: isActive ? 'var(--primary-tint)' : 'rgba(245, 158, 11, 0.14)',
+                          color: isActive ? 'var(--primary-text)' : '#f59e0b',
                         }}>
                           {b.status}
                         </span>
@@ -280,7 +280,7 @@ export const AdminBenefitsPage: React.FC = () => {
                           type="button"
                           onClick={() => handleEdit(b)}
                           title="Editar beneficio"
-                          style={{ padding: '5px', borderRadius: '6px', border: '1px solid var(--border-color)', backgroundColor: 'transparent', color: '#38bdf8', cursor: 'pointer', display: 'flex' }}
+                          style={{ padding: '5px', borderRadius: '6px', border: '1px solid var(--border-color)', backgroundColor: 'transparent', color: 'var(--primary-text)', cursor: 'pointer', display: 'flex' }}
                         >
                           <Edit2 size={13} />
                         </button>
@@ -333,9 +333,9 @@ export const AdminBenefitsPage: React.FC = () => {
                           justifyContent: 'space-between',
                           padding: '8px 11px',
                           borderRadius: '8px',
-                          border: isCopied ? '1px dashed rgba(74, 222, 128, 0.65)' : '1px dashed rgba(56, 189, 248, 0.5)',
-                          backgroundColor: isCopied ? 'rgba(34, 197, 94, 0.12)' : 'rgba(56, 189, 248, 0.08)',
-                          color: isCopied ? '#4ade80' : '#38bdf8',
+                          border: isCopied ? '1px dashed rgba(74, 222, 128, 0.65)' : '1px dashed var(--primary-border)',
+                          backgroundColor: isCopied ? 'rgba(34, 197, 94, 0.12)' : 'var(--primary-tint)',
+                          color: isCopied ? '#4ade80' : 'var(--primary-text)',
                           fontFamily: 'monospace',
                           fontSize: '12.5px',
                           fontWeight: 800,
@@ -371,7 +371,7 @@ export const AdminBenefitsPage: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-            <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: 'rgba(56, 189, 248, 0.15)', border: '1px solid rgba(56, 189, 248, 0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#38bdf8' }}>
+            <div style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: 'var(--primary-tint)', border: '1px solid var(--primary-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-text)' }}>
               {isEditing ? <Edit2 size={15} /> : <Plus size={16} />}
             </div>
             <div>

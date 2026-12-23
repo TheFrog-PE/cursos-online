@@ -1,0 +1,175 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, screen, waitFor, act } from '@testing-library/react';
+import { AuthProvider, useAuth } from '../AuthContext';
+import { hashPasswordSha256 } from '../../utils/security';
+
+function AuthHarness({
+  onResult,
+  onError,
+}: {
+  onResult?: (msg: string) => void;
+  onError?: (err: string) => void;
+}) {
+  const { user, isLoading, login, logout } = useAuth();
+  return (
+    <div>
+      <span data-testid="loading">{String(isLoading)}</span>
+      <span data-testid="user-email">{user?.email ?? 'none'}</span>
+      <span data-testid="user-role">{user?.role ?? 'none'}</span>
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            const u = await login('usuario@ipc.edu.pe', '123456');
+            onResult?.(u.email);
+          } catch (e: unknown) {
+            onError?.((e as Error).message);
+          }
+        }}
+      >
+        Login IPC
+      </button>
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            await login('usuario@ipc.edu.pe', 'wrongpass');
+          } catch (e: unknown) {
+            onError?.((e as Error).message);
+          }
+        }}
+      >
+        Login IPC Wrong
+      </button>
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            await login('user@gmail.com', '123456');
+          } catch (e: unknown) {
+            onError?.((e as Error).message);
+          }
+        }}
+      >
+        Login Gmail
+      </button>
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            const u = await login('  USER@IPC.EDU.PE  ', 'secret99');
+            onResult?.(u.email);
+          } catch (e: unknown) {
+            onError?.((e as Error).message);
+          }
+        }}
+      >
+        Login Local Case
+      </button>
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            await login('@ipc.edu.pe', '123456');
+          } catch (e: unknown) {
+            onError?.((e as Error).message);
+          }
+        }}
+      >
+        Login Malformed
+      </button>
+      <button type="button" onClick={() => logout()}>
+        Logout
+      </button>
+    </div>
+  );
+}
+
+describe('AuthContext', () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    localStorage.clear();
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'Offline test stub' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it('authenticates @ipc.edu.pe demo user and rejects wrong password, non-enabled email, and malformed email', async () => {
+    const errors: string[] = [];
+    render(
+      <AuthProvider>
+        <AuthHarness onError={(msg) => errors.push(msg)} />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('loading')).toHaveTextContent('false');
+    });
+
+    await act(async () => {
+      screen.getByText('Login IPC').click();
+    });
+    expect(screen.getByTestId('user-email')).toHaveTextContent('usuario@ipc.edu.pe');
+    expect(screen.getByTestId('user-role')).toHaveTextContent('STUDENT');
+
+    await act(async () => {
+      screen.getByText('Logout').click();
+    });
+    expect(screen.getByTestId('user-email')).toHaveTextContent('none');
+
+    await act(async () => {
+      screen.getByText('Login IPC Wrong').click();
+    });
+    await act(async () => {
+      screen.getByText('Login Gmail').click();
+    });
+    await act(async () => {
+      screen.getByText('Login Malformed').click();
+    });
+
+    expect(errors).toHaveLength(3);
+    expect(errors.every((e) => /correo o contraseña incorrectos/i.test(e))).toBe(true);
+    expect(localStorage.getItem('user_session')).toBeNull();
+  });
+
+  it('normalizes whitespace and uppercase for locally registered @ipc.edu.pe accounts', async () => {
+    const passwordHash = await hashPasswordSha256('secret99');
+    localStorage.setItem(
+      'ipc_local_users',
+      JSON.stringify([
+        {
+          id: 'local-1',
+          name: 'Usuario Local IPC',
+          email: 'user@ipc.edu.pe',
+          role: 'STUDENT',
+          passwordHash,
+        },
+      ]),
+    );
+
+    render(
+      <AuthProvider>
+        <AuthHarness />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('loading')).toHaveTextContent('false');
+    });
+
+    await act(async () => {
+      screen.getByText('Login Local Case').click();
+    });
+
+    expect(screen.getByTestId('user-email')).toHaveTextContent('user@ipc.edu.pe');
+  });
+});

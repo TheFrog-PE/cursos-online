@@ -85,15 +85,15 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
       gap: '12px', 
       padding: '11px 15px', 
       borderRadius: '8px', 
-      backgroundColor: isActive ? 'rgba(0, 78, 187, 0.15)' : 'transparent', 
-      color: isActive ? '#fff' : 'var(--text-muted)', 
+      backgroundColor: isActive ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', 
+      color: isActive ? 'var(--text-main)' : 'var(--text-muted)', 
       textDecoration: 'none', 
       fontSize: '13px', 
       fontWeight: isActive ? 700 : 500, 
       transition: 'all 0.25s ease',
       cursor: 'pointer',
       border: isActive ? '1px solid var(--primary)' : '1px solid transparent',
-      boxShadow: isActive ? '0 0 15px rgba(0, 78, 187, 0.25)' : 'none'
+      boxShadow: isActive ? '0 0 15px rgba(var(--primary-rgb), 0.25)' : 'none'
     };
   };
 
@@ -117,7 +117,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             </div>
             
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '1px solid var(--overlay-light)', marginBottom: '24px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'var(--primary)', border: '1px solid rgba(0, 78, 187, 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', fontWeight: 700, fontSize: '14px' }}>{user?.name ? user.name.slice(0, 2).toUpperCase() : 'US'}</div>
+              <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'var(--primary)', border: '1px solid rgba(var(--primary-rgb), 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '14px' }}>{user?.name ? user.name.slice(0, 2).toUpperCase() : 'US'}</div>
               <div>
                 <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>{user?.name ?? 'Estudiante'}</div>
                 <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -127,22 +127,22 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <button onClick={() => { go('/dashboard'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/dashboard') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+              <button onClick={() => { go('/dashboard'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/dashboard') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <Home size={16} /> Inicio
               </button>
-              <button onClick={() => { go('/dashboard?vista=cursos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard?vista=cursos') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/dashboard?vista=cursos') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+              <button onClick={() => { go('/dashboard?vista=cursos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard?vista=cursos') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/dashboard?vista=cursos') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><BookOpen size={16} /> Cursos</span>
-                {coursesCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontWeight: 700 }}>{coursesCount}</span>}
+                {coursesCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontWeight: 700 }}>{coursesCount}</span>}
               </button>
-              <button onClick={() => { go('/eventos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/eventos') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/eventos') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+              <button onClick={() => { go('/eventos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/eventos') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/eventos') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><Calendar size={16} /> Calendario Eventos</span>
                 {eventsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(34, 197, 94, 0.15)', color: '#4ade80', fontWeight: 700 }}>{eventsCount}</span>}
               </button>
-              <button onClick={() => { go('/beneficios'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/beneficios') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/beneficios') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+              <button onClick={() => { go('/beneficios'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/beneficios') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/beneficios') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><Tag size={16} /> Beneficios y Cupones</span>
-                {activeBenefitsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontWeight: 700 }}>{activeBenefitsCount}</span>}
+                {activeBenefitsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontWeight: 700 }}>{activeBenefitsCount}</span>}
               </button>
-              <button onClick={() => { go('/mecanografia'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/mecanografia') ? 'rgba(0, 78, 187, 0.15)' : 'transparent', color: isPathActive('/mecanografia') ? '#fff' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+              <button onClick={() => { go('/mecanografia'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/mecanografia') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/mecanografia') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <Keyboard size={16} /> Mecanografía
               </button>
               <button onClick={() => { go('/perfil'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: 'transparent', color: 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
@@ -245,9 +245,9 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 isActive: isPathActive('/dashboard?vista=cursos'),
                 onSelectGeneral: () => go('/dashboard?vista=cursos'),
                 navStyle: getNavStyle('/dashboard?vista=cursos'),
-                accentColor: '#38bdf8',
-                badgeBg: 'rgba(56, 189, 248, 0.15)',
-                badgeBorder: 'rgba(56, 189, 248, 0.35)',
+                accentColor: 'var(--primary-text)',
+                badgeBg: 'var(--primary-tint)',
+                badgeBorder: 'var(--primary-border)',
                 emptyLabel: 'Sin cursos publicados',
                 items: publishedCourses.map(item => {
                   const targetRoute = resolveCoursePath(item);
@@ -294,7 +294,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             </span>
             {activeBenefitsCount > 0 && (
               <span style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
+                <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', border: '1px solid var(--primary-border)' }}>
                   {activeBenefitsCount}
                 </span>
                 <span style={{ width: '22px', height: '22px', flexShrink: 0 }} aria-hidden="true" />
@@ -320,18 +320,18 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 width: '100%',
                 display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
                 padding: '16px', borderRadius: '12px',
-                background: 'linear-gradient(135deg, rgba(0, 78, 187, 0.18) 0%, rgba(0, 40, 110, 0.28) 100%)',
-                border: '1px solid rgba(0, 78, 187, 0.35)',
-                boxShadow: '0 4px 16px rgba(0, 78, 187, 0.12), inset 0 1px 0 rgba(255,255,255,0.04)',
+                background: 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.18) 0%, rgba(var(--primary-rgb), 0.28) 100%)',
+                border: '1px solid rgba(var(--primary-rgb), 0.35)',
+                boxShadow: '0 4px 16px rgba(var(--primary-rgb), 0.12), inset 0 1px 0 rgba(255,255,255,0.04)',
                 cursor: 'pointer', transition: 'all 0.25s ease', textAlign: 'left'
               }}
               onMouseEnter={e => {
-                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 78, 187, 0.28) 0%, rgba(0, 40, 110, 0.40) 100%)';
-                e.currentTarget.style.borderColor = 'rgba(0, 78, 187, 0.6)';
+                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.28) 0%, rgba(var(--primary-rgb), 0.40) 100%)';
+                e.currentTarget.style.borderColor = 'rgba(var(--primary-rgb), 0.6)';
               }}
               onMouseLeave={e => {
-                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 78, 187, 0.18) 0%, rgba(0, 40, 110, 0.28) 100%)';
-                e.currentTarget.style.borderColor = 'rgba(0, 78, 187, 0.35)';
+                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.18) 0%, rgba(var(--primary-rgb), 0.28) 100%)';
+                e.currentTarget.style.borderColor = 'rgba(var(--primary-rgb), 0.35)';
               }}
             >
               <div style={{ fontSize: '10px', color: 'var(--accent)', fontWeight: 800, letterSpacing: '0.1em', marginBottom: '4px' }}>MEJORA TU</div>

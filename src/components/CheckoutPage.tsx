@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Copy, ArrowRight, X, CreditCard, Landmark, UploadCloud, CheckCircle2, Clock, Banknote } from 'lucide-react';
 import { StudentFooter } from './StudentFooter';
+import { BrandName } from './BrandName';
 import { paymentService } from '../services/api';
 
 interface CheckoutPageProps {
@@ -58,7 +59,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToHome, is
 
       const formData = new FormData();
       formData.append('amount', String(parsedAmount));
-      formData.append('courseTitle', courseTitle || 'Curso IPC');
+      formData.append('courseTitle', courseTitle || 'Curso');
       formData.append('file', voucherFile);
 
       await paymentService.uploadPayment(formData);
@@ -197,7 +198,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToHome, is
             letterSpacing: '-0.02em',
             cursor: 'pointer'
           }} onClick={onNavigateToHome}>
-            INSTITUTO PERUANO DE COMPLIANCE
+            <BrandName style={{ textTransform: 'uppercase' }} />
           </div>
           
           <div style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
@@ -246,13 +247,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToHome, is
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 8px 32px rgba(0, 78, 187, 0.2)'
+                boxShadow: '0 8px 32px rgba(var(--primary-rgb), 0.2)'
               }}>
-                <ShieldCheck color="#000" size={40} />
+                <ShieldCheck color="var(--primary-foreground, #ffffff)" size={40} />
               </div>
               <div>
                  <h1 style={{ color: 'var(--text-main)', fontSize: '24px', margin: '0 0 12px 0', fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.2 }}>
-                  {courseTitle ? courseTitle.toUpperCase() : 'CURSO IPC'}
+                  {courseTitle ? courseTitle.toUpperCase() : 'CURSO'}
                 </h1>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <span style={{ backgroundColor: 'var(--bg-card)', padding: '6px 12px', borderRadius: '4px', fontSize: '10px', color: 'var(--text-dim)', fontWeight: 600, letterSpacing: '0.05em' }}>CÓDIGO DE DESCUENTO</span>
@@ -470,7 +471,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ onNavigateToHome, is
                       alignItems: 'center',
                       gap: '8px',
                       padding: '10px 20px',
-                      backgroundColor: 'rgba(0, 78, 187, 0.1)',
+                      backgroundColor: 'rgba(var(--primary-rgb), 0.1)',
                       border: '1px solid var(--primary)',
                       borderRadius: '8px',
                       color: 'var(--primary)',

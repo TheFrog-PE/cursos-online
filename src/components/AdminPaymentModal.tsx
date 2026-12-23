@@ -160,7 +160,7 @@ export const AdminPaymentModal: React.FC<AdminPaymentModalProps> = ({ payment, o
               <div style={{ backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '20px' }}>
                 <div style={{ marginBottom: '20px' }}>
                   <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>{payment.course}</div>
-                  <span style={{ fontSize: '10px', color: 'var(--primary)', backgroundColor: 'rgba(0, 78, 187, 0.15)', padding: '4px 8px', borderRadius: '4px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <span style={{ fontSize: '10px', color: 'var(--primary)', backgroundColor: 'rgba(var(--primary-rgb), 0.15)', padding: '4px 8px', borderRadius: '4px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <ShieldCheck size={10} /> Programa Élite
                   </span>
                 </div>
@@ -187,7 +187,7 @@ export const AdminPaymentModal: React.FC<AdminPaymentModalProps> = ({ payment, o
             </section>
 
             {/* Warning Note */}
-            <div style={{ backgroundColor: 'rgba(0, 78, 187, 0.08)', border: '1px solid rgba(0, 78, 187, 0.2)', borderRadius: '12px', padding: '16px' }}>
+            <div style={{ backgroundColor: 'rgba(var(--primary-rgb), 0.08)', border: '1px solid rgba(var(--primary-rgb), 0.2)', borderRadius: '12px', padding: '16px' }}>
               <p style={{ margin: 0, fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.5, fontWeight: 500 }}>
                 <strong style={{ color: 'var(--primary)' }}>Nota del Sistema:</strong> El usuario ha subido el comprobante hace 14 minutos. Por favor, verifique el número de operación con el portal bancario antes de activar.
               </p>

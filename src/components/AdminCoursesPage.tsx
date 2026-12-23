@@ -72,7 +72,7 @@ function CoursePreviewModal({ course, onClose }: CoursePreviewModalProps) {
           </button>
           
           <div style={{ position: 'absolute', bottom: 20, left: 32, right: 32 }}>
-            <span style={{ fontSize: '10px', fontWeight: 700, backgroundColor: 'var(--primary)', color: '#fff', padding: '4px 10px', borderRadius: 20, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '10px', fontWeight: 700, backgroundColor: 'var(--primary)', color: 'var(--primary-foreground, #ffffff)', padding: '4px 10px', borderRadius: 20, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
               {course.category}
             </span>
             <h2 style={{ fontSize: '28px', fontWeight: 800, margin: '12px 0 6px 0', fontFamily: 'var(--font-title)', color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '-0.01em' }}>
@@ -413,7 +413,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
       <div className="kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px', marginBottom: '40px' }}>
         {[
           { label: isEventSection ? 'Eventos Publicados' : 'Cursos Publicados', value: sectionItems.filter(c => c.status === 'Publicado').length, color: '#22c55e' },
-          { label: 'En Borrador', value: sectionItems.filter(c => c.status !== 'Publicado').length, color: '#38bdf8' },
+          { label: 'En Borrador', value: sectionItems.filter(c => c.status !== 'Publicado').length, color: 'var(--primary-text)' },
           { label: isEventSection ? 'Total Inscritos' : 'Total Alumnos', value: sectionItems.reduce((s, c) => s + c.students, 0).toLocaleString(), color: 'var(--primary)' },
           { label: 'Calificación Prom.', value: (sectionItems.filter(c=>c.rating>0).reduce((s,c)=>s+c.rating,0)/sectionItems.filter(c=>c.rating>0).length||0).toFixed(1)+'★', color: '#f59e0b' },
         ].map((stat, i) => (
@@ -467,7 +467,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
             onFocus={e => {
               e.target.style.borderColor = 'var(--primary)';
               e.target.style.backgroundColor = 'var(--overlay-light)';
-              e.target.style.boxShadow = '0 0 0 2px rgba(0, 78, 187, 0.25)';
+              e.target.style.boxShadow = '0 0 0 2px rgba(var(--primary-rgb), 0.25)';
             }}
             onBlur={e => {
               e.target.style.borderColor = 'var(--overlay-light)';
@@ -492,7 +492,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
               border: 'none',
               borderRadius: '6px',
               padding: '6px 10px',
-              color: viewMode === 'list' ? '#ffffff' : 'var(--text-muted)',
+              color: viewMode === 'list' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -510,7 +510,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
               border: 'none',
               borderRadius: '6px',
               padding: '6px 10px',
-              color: viewMode === 'grid' ? '#ffffff' : 'var(--text-muted)',
+              color: viewMode === 'grid' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -603,7 +603,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                             <button 
                               onClick={() => handleRestore(course.id)} 
                               className="btn-primary" 
-                              style={{ padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', backgroundColor: 'var(--primary)', color: '#fff', border: 'none' }}
+                              style={{ padding: '6px 12px', borderRadius: '6px', fontSize: '11px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', backgroundColor: 'var(--primary)', color: 'var(--primary-foreground, #ffffff)', border: 'none' }}
                             >
                               Restaurar
                             </button>
@@ -681,7 +681,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                     {/* Course info */}
                     <td style={{ padding: '16px 20px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'rgba(0, 78, 187, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'rgba(var(--primary-rgb), 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                           {(() => {
                             if (course.icon === 'GraduationCap') return <GraduationCap size={16} color="var(--primary)" />;
                             if (course.icon === 'TrendingUp') return <TrendingUp size={16} color="var(--primary)" />;
@@ -720,10 +720,10 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                                 letterSpacing: '0.07em',
                                 padding: '3px 8px',
                                 borderRadius: '6px',
-                                backgroundColor: 'rgba(56, 189, 248, 0.15)',
-                                color: '#38bdf8',
-                                border: '1px solid rgba(56, 189, 248, 0.55)',
-                                boxShadow: '0 0 10px rgba(56, 189, 248, 0.15)',
+                                backgroundColor: 'var(--primary-tint)',
+                                color: 'var(--primary-text)',
+                                border: '1px solid var(--primary-border)',
+                                boxShadow: '0 0 10px var(--primary-glow)',
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '4px',
@@ -854,7 +854,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
             return (
               <div key={course.id} className="glass-panel" style={{ borderRadius: '16px', padding: '24px', border: '1px solid var(--overlay-light)', position: 'relative' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: 'rgba(0, 78, 187, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: 'rgba(var(--primary-rgb), 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     {(() => {
                       if (course.icon === 'GraduationCap') return <GraduationCap size={20} color="var(--primary)" />;
                       if (course.icon === 'TrendingUp') return <TrendingUp size={20} color="var(--primary)" />;
@@ -929,10 +929,10 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                     fontSize: '9.5px',
                     fontWeight: 800,
                     letterSpacing: '0.07em',
-                    backgroundColor: 'rgba(56, 189, 248, 0.15)',
-                    color: '#38bdf8',
-                    border: '1px solid rgba(56, 189, 248, 0.55)',
-                    boxShadow: '0 0 10px rgba(56, 189, 248, 0.15)',
+                    backgroundColor: 'var(--primary-tint)',
+                    color: 'var(--primary-text)',
+                    border: '1px solid var(--primary-border)',
+                    boxShadow: '0 0 10px var(--primary-glow)',
                     marginBottom: '10px',
                     width: 'fit-content'
                   }}>
@@ -982,9 +982,9 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                         gap: '5px',
                         padding: '5px 10px',
                         borderRadius: '7px',
-                        border: attendeesEventId === course.id ? '1px solid rgba(74, 222, 128, 0.6)' : '1px solid rgba(56, 189, 248, 0.35)',
-                        backgroundColor: attendeesEventId === course.id ? 'rgba(34, 197, 94, 0.16)' : 'rgba(56, 189, 248, 0.1)',
-                        color: attendeesEventId === course.id ? '#4ade80' : '#38bdf8',
+                        border: attendeesEventId === course.id ? '1px solid rgba(74, 222, 128, 0.6)' : '1px solid var(--primary-border)',
+                        backgroundColor: attendeesEventId === course.id ? 'rgba(34, 197, 94, 0.16)' : 'var(--primary-tint)',
+                        color: attendeesEventId === course.id ? '#4ade80' : 'var(--primary-text)',
                         fontSize: '11px',
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -1120,7 +1120,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                   style={{
                     padding: '10px',
                     borderRadius: '8px',
-                    border: form.itemType === 'course' ? '1px solid rgba(56, 189, 248, 0.6)' : '1px solid transparent',
+                    border: form.itemType === 'course' ? '1px solid var(--primary-border)' : '1px solid transparent',
                     cursor: 'pointer',
                     fontSize: '12px',
                     fontWeight: 700,
@@ -1128,9 +1128,9 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '6px',
-                    backgroundColor: form.itemType === 'course' ? 'rgba(56, 189, 248, 0.18)' : 'transparent',
-                    color: form.itemType === 'course' ? '#38bdf8' : 'var(--text-muted)',
-                    boxShadow: form.itemType === 'course' ? '0 0 12px rgba(56, 189, 248, 0.2)' : 'none',
+                    backgroundColor: form.itemType === 'course' ? 'var(--primary-tint)' : 'transparent',
+                    color: form.itemType === 'course' ? 'var(--primary-text)' : 'var(--text-muted)',
+                    boxShadow: form.itemType === 'course' ? '0 0 12px var(--primary-glow)' : 'none',
                     transition: 'all 0.15s ease'
                   }}
                 >

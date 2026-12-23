@@ -400,7 +400,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '8px',
-                  boxShadow: '0 8px 24px rgba(0, 78, 187, 0.3)',
+                  boxShadow: '0 8px 24px rgba(var(--primary-rgb), 0.3)',
                   cursor: 'pointer'
                 }}
               >
@@ -563,7 +563,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
                         justifyContent: 'center' 
                       }}>
                         {!(introMod?.mediaType === 'image' && introMod?.imageUrl) && (
-                          <button style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 78, 187, 0.4)' }}>
+                          <button style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(var(--primary-rgb), 0.4)' }}>
                             <Play size={24} fill="currentColor" />
                           </button>
                         )}
@@ -589,7 +589,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
                   justifyContent: 'center', 
                   position: 'relative' 
                 }}>
-                  <button style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 78, 187, 0.4)' }}>
+                  <button style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(var(--primary-rgb), 0.4)' }}>
                     <Play size={20} fill="currentColor" />
                   </button>
                 </div>
@@ -659,7 +659,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
 
                     return activeTopics.map((topic: any, i: number) => (
                       <div key={i} style={{ padding: '24px', borderRadius: '12px', border: '1px solid var(--overlay-light)', backgroundColor: 'var(--overlay-light)' }}>
-                        <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(0, 78, 187, 0.15)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px' }}>
+                        <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'rgba(var(--primary-rgb), 0.15)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px' }}>
                           {topic.icon ? getIcon(topic.icon) : (i < 6 ? getIcon(['ShieldAlert', 'BookOpen', 'Activity', 'FileText', 'MonitorPlay', 'CheckCircle2'][i]) : <BookOpen size={20} />)}
                         </div>
                         <h4 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 12px 0' }}>{topic.title}</h4>
@@ -685,7 +685,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
                     <div className="glass-panel" style={{ borderRadius: '24px', overflow: 'hidden' }}>
                       <div style={{ width: '100%', height: '180px', backgroundColor: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
                         <div className="img-placeholder" style={{ width: '100%', height: '100%' }}></div>
-                        <button style={{ position: 'absolute', width: '48px', height: '48px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-main)' }}>
+                        <button style={{ position: 'absolute', width: '48px', height: '48px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)' }}>
                           <Play size={20} fill="currentColor" />
                         </button>
                       </div>
@@ -788,7 +788,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
                   <div className="glass-panel" style={{ borderRadius: '24px', overflow: 'hidden' }}>
                     <div style={{ width: '100%', height: '200px', backgroundColor: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
                       <div className="img-placeholder" style={{ width: '100%', height: '100%' }}></div>
-                      <button style={{ position: 'absolute', width: '48px', height: '48px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-main)' }}>
+                      <button style={{ position: 'absolute', width: '48px', height: '48px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)' }}>
                         <Play size={20} fill="currentColor" />
                       </button>
                     </div>
@@ -887,7 +887,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
               )}
               <div className="player-header">
                 <div className="player-header-title-wrap">
-                  <span style={{ backgroundColor: 'rgba(0, 78, 187, 0.15)', color: 'var(--primary)', padding: '6px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 800, letterSpacing: '0.1em' }}>LIVE</span>
+                  <span style={{ backgroundColor: 'rgba(var(--primary-rgb), 0.15)', color: 'var(--primary)', padding: '6px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: 800, letterSpacing: '0.1em' }}>LIVE</span>
                   <h2 className="player-header-title">
                     Lección Actual: {currentModuleIdx + 1}.{currentLessonIdx + 1} {currentLesson?.title || "Lección"}
                   </h2>
@@ -935,7 +935,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
                                 backgroundPosition: 'center',
                               }}
                             />
-                            <button style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--bg-main)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 78, 187, 0.4)' }}>
+                            <button style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(var(--primary-rgb), 0.4)' }}>
                               <Play size={24} fill="currentColor" />
                             </button>
                             <div style={{ position: 'absolute', bottom: '16px', left: '24px', right: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1104,8 +1104,8 @@ export const EspecialistaCompliancePage: React.FC = () => {
                             justifyContent: 'space-between', 
                             alignItems: 'center', 
                             color: isCurrent ? 'var(--text-main)' : isLocked ? 'var(--text-dim)' : 'var(--text-muted)', 
-                            backgroundColor: isCurrent ? 'rgba(0, 78, 187, 0.1)' : 'transparent', 
-                            border: isCurrent ? '1px solid rgba(0, 78, 187, 0.2)' : '1px solid transparent', 
+                            backgroundColor: isCurrent ? 'rgba(var(--primary-rgb), 0.1)' : 'transparent', 
+                            border: isCurrent ? '1px solid rgba(var(--primary-rgb), 0.2)' : '1px solid transparent', 
                             cursor: isLocked ? 'not-allowed' : 'pointer',
                             opacity: isLocked ? 0.5 : 1
                           }}
@@ -1168,7 +1168,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
                             justifyContent: 'space-between', 
                             alignItems: 'center', 
                             cursor: 'pointer', 
-                            backgroundColor: isCurrentMod ? 'rgba(0, 78, 187, 0.05)' : 'var(--overlay-light)',
+                            backgroundColor: isCurrentMod ? 'rgba(var(--primary-rgb), 0.05)' : 'var(--overlay-light)',
                             borderLeft: isCurrentMod ? '4px solid var(--primary)' : 'none'
                           }}
                         >
@@ -1223,7 +1223,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
                                       justifyContent: 'space-between', 
                                       alignItems: 'center', 
                                       cursor: isLocked ? 'not-allowed' : 'pointer', 
-                                      backgroundColor: isSel ? 'rgba(0, 78, 187, 0.1)' : 'transparent',
+                                      backgroundColor: isSel ? 'rgba(var(--primary-rgb), 0.1)' : 'transparent',
                                       color: isSel ? 'var(--primary)' : isLocked ? 'var(--text-dim)' : 'var(--text-muted)',
                                       opacity: isLocked ? 0.5 : 1
                                     }}
@@ -1268,7 +1268,7 @@ export const EspecialistaCompliancePage: React.FC = () => {
               <div style={{ marginBottom: '80px' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: '16px', marginBottom: '32px' }}>
                   <h3 style={{ fontSize: '24px', fontWeight: 800, margin: 0, fontFamily: 'var(--font-title)' }}>Opiniones de alumnos</h3>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--bg-main)', backgroundColor: 'var(--primary)', padding: '2px 8px', borderRadius: '4px', fontWeight: 800, fontSize: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--primary-foreground, #ffffff)', backgroundColor: 'var(--primary)', padding: '2px 8px', borderRadius: '4px', fontWeight: 800, fontSize: '12px' }}>
                     4.9 <Star size={12} fill="currentColor" />
                   </div>
                 </div>
