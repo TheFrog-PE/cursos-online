@@ -19,6 +19,8 @@ const BRAND_LOGO_KEY = 'ipc_brand_logo';
 const BRAND_PRIMARY_COLOR_KEY = 'ipc_brand_primary_color';
 const BRAND_CONFIGURED_KEY = 'ipc_brand_configured';
 const BRAND_CATEGORY_KEY = 'ipc_brand_category';
+const BRAND_BG_COLOR_KEY = 'ipc_brand_bg_color';
+const BRAND_SURFACE_COLOR_KEY = 'ipc_brand_surface_color';
 
 export const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
@@ -41,6 +43,10 @@ export interface BrandSettings {
   isConfigured: boolean;
   /** Categoría institucional seleccionada durante la configuración o bienvenida. */
   category: BrandCategory | null;
+  /** Color personalizado de fondo principal (`--bg-main`), opcional. */
+  backgroundColor?: string | null;
+  /** Color personalizado de tarjetas/overlays (`--bg-card` / `--overlay-light`), opcional. */
+  surfaceColor?: string | null;
 }
 
 export const BLANK_BRAND: BrandSettings = {
@@ -49,6 +55,8 @@ export const BLANK_BRAND: BrandSettings = {
   primaryColor: '#52525B',
   isConfigured: false,
   category: null,
+  backgroundColor: null,
+  surfaceColor: null,
 };
 
 export const DEFAULT_BRAND: BrandSettings = BLANK_BRAND;
@@ -59,6 +67,8 @@ export const IPC_PRESET: BrandSettings = {
   primaryColor: '#004EBB',
   isConfigured: true,
   category: 'empresas',
+  backgroundColor: null,
+  surfaceColor: null,
 };
 
 export const EDUCATIONAL_PRESET: BrandSettings = {
@@ -67,6 +77,8 @@ export const EDUCATIONAL_PRESET: BrandSettings = {
   primaryColor: '#0369A1',
   isConfigured: true,
   category: 'educativas',
+  backgroundColor: null,
+  surfaceColor: null,
 };
 
 export const PERSONAL_PRESET: BrandSettings = {
@@ -75,6 +87,8 @@ export const PERSONAL_PRESET: BrandSettings = {
   primaryColor: '#059669',
   isConfigured: true,
   category: 'personal',
+  backgroundColor: null,
+  surfaceColor: null,
 };
 
 export const BRAND_PRESETS: Record<BrandCategory, BrandSettings> = {
@@ -161,6 +175,8 @@ export const brandingService = {
     const rawName = readStorageString(BRAND_NAME_KEY);
     const rawLogo = readStorageString(BRAND_LOGO_KEY);
     const rawColor = readStorageString(BRAND_PRIMARY_COLOR_KEY);
+    const rawBg = readStorageString(BRAND_BG_COLOR_KEY);
+    const rawSurface = readStorageString(BRAND_SURFACE_COLOR_KEY);
 
     return {
       name: rawName && rawName.trim() ? rawName.trim() : BLANK_BRAND.name,
@@ -169,6 +185,8 @@ export const brandingService = {
         (rawColor ? normalizeHexColor(rawColor) : null) ?? BLANK_BRAND.primaryColor,
       isConfigured: true,
       category: readCategory(),
+      backgroundColor: rawBg ? normalizeHexColor(rawBg) : null,
+      surfaceColor: rawSurface ? normalizeHexColor(rawSurface) : null,
     };
   },
 
@@ -211,10 +229,40 @@ export const brandingService = {
       }
     }
 
+    let nextBgColor = current.backgroundColor ?? null;
+    let hasBgUpdate = false;
+    if ('backgroundColor' in partial && partial.backgroundColor !== undefined) {
+      if (partial.backgroundColor === null || partial.backgroundColor === '') {
+        nextBgColor = null;
+        hasBgUpdate = true;
+      } else {
+        const normalizedBg = normalizeHexColor(partial.backgroundColor);
+        if (normalizedBg) {
+          nextBgColor = normalizedBg;
+          hasBgUpdate = true;
+        }
+      }
+    }
+
+    let nextSurfaceColor = current.surfaceColor ?? null;
+    let hasSurfaceUpdate = false;
+    if ('surfaceColor' in partial && partial.surfaceColor !== undefined) {
+      if (partial.surfaceColor === null || partial.surfaceColor === '') {
+        nextSurfaceColor = null;
+        hasSurfaceUpdate = true;
+      } else {
+        const normalizedSurface = normalizeHexColor(partial.surfaceColor);
+        if (normalizedSurface) {
+          nextSurfaceColor = normalizedSurface;
+          hasSurfaceUpdate = true;
+        }
+      }
+    }
+
     let nextConfigured = current.isConfigured;
     if (partial.isConfigured !== undefined) {
       nextConfigured = Boolean(partial.isConfigured);
-    } else if (hasNameUpdate || hasLogoUpdate || hasValidColorUpdate || hasCategoryUpdate) {
+    } else if (hasNameUpdate || hasLogoUpdate || hasValidColorUpdate || hasCategoryUpdate || hasBgUpdate || hasSurfaceUpdate) {
       nextConfigured = true;
     }
 
@@ -224,6 +272,8 @@ export const brandingService = {
       primaryColor: nextPrimaryColor,
       isConfigured: nextConfigured,
       category: nextCategory,
+      backgroundColor: nextBgColor,
+      surfaceColor: nextSurfaceColor,
     };
 
     const hasAnyWrite =
@@ -231,6 +281,8 @@ export const brandingService = {
       hasLogoUpdate ||
       hasValidColorUpdate ||
       hasCategoryUpdate ||
+      hasBgUpdate ||
+      hasSurfaceUpdate ||
       partial.isConfigured !== undefined;
 
     if (!hasAnyWrite) {
@@ -242,6 +294,8 @@ export const brandingService = {
     writeStorageItem(BRAND_PRIMARY_COLOR_KEY, JSON.stringify(next.primaryColor));
     writeStorageItem(BRAND_CONFIGURED_KEY, next.isConfigured ? 'true' : 'false');
     writeStorageItem(BRAND_CATEGORY_KEY, JSON.stringify(next.category));
+    writeStorageItem(BRAND_BG_COLOR_KEY, JSON.stringify(next.backgroundColor ?? null));
+    writeStorageItem(BRAND_SURFACE_COLOR_KEY, JSON.stringify(next.surfaceColor ?? null));
     notifyBrandChange();
 
     return next;

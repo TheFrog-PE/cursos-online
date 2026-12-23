@@ -66,13 +66,40 @@ function syncDocumentTitle(next: BrandSettings): void {
   }
 }
 
+function syncSurfaceTokens(next: BrandSettings): void {
+  try {
+    const root = document.documentElement.style;
+    const bg = next.backgroundColor ? normalizeHexColor(next.backgroundColor) : null;
+    if (bg) {
+      root.setProperty('--bg-main', bg);
+    } else {
+      root.removeProperty('--bg-main');
+    }
+
+    const surface = next.surfaceColor ? normalizeHexColor(next.surfaceColor) : null;
+    if (surface) {
+      root.setProperty('--bg-card', surface);
+      root.setProperty('--bg-card-alt', surface);
+      root.setProperty('--overlay-light', surface);
+    } else {
+      root.removeProperty('--bg-card');
+      root.removeProperty('--bg-card-alt');
+      root.removeProperty('--overlay-light');
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function isSameBrand(a: BrandSettings, b: BrandSettings): boolean {
   return (
     a.name === b.name &&
     a.logoUrl === b.logoUrl &&
     a.primaryColor === b.primaryColor &&
     a.isConfigured === b.isConfigured &&
-    a.category === b.category
+    a.category === b.category &&
+    (a.backgroundColor ?? null) === (b.backgroundColor ?? null) &&
+    (a.surfaceColor ?? null) === (b.surfaceColor ?? null)
   );
 }
 
@@ -103,6 +130,7 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       brandRef.current = next;
       setBrandState((prev) => (isSameBrand(prev, next) ? prev : next));
       applyPrimaryColor(next.primaryColor);
+      syncSurfaceTokens(next);
       syncConfiguredAttribute(next.isConfigured);
       syncDocumentTitle(next);
     },
@@ -139,6 +167,7 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     brandRef.current = brand;
     applyPrimaryColor(brand.primaryColor);
+    syncSurfaceTokens(brand);
     syncConfiguredAttribute(brand.isConfigured);
     syncDocumentTitle(brand);
   }, [applyPrimaryColor, brand]);
@@ -152,6 +181,7 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       brandRef.current = next;
       setBrandState(next);
       applyPrimaryColor(next.primaryColor);
+      syncSurfaceTokens(next);
       syncConfiguredAttribute(next.isConfigured);
       syncDocumentTitle(next);
     };

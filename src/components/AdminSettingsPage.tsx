@@ -53,6 +53,8 @@ export const AdminSettingsPage: React.FC = () => {
   const [syncedBrand, setSyncedBrand] = useState(brand);
   const [brandName, setBrandName] = useState(brand.name);
   const [brandLogo, setBrandLogo] = useState(brand.logoUrl ?? '');
+  const [bgColorDraft, setBgColorDraft] = useState(brand.backgroundColor ?? '');
+  const [surfaceColorDraft, setSurfaceColorDraft] = useState(brand.surfaceColor ?? '');
   const [previewColor, setPreviewColor] = useState<string>(initialColor);
   const [hexInput, setHexInput] = useState<string>(initialColor);
   const [colorError, setColorError] = useState<string | null>(null);
@@ -173,6 +175,8 @@ export const AdminSettingsPage: React.FC = () => {
       name: brandName.trim() || DEFAULT_BRAND.name,
       logoUrl: removingLogo ? null : brandLogo.trim() || null,
       primaryColor: validatedColor,
+      backgroundColor: bgColorDraft.trim() ? normalizeHexColor(bgColorDraft) : null,
+      surfaceColor: surfaceColorDraft.trim() ? normalizeHexColor(surfaceColorDraft) : null,
     };
     setBrand(nextBrand);
     applyPrimaryColor(validatedColor);
@@ -506,6 +510,69 @@ export const AdminSettingsPage: React.FC = () => {
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>
                   Acepta códigos hexadecimales #RRGGBB o #RGB. Se refleja en botones, navegación y
                   acentos tras guardar.
+                </div>
+              </div>
+
+              {/* Fondos y Overlays personalizados */}
+              <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid var(--border-color)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
+                  <label style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, textTransform: 'uppercase', margin: 0 }}>
+                    FONDOS Y OVERLAYS (OPCIONAL)
+                  </label>
+                  {(bgColorDraft || surfaceColorDraft) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBgColorDraft('');
+                        setSurfaceColorDraft('');
+                      }}
+                      style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <RotateCcw size={12} /> Usar tema por defecto
+                    </button>
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
+                  <div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>Fondo principal</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <input
+                        type="color"
+                        aria-label="Color de fondo principal"
+                        value={normalizeHexColor(bgColorDraft) || (theme === 'light' ? '#F8FAFC' : '#0A0D14')}
+                        onChange={e => setBgColorDraft(e.target.value.toUpperCase())}
+                        style={{ width: '38px', height: '38px', padding: '2px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)', cursor: 'pointer' }}
+                      />
+                      <input
+                        type="text"
+                        placeholder="#0A0D14"
+                        value={bgColorDraft}
+                        onChange={e => setBgColorDraft(e.target.value)}
+                        style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '9px 10px', color: 'var(--text-main)', fontSize: '12px', fontFamily: 'monospace', outline: 'none' }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>Tarjetas y Overlays</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <input
+                        type="color"
+                        aria-label="Color de tarjetas y overlays"
+                        value={normalizeHexColor(surfaceColorDraft) || (theme === 'light' ? '#FFFFFF' : '#111622')}
+                        onChange={e => setSurfaceColorDraft(e.target.value.toUpperCase())}
+                        style={{ width: '38px', height: '38px', padding: '2px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)', cursor: 'pointer' }}
+                      />
+                      <input
+                        type="text"
+                        placeholder="#111622"
+                        value={surfaceColorDraft}
+                        onChange={e => setSurfaceColorDraft(e.target.value)}
+                        style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '9px 10px', color: 'var(--text-main)', fontSize: '12px', fontFamily: 'monospace', outline: 'none' }}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
