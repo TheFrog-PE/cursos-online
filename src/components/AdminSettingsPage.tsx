@@ -941,16 +941,20 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Módulos Activos Multi-Edu + Restablecer a Modo Neutro */}
-        <section
-          className="settings-section"
-          style={{
-            backgroundColor: 'var(--overlay-light)',
-            border: '1px solid var(--overlay-light)',
-            borderRadius: '16px',
-            padding: '32px 40px',
-          }}
-        >
+        {/* Módulos Activos Multi-Edu + Cajón Deslizable de Auditoría (unificado) */}
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <section
+            className="settings-section"
+            style={{
+              backgroundColor: 'var(--overlay-light)',
+              border: '1px solid var(--border-color)',
+              borderRadius: auditExpanded ? '16px 16px 0 0' : '16px',
+              padding: '32px 40px',
+              position: 'relative',
+              zIndex: 2,
+              transition: 'border-radius 0.25s ease',
+            }}
+          >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <Sliders size={20} color="var(--primary)" />
@@ -1046,8 +1050,59 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Registro de Auditoría (ISO 27001) — Lengüeta pegada al borde inferior izquierdo */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', marginTop: '-24px' }}>
+        {/* Cajón deslizable de Auditoría que sale desde abajo del bloque superior */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateRows: auditExpanded ? '1fr' : '0fr',
+            transition: 'grid-template-rows 0.32s cubic-bezier(0.16, 1, 0.3, 1)',
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ minHeight: 0, overflow: 'hidden' }}>
+            <div
+              style={{
+                backgroundColor: 'var(--overlay-light)',
+                border: '1px solid var(--border-color)',
+                borderTop: '1px dashed var(--border-color)',
+                borderRadius: '0 0 16px 16px',
+                padding: '24px 40px 28px 40px',
+                opacity: auditExpanded ? 1 : 0,
+                transform: auditExpanded ? 'translateY(0)' : 'translateY(-10px)',
+                transition: 'opacity 0.25s ease, transform 0.32s cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
+                <ShieldCheck size={17} color="#4ade80" />
+                <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-main)' }}>
+                  Registro de Auditoría Reciente
+                </h3>
+              </div>
+
+              {auditLogs.length === 0 ? (
+                <div style={{ textAlign: 'center', fontSize: '12.5px', color: 'var(--text-muted)', padding: '12px 0' }}>
+                  Aún no se han registrado acciones de auditoría.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {auditLogs.slice(0, 8).map(log => (
+                    <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', padding: '10px 14px', borderRadius: '8px', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', fontSize: '12px' }}>
+                      <span>
+                        <strong style={{ color: 'var(--text-main)' }}>{log.action}</strong> — {log.details || log.entity}
+                      </span>
+                      <span style={{ color: 'var(--text-dim)', fontSize: '11px' }}>
+                        {log.actorEmail} • {new Date(log.createdAt).toLocaleString('es-PE')}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Lengüeta tirador pegada al borde inferior izquierdo (baja junto con el cajón) */}
+        <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
           <button
             type="button"
             onClick={() => setAuditExpanded(prev => !prev)}
@@ -1056,6 +1111,7 @@ export const AdminSettingsPage: React.FC = () => {
               alignItems: 'center',
               gap: '8px',
               marginLeft: '32px',
+              marginTop: '-1px',
               padding: '8px 18px',
               borderRadius: '0 0 12px 12px',
               border: '1px solid var(--border-color)',
@@ -1073,45 +1129,12 @@ export const AdminSettingsPage: React.FC = () => {
             <ChevronDown
               size={14}
               style={{
-                transition: 'transform 0.25s ease',
+                transition: 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)',
                 transform: auditExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
               }}
             />
           </button>
-
-          {auditExpanded && (
-            <section
-              className="settings-section"
-              style={{
-                width: '100%',
-                marginTop: '12px',
-                boxSizing: 'border-box',
-                backgroundColor: 'var(--overlay-light)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '16px',
-                padding: '24px 32px',
-              }}
-            >
-              {auditLogs.length === 0 ? (
-                <div style={{ textAlign: 'center', fontSize: '12.5px', color: 'var(--text-muted)', padding: '12px 0' }}>
-                  Aún no se han registrado acciones de auditoría.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {auditLogs.slice(0, 8).map(log => (
-                    <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', fontSize: '12px' }}>
-                      <span>
-                        <strong style={{ color: 'var(--text-main)' }}>{log.action}</strong> — {log.details || log.entity}
-                      </span>
-                      <span style={{ color: 'var(--text-dim)', fontSize: '11px' }}>
-                        {log.actorEmail} • {new Date(log.createdAt).toLocaleString('es-PE')}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
+        </div>
         </div>
 
         <div
