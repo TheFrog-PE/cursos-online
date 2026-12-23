@@ -358,3 +358,265 @@ CREATE POLICY "Subida pública de archivos de soporte"
 -- 2. editor@ipdcompliance.com (Contraseña: 123456)
 -- 3. estudiante@ipdcompliance.com (Contraseña: 123456)
 -- El trigger 'on_auth_user_created' creará los perfiles con roles automáticamente.
+
+
+-- ==============================================================================
+-- 7. FASE 1 MULTI-EDU: TABLAS CLOUD ADICIONALES (WHITE-LABEL, CLUB, Q&A, QUIZ, CERTS, AUDIT)
+-- ==============================================================================
+
+-- 7.1 Configuración de marca e interruptores de módulos por institución
+CREATE TABLE IF NOT EXISTS public.brand_settings (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  name TEXT NOT NULL DEFAULT 'Instituto Peruano de Compliance',
+  logo_url TEXT,
+  primary_color TEXT NOT NULL DEFAULT '#004EBB',
+  institution_category TEXT,
+  is_configured BOOLEAN NOT NULL DEFAULT FALSE,
+  modules_config JSONB NOT NULL DEFAULT '{"benefits":true,"events":true,"typing":true,"payments":true,"engagement":true}'::jsonb,
+  updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.brand_settings ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Lectura publica de brand_settings" ON public.brand_settings;
+CREATE POLICY "Lectura publica de brand_settings"
+  ON public.brand_settings FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Solo admin o editor actualiza brand_settings" ON public.brand_settings;
+CREATE POLICY "Solo admin o editor actualiza brand_settings"
+  ON public.brand_settings FOR ALL
+  USING (public.is_admin_or_editor())
+  WITH CHECK (public.is_admin_or_editor());
+
+-- 7.2 Catálogo unificado de Cursos y Eventos
+CREATE TABLE IF NOT EXISTS public.courses (
+  id BIGINT PRIMARY KEY,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Legal',
+  instructor TEXT NOT NULL DEFAULT 'Equipo Académico',
+  students INTEGER NOT NULL DEFAULT 0,
+  duration TEXT NOT NULL DEFAULT '10h 00m',
+  rating NUMERIC(3,1) NOT NULL DEFAULT 5.0,
+  status TEXT NOT NULL DEFAULT 'Borrador' CHECK (status IN ('Publicado', 'Borrador', 'Archivado')),
+  price TEXT NOT NULL DEFAULT '0.00',
+  modules INTEGER NOT NULL DEFAULT 1,
+  description TEXT,
+  description_top TEXT,
+  description_bottom TEXT,
+  icon TEXT,
+  thumbnail TEXT,
+  topics_json JSONB,
+  modules_json JSONB,
+  is_coming_soon BOOLEAN NOT NULL DEFAULT FALSE,
+  item_type TEXT NOT NULL DEFAULT 'course' CHECK (item_type IN ('course', 'event')),
+  event_date TEXT,
+  event_link TEXT,
+  location TEXT,
+  deleted_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.courses ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Lectura de cursos publicados" ON public.courses;
+CREATE POLICY "Lectura de cursos publicados"
+  ON public.courses FOR SELECT
+  USING (status = 'Publicado' OR public.is_admin_or_editor());
+
+DROP POLICY IF EXISTS "Admin o editor gestiona cursos" ON public.courses;
+CREATE POLICY "Admin o editor gestiona cursos"
+  ON public.courses FOR ALL
+  USING (public.is_admin_or_editor())
+  WITH CHECK (public.is_admin_or_editor());
+
+-- 7.3 Beneficios y Cupones del Club de Miembros
+CREATE TABLE IF NOT EXISTS public.benefits (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  partner TEXT NOT NULL,
+  category TEXT NOT NULL,
+  discount_label TEXT NOT NULL,
+  coupon_code TEXT NOT NULL,
+  description TEXT NOT NULL,
+  valid_until TEXT,
+  redeem_url TEXT,
+  terms TEXT,
+  status TEXT NOT NULL DEFAULT 'Activo' CHECK (status IN ('Activo', 'Pausado')),
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.benefits ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Lectura de beneficios activos" ON public.benefits;
+CREATE POLICY "Lectura de beneficios activos"
+  ON public.benefits FOR SELECT
+  USING (status = 'Activo' OR public.is_admin_or_editor());
+
+DROP POLICY IF EXISTS "Admin o editor gestiona beneficios" ON public.benefits;
+CREATE POLICY "Admin o editor gestiona beneficios"
+  ON public.benefits FOR ALL
+  USING (public.is_admin_or_editor())
+  WITH CHECK (public.is_admin_or_editor());
+
+-- 7.4 Inscripciones a Eventos en 1 clic
+CREATE TABLE IF NOT EXISTS public.event_registrations (
+  id TEXT PRIMARY KEY,
+  event_id BIGINT NOT NULL,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  user_name TEXT NOT NULL,
+  user_email TEXT NOT NULL,
+  registered_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+  UNIQUE(event_id, user_email)
+);
+
+ALTER TABLE public.event_registrations ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Usuarios ven sus inscripciones y admins todas" ON public.event_registrations;
+CREATE POLICY "Usuarios ven sus inscripciones y admins todas"
+  ON public.event_registrations FOR SELECT
+  USING (auth.uid() = user_id OR public.is_admin_or_editor());
+
+DROP POLICY IF EXISTS "Usuarios gestionan su propia inscripcion" ON public.event_registrations;
+CREATE POLICY "Usuarios gestionan su propia inscripcion"
+  ON public.event_registrations FOR ALL
+  USING (auth.uid() = user_id OR public.is_admin_or_editor())
+  WITH CHECK (auth.uid() = user_id OR public.is_admin_or_editor());
+
+-- 7.5 Comentarios / Preguntas y Reseñas de Cursos
+CREATE TABLE IF NOT EXISTS public.course_comments (
+  id TEXT PRIMARY KEY,
+  course_id BIGINT NOT NULL,
+  lesson_key TEXT NOT NULL DEFAULT 'general',
+  lesson_label TEXT,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  user_name TEXT NOT NULL,
+  user_role TEXT NOT NULL DEFAULT 'STUDENT',
+  content TEXT NOT NULL,
+  is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
+  replies JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.course_comments ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Lectura de comentarios para autenticados" ON public.course_comments;
+CREATE POLICY "Lectura de comentarios para autenticados"
+  ON public.course_comments FOR SELECT
+  USING (auth.uid() IS NOT NULL);
+
+DROP POLICY IF EXISTS "Autenticados publican y moderadores editan comentarios" ON public.course_comments;
+CREATE POLICY "Autenticados publican y moderadores editan comentarios"
+  ON public.course_comments FOR ALL
+  USING (auth.uid() = user_id OR public.is_admin_or_editor())
+  WITH CHECK (auth.uid() IS NOT NULL);
+
+CREATE TABLE IF NOT EXISTS public.course_reviews (
+  id TEXT PRIMARY KEY,
+  course_id BIGINT NOT NULL,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  user_name TEXT NOT NULL,
+  user_title TEXT,
+  rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+  UNIQUE(course_id, user_id)
+);
+
+ALTER TABLE public.course_reviews ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Lectura publica de resenas" ON public.course_reviews;
+CREATE POLICY "Lectura publica de resenas"
+  ON public.course_reviews FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Usuarios gestionan su resena y moderadores eliminan" ON public.course_reviews;
+CREATE POLICY "Usuarios gestionan su resena y moderadores eliminan"
+  ON public.course_reviews FOR ALL
+  USING (auth.uid() = user_id OR public.is_admin_or_editor())
+  WITH CHECK (auth.uid() = user_id OR public.is_admin_or_editor());
+
+-- 7.6 Certificados Verificables con QR (Fase 3)
+CREATE TABLE IF NOT EXISTS public.certificates (
+  verification_code TEXT PRIMARY KEY,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  student_name TEXT NOT NULL,
+  course_id BIGINT NOT NULL,
+  course_title TEXT NOT NULL,
+  institution_name TEXT NOT NULL,
+  issued_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+  score NUMERIC(5,2)
+);
+
+ALTER TABLE public.certificates ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Verificacion publica de certificados por codigo" ON public.certificates;
+CREATE POLICY "Verificacion publica de certificados por codigo"
+  ON public.certificates FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Emision de certificados por usuario o admin" ON public.certificates;
+CREATE POLICY "Emision de certificados por usuario o admin"
+  ON public.certificates FOR INSERT
+  WITH CHECK (auth.uid() = user_id OR public.is_admin_or_editor());
+
+-- 7.7 Evaluaciones / Intentos de Quiz (Fase 4)
+CREATE TABLE IF NOT EXISTS public.quiz_attempts (
+  id TEXT PRIMARY KEY,
+  course_id BIGINT NOT NULL,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+  passed BOOLEAN NOT NULL DEFAULT FALSE,
+  answers JSONB NOT NULL DEFAULT '{}'::jsonb,
+  submitted_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.quiz_attempts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Usuarios ven sus intentos y docentes todos" ON public.quiz_attempts;
+CREATE POLICY "Usuarios ven sus intentos y docentes todos"
+  ON public.quiz_attempts FOR SELECT
+  USING (auth.uid() = user_id OR public.is_admin_or_editor());
+
+DROP POLICY IF EXISTS "Usuarios registran sus intentos" ON public.quiz_attempts;
+CREATE POLICY "Usuarios registran sus intentos"
+  ON public.quiz_attempts FOR INSERT
+  WITH CHECK (auth.uid() = user_id OR public.is_admin_or_editor());
+
+-- 7.8 Registro de Auditoría (Fase 2 - ISO 27001)
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+  id TEXT PRIMARY KEY,
+  actor_email TEXT NOT NULL,
+  actor_role TEXT NOT NULL,
+  action TEXT NOT NULL,
+  entity TEXT NOT NULL,
+  details TEXT,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Solo administradores ven audit_logs" ON public.audit_logs;
+CREATE POLICY "Solo administradores ven audit_logs"
+  ON public.audit_logs FOR SELECT
+  USING (public.is_admin_or_editor());
+
+DROP POLICY IF EXISTS "Autenticados registran eventos de auditoria" ON public.audit_logs;
+CREATE POLICY "Autenticados registran eventos de auditoria"
+  ON public.audit_logs FOR INSERT
+  WITH CHECK (auth.uid() IS NOT NULL);
+
+-- 7.9 Bucket de Storage para logos y miniaturas comprimidas
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('media', 'media', true, 2097152, ARRAY['image/png', 'image/jpeg', 'image/webp'])
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Lectura publica de bucket media" ON storage.objects;
+CREATE POLICY "Lectura publica de bucket media"
+  ON storage.objects FOR SELECT
+  USING (bucket_id = 'media');
+
+DROP POLICY IF EXISTS "Admin o editor sube archivos en media" ON storage.objects;
+CREATE POLICY "Admin o editor sube archivos en media"
+  ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'media' AND public.is_admin_or_editor());

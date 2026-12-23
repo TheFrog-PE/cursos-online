@@ -8,10 +8,12 @@ import {
   Trash2,
   ShieldCheck,
   CheckCircle2,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { courseEngagementService } from '../services/courseEngagementService';
 import type { CourseRatingStats, EngagementRole } from '../types/engagement';
+import { CourseQuizPanel } from './CourseQuizPanel';
 
 interface CourseEngagementPanelProps {
   courseId: number;
@@ -61,7 +63,7 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
   onStatsChange,
 }) => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'comments' | 'reviews'>(defaultTab);
+  const [activeTab, setActiveTab] = useState<'comments' | 'reviews' | 'quiz'>(defaultTab);
   const [scope, setScope] = useState<'lesson' | 'all'>(lessonKey ? 'lesson' : 'all');
   const [version, setVersion] = useState(0);
 
@@ -246,6 +248,27 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
               {stats.count > 0 ? `${stats.average} ★ (${stats.count})` : 'Nuevo'}
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('quiz')}
+            style={{
+              padding: '10px 16px',
+              borderRadius: '10px',
+              border: activeTab === 'quiz' ? '1px solid var(--primary)' : '1px solid transparent',
+              backgroundColor: activeTab === 'quiz' ? 'rgba(0, 78, 187, 0.16)' : 'transparent',
+              color: activeTab === 'quiz' ? 'var(--text-main)' : 'var(--text-muted)',
+              fontSize: '12.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}
+          >
+            <ClipboardCheck size={15} color={activeTab === 'quiz' ? '#4ade80' : 'currentColor'} />
+            Evaluación
+          </button>
         </div>
 
         {feedbackMsg && (
@@ -257,7 +280,9 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
 
       {/* Tab Body */}
       <div style={{ padding: '24px' }}>
-        {activeTab === 'comments' ? (
+        {activeTab === 'quiz' ? (
+          <CourseQuizPanel courseId={courseId} />
+        ) : activeTab === 'comments' ? (
           <div>
             {/* Lesson vs All Course scope toggle (only when inside lesson player) */}
             {lessonKey && (

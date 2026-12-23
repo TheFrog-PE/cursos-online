@@ -16,6 +16,7 @@ const StudentPaymentsPage = lazy(() => import('./components/StudentPaymentsPage'
 const StudentCertificatesPage = lazy(() => import('./components/StudentCertificatesPage').then(m => ({ default: m.StudentCertificatesPage })));
 const StudentBenefitsPage = lazy(() => import('./components/StudentBenefitsPage').then(m => ({ default: m.StudentBenefitsPage })));
 const StudentEventsCalendarPage = lazy(() => import('./components/StudentEventsCalendarPage').then(m => ({ default: m.StudentEventsCalendarPage })));
+const CertificateVerifyPage = lazy(() => import('./components/CertificateVerifyPage').then(m => ({ default: m.CertificateVerifyPage })));
 const WelcomeOnboardingPage = lazy(() => import('./components/WelcomeOnboardingPage').then(m => ({ default: m.WelcomeOnboardingPage })));
 
 
@@ -53,6 +54,10 @@ export const router = createBrowserRouter([
   {
     path: '/ticket/:ticketId',
     element: withSuspense(TicketViewerPage),
+  },
+  {
+    path: '/verificar/:code',
+    element: withSuspense(CertificateVerifyPage),
   },
 
   // ── Onboarding por dominio habilitado ──────────────────────

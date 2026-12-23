@@ -14,6 +14,8 @@ import {
   Eye,
   RotateCcw,
   LayoutDashboard,
+  Sliders,
+  ShieldCheck,
 } from 'lucide-react';
 import { communityService } from '../services/communityService';
 import {
@@ -23,6 +25,9 @@ import {
   ALLOWED_LOGO_TYPES,
 } from '../services/brandingService';
 import { useBrand } from '../contexts/BrandContext';
+import { moduleConfigService, type PlatformModulesConfig } from '../services/moduleConfigService';
+import { auditService } from '../services/auditService';
+import { useAuth } from '../contexts/AuthContext';
 import {
   BRAND_COLOR_PALETTES,
   normalizeHexColor,
@@ -31,7 +36,12 @@ import {
 } from '../utils/brandColor';
 
 export const AdminSettingsPage: React.FC = () => {
-  const { brand, setBrand, applyPrimaryColor } = useBrand();
+  const { brand, setBrand, resetBrand, applyPrimaryColor } = useBrand();
+  const { user } = useAuth();
+  const [modulesConfig, setModulesConfig] = useState<PlatformModulesConfig>(() =>
+    moduleConfigService.getModules(),
+  );
+  const [auditLogs, setAuditLogs] = useState(() => auditService.getLogs());
   const [theme, setTheme] = useState(
     () => document.documentElement.getAttribute('data-theme') || 'dark',
   );
@@ -930,6 +940,143 @@ export const AdminSettingsPage: React.FC = () => {
             />
           </div>
         </section>
+
+        {/* Módulos Activos Multi-Edu + Restablecer a Modo Neutro */}
+        <section
+          className="settings-section"
+          style={{
+            backgroundColor: 'var(--overlay-light)',
+            border: '1px solid var(--overlay-light)',
+            borderRadius: '16px',
+            padding: '32px 40px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Sliders size={20} color="var(--primary)" />
+              <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+                Módulos Activos (Multi-Edu)
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('¿Restablecer toda la plataforma al modo neutro en blanco? Se limpiará la marca actual y volverá a mostrarse la pantalla de bienvenida en el próximo ingreso.')) {
+                  resetBrand();
+                  moduleConfigService.resetModules();
+                  setModulesConfig(moduleConfigService.getModules());
+                  auditService.record({
+                    actorEmail: user?.email || 'admin',
+                    actorRole: user?.role || 'ADMIN',
+                    action: 'RESET_NEUTRAL_MODE',
+                    entity: 'brand_settings',
+                    details: 'Restablecido a estado en blanco neutro',
+                  });
+                  setAuditLogs(auditService.getLogs());
+                }
+              }}
+              style={{
+                padding: '9px 14px',
+                borderRadius: '8px',
+                border: '1px solid rgba(239, 68, 68, 0.45)',
+                backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                color: '#ef4444',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <RotateCcw size={13} /> Restablecer a Modo Neutro (En blanco)
+            </button>
+          </div>
+          <p style={{ margin: '0 0 20px 0', fontSize: '13px', color: 'var(--text-muted)' }}>
+            Activa o desactiva secciones según el tipo de institución (academia, empresa, colegio o universidad).
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+            {(
+              [
+                { key: 'benefits', label: 'Beneficios y Cupones' },
+                { key: 'events', label: 'Calendario de Eventos' },
+                { key: 'typing', label: 'Práctica de Mecanografía' },
+                { key: 'payments', label: 'Módulo de Pagos' },
+                { key: 'engagement', label: 'Comentarios y Reseñas' },
+              ] as const
+            ).map(item => {
+              const enabled = modulesConfig[item.key];
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => {
+                    const next = moduleConfigService.setModules({ [item.key]: !enabled });
+                    setModulesConfig(next);
+                    auditService.record({
+                      actorEmail: user?.email || 'admin',
+                      actorRole: user?.role || 'ADMIN',
+                      action: 'TOGGLE_MODULE',
+                      entity: item.key,
+                      details: `${item.label}: ${!enabled ? 'Activado' : 'Desactivado'}`,
+                    });
+                    setAuditLogs(auditService.getLogs());
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '12px 16px',
+                    borderRadius: '10px',
+                    border: enabled ? '1px solid var(--primary)' : '1px solid var(--border-color)',
+                    backgroundColor: enabled ? 'var(--primary-subtle)' : 'var(--bg-main)',
+                    color: 'var(--text-main)',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>{item.label}</span>
+                  <span style={{ fontSize: '10.5px', fontWeight: 800, color: enabled ? '#4ade80' : 'var(--text-dim)' }}>
+                    {enabled ? 'ACTIVO' : 'OCULTO'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Registro de Auditoría (ISO 27001) */}
+        {auditLogs.length > 0 && (
+          <section
+            className="settings-section"
+            style={{
+              backgroundColor: 'var(--overlay-light)',
+              border: '1px solid var(--overlay-light)',
+              borderRadius: '16px',
+              padding: '24px 40px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
+              <ShieldCheck size={18} color="#4ade80" />
+              <h2 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+                Registro de Auditoría Reciente
+              </h2>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {auditLogs.slice(0, 5).map(log => (
+                <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', fontSize: '12px' }}>
+                  <span>
+                    <strong style={{ color: 'var(--text-main)' }}>{log.action}</strong> — {log.details || log.entity}
+                  </span>
+                  <span style={{ color: 'var(--text-dim)', fontSize: '11px' }}>
+                    {log.actorEmail} • {new Date(log.createdAt).toLocaleString('es-PE')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div
           style={{

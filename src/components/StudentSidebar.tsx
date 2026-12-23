@@ -19,6 +19,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { CustomSelect } from './CustomSelect';
 import { getMergedCourses, resolveCoursePath } from '../types/courses';
 import { communityService } from '../services/communityService';
+import { moduleConfigService } from '../services/moduleConfigService';
 import { SidebarCatalogMenu } from './SidebarCatalogMenu';
 import { BrandLogo } from './BrandLogo';
 import { BrandName } from './BrandName';
@@ -44,7 +45,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
     return () => window.removeEventListener('storage', handleStorage);
   }, [location]);
 
-  const { publishedCourses, publishedEvents, coursesCount, activeBenefitsCount, eventsCount } = React.useMemo(() => {
+  const { publishedCourses, publishedEvents, coursesCount, activeBenefitsCount, eventsCount, activeModules } = React.useMemo(() => {
     void catalogVersion;
     const merged = getMergedCourses();
     const published = merged.filter(c => c.status === 'Publicado');
@@ -57,6 +58,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
       coursesCount: courses.length,
       activeBenefitsCount: activeBenefits.length,
       eventsCount: events.length,
+      activeModules: moduleConfigService.getModules(),
     };
   }, [catalogVersion]);
 
@@ -283,36 +285,41 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             ]}
           />
 
-          <a
-            href="#"
-            onClick={(e) => { e.preventDefault(); go('/beneficios'); }}
-            style={{ ...getNavStyle('/beneficios'), justifyContent: 'space-between' }}
-            className={`hover-nav ${isPathActive('/beneficios') ? 'active' : ''}`}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-              <Tag size={16} /> <span>Beneficios y Cupones</span>
-            </span>
-            {activeBenefitsCount > 0 && (
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', border: '1px solid var(--primary-border)' }}>
-                  {activeBenefitsCount}
-                </span>
-                <span style={{ width: '22px', height: '22px', flexShrink: 0 }} aria-hidden="true" />
+          {activeModules.benefits && (
+            <a
+              href="#"
+              onClick={(e) => { e.preventDefault(); go('/beneficios'); }}
+              style={{ ...getNavStyle('/beneficios'), justifyContent: 'space-between' }}
+              className={`hover-nav ${isPathActive('/beneficios') ? 'active' : ''}`}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                <Tag size={16} /> <span>Beneficios y Cupones</span>
               </span>
-            )}
-          </a>
+              {activeBenefitsCount > 0 && (
+                <span style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', border: '1px solid var(--primary-border)' }}>
+                    {activeBenefitsCount}
+                  </span>
+                  <span style={{ width: '22px', height: '22px', flexShrink: 0 }} aria-hidden="true" />
+                </span>
+              )}
+            </a>
+          )}
 
           <a href="#" onClick={(e) => { e.preventDefault(); go('/soporte'); }} style={getNavStyle('/soporte')} className={`hover-nav mobile-hide-nav ${location.pathname === '/soporte' ? 'active' : ''}`}>
             <HelpCircle size={16} /> <span>Soporte Técnico</span>
           </a>
-          <a href="#" onClick={(e) => { e.preventDefault(); go('/pagos'); }} style={getNavStyle('/pagos')} className={`hover-nav mobile-hide-nav ${location.pathname === '/pagos' ? 'active' : ''}`}>
-            <CreditCard size={16} /> <span>Mis Pagos</span>
-          </a>
+          {activeModules.payments && (
+            <a href="#" onClick={(e) => { e.preventDefault(); go('/pagos'); }} style={getNavStyle('/pagos')} className={`hover-nav mobile-hide-nav ${location.pathname === '/pagos' ? 'active' : ''}`}>
+              <CreditCard size={16} /> <span>Mis Pagos</span>
+            </a>
+          )}
           <a href="#" onClick={(e) => { e.preventDefault(); go('/certificados'); }} style={getNavStyle('/certificados')} className={`hover-nav mobile-hide-nav ${location.pathname === '/certificados' ? 'active' : ''}`}>
             <Award size={16} /> <span>Mis Certificados</span>
           </a>
 
-          <div className="desktop-only" style={{ marginTop: 'auto', marginBottom: '16px' }}>
+          {activeModules.typing && (
+            <div className="desktop-only" style={{ marginTop: 'auto', marginBottom: '16px' }}>
             <button
               type="button"
               onClick={() => go('/mecanografia')}
@@ -341,6 +348,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
               </div>
             </button>
           </div>
+          )}
         </nav>
 
         {/* Bottom Actions */}
