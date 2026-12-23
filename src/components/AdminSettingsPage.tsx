@@ -27,7 +27,6 @@ import {
 import { useBrand } from '../contexts/BrandContext';
 import { moduleConfigService, type PlatformModulesConfig } from '../services/moduleConfigService';
 import { auditService } from '../services/auditService';
-import { useAuth } from '../contexts/AuthContext';
 import {
   BRAND_COLOR_PALETTES,
   normalizeHexColor,
@@ -37,7 +36,6 @@ import {
 
 export const AdminSettingsPage: React.FC = () => {
   const { brand, setBrand, resetBrand, applyPrimaryColor } = useBrand();
-  const { user } = useAuth();
   const [modulesConfig, setModulesConfig] = useState<PlatformModulesConfig>(() =>
     moduleConfigService.getModules(),
   );
@@ -966,8 +964,8 @@ export const AdminSettingsPage: React.FC = () => {
                   moduleConfigService.resetModules();
                   setModulesConfig(moduleConfigService.getModules());
                   auditService.record({
-                    actorEmail: user?.email || 'admin',
-                    actorRole: user?.role || 'ADMIN',
+                    actorEmail: 'admin',
+                    actorRole: 'ADMIN',
                     action: 'RESET_NEUTRAL_MODE',
                     entity: 'brand_settings',
                     details: 'Restablecido a estado en blanco neutro',
@@ -1014,8 +1012,8 @@ export const AdminSettingsPage: React.FC = () => {
                     const next = moduleConfigService.setModules({ [item.key]: !enabled });
                     setModulesConfig(next);
                     auditService.record({
-                      actorEmail: user?.email || 'admin',
-                      actorRole: user?.role || 'ADMIN',
+                      actorEmail: 'admin',
+                      actorRole: 'ADMIN',
                       action: 'TOGGLE_MODULE',
                       entity: item.key,
                       details: `${item.label}: ${!enabled ? 'Activado' : 'Desactivado'}`,
