@@ -1046,8 +1046,8 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Registro de Auditoría (ISO 27001) — Desplegable tipo lengüeta */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        {/* Registro de Auditoría (ISO 27001) — Lengüeta pegada al borde inferior izquierdo */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', marginTop: '-24px' }}>
           <button
             type="button"
             onClick={() => setAuditExpanded(prev => !prev)}
@@ -1055,10 +1055,11 @@ export const AdminSettingsPage: React.FC = () => {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '9px 20px',
-              borderRadius: auditExpanded ? '12px 12px 0 0' : '12px',
+              marginLeft: '32px',
+              padding: '8px 18px',
+              borderRadius: '0 0 12px 12px',
               border: '1px solid var(--border-color)',
-              borderBottom: auditExpanded ? '1px solid transparent' : '1px solid var(--border-color)',
+              borderTop: 'none',
               backgroundColor: 'var(--overlay-light)',
               color: 'var(--text-muted)',
               fontSize: '12px',
@@ -1083,6 +1084,7 @@ export const AdminSettingsPage: React.FC = () => {
               className="settings-section"
               style={{
                 width: '100%',
+                marginTop: '12px',
                 boxSizing: 'border-box',
                 backgroundColor: 'var(--overlay-light)',
                 border: '1px solid var(--border-color)',
