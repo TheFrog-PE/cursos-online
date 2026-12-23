@@ -21,6 +21,7 @@ const BRAND_CONFIGURED_KEY = 'ipc_brand_configured';
 const BRAND_CATEGORY_KEY = 'ipc_brand_category';
 const BRAND_BG_COLOR_KEY = 'ipc_brand_bg_color';
 const BRAND_SURFACE_COLOR_KEY = 'ipc_brand_surface_color';
+const BRAND_PREVIOUS_KEY = 'ipc_brand_previous';
 
 export const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
@@ -289,6 +290,7 @@ export const brandingService = {
       return current;
     }
 
+    writeStorageItem(BRAND_PREVIOUS_KEY, JSON.stringify(current));
     writeStorageItem(BRAND_NAME_KEY, JSON.stringify(next.name));
     writeStorageItem(BRAND_LOGO_KEY, JSON.stringify(next.logoUrl));
     writeStorageItem(BRAND_PRIMARY_COLOR_KEY, JSON.stringify(next.primaryColor));
@@ -299,6 +301,34 @@ export const brandingService = {
     notifyBrandChange();
 
     return next;
+  },
+
+  /** Devuelve el último respaldo guardado antes del cambio actual, si existe. */
+  getPreviousBrand(): BrandSettings | null {
+    try {
+      const raw = localStorage.getItem(BRAND_PREVIOUS_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw) as BrandSettings;
+    } catch {
+      return null;
+    }
+  },
+
+  /** Restaura la configuración inmediatamente anterior al último guardado. */
+  restorePreviousBrand(): BrandSettings | null {
+    const prev = this.getPreviousBrand();
+    if (!prev) return null;
+    const current = this.getBrand();
+    writeStorageItem(BRAND_PREVIOUS_KEY, JSON.stringify(current));
+    writeStorageItem(BRAND_NAME_KEY, JSON.stringify(prev.name));
+    writeStorageItem(BRAND_LOGO_KEY, JSON.stringify(prev.logoUrl));
+    writeStorageItem(BRAND_PRIMARY_COLOR_KEY, JSON.stringify(prev.primaryColor));
+    writeStorageItem(BRAND_CONFIGURED_KEY, prev.isConfigured ? 'true' : 'false');
+    writeStorageItem(BRAND_CATEGORY_KEY, JSON.stringify(prev.category));
+    writeStorageItem(BRAND_BG_COLOR_KEY, JSON.stringify(prev.backgroundColor ?? null));
+    writeStorageItem(BRAND_SURFACE_COLOR_KEY, JSON.stringify(prev.surfaceColor ?? null));
+    notifyBrandChange();
+    return prev;
   },
 
   /** Aplica y persiste una plantilla preconfigurada según la categoría elegida. */

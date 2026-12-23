@@ -55,6 +55,30 @@ export const AdminSettingsPage: React.FC = () => {
   const [brandLogo, setBrandLogo] = useState(brand.logoUrl ?? '');
   const [bgColorDraft, setBgColorDraft] = useState(brand.backgroundColor ?? '');
   const [surfaceColorDraft, setSurfaceColorDraft] = useState(brand.surfaceColor ?? '');
+  const [hasPreviousBrand, setHasPreviousBrand] = useState(() => Boolean(brandingService.getPreviousBrand()));
+
+  const handleRestorePreviousBrand = () => {
+    const restored = brandingService.restorePreviousBrand();
+    if (!restored) return;
+    setBrandName(restored.name);
+    setBrandLogo(restored.logoUrl ?? '');
+    setPreviewColor(restored.primaryColor);
+    setHexInput(restored.primaryColor);
+    setBgColorDraft(restored.backgroundColor ?? '');
+    setSurfaceColorDraft(restored.surfaceColor ?? '');
+    setColorError(null);
+    setHasPreviousBrand(Boolean(brandingService.getPreviousBrand()));
+    auditService.record({
+      actorEmail: 'admin',
+      actorRole: 'ADMIN',
+      action: 'RESTORE_PREVIOUS_BRAND',
+      entity: 'brand_settings',
+      details: `Restaurada configuración anterior (${restored.name})`,
+    });
+    setAuditLogs(auditService.getLogs());
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 2500);
+  };
   const [previewColor, setPreviewColor] = useState<string>(initialColor);
   const [hexInput, setHexInput] = useState<string>(initialColor);
   const [colorError, setColorError] = useState<string | null>(null);
@@ -75,6 +99,7 @@ export const AdminSettingsPage: React.FC = () => {
     setColorError(null);
     setLogoPreview(null);
     setRemovingLogo(false);
+    setHasPreviousBrand(Boolean(brandingService.getPreviousBrand()));
   }
 
   useEffect(() => {
@@ -185,6 +210,7 @@ export const AdminSettingsPage: React.FC = () => {
     setColorError(null);
     setLogoPreview(null);
     setRemovingLogo(false);
+    setHasPreviousBrand(Boolean(brandingService.getPreviousBrand()));
 
     setSavedNotice(true);
     if (saveTimerRef.current !== null) {
@@ -1226,6 +1252,27 @@ export const AdminSettingsPage: React.FC = () => {
             >
               <CheckCircle2 size={15} /> Cambios guardados
             </span>
+          )}
+          {hasPreviousBrand && (
+            <button
+              type="button"
+              onClick={handleRestorePreviousBrand}
+              style={{
+                padding: '13px 20px',
+                borderRadius: '8px',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                border: '1px solid var(--border-color)',
+                backgroundColor: 'var(--overlay-light)',
+                color: 'var(--text-main)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '7px',
+              }}
+            >
+              <RotateCcw size={14} /> Volver a la configuración anterior
+            </button>
           )}
           <button
             type="button"
