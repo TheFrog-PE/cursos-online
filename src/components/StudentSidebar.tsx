@@ -213,7 +213,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 <h1 style={{
                   fontSize: '17px',
                   lineHeight: '1.1',
-                  color: 'var(--accent)',
+                  color: '#ffffff',
                   fontFamily: 'var(--font-title)',
                   fontWeight: 800,
                   margin: 0,

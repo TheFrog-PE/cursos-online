@@ -313,7 +313,7 @@ export const AdminDashboardPage: React.FC = () => {
                   style={{
                     fontSize: '17px',
                     lineHeight: '1.1',
-                    color: 'var(--brand-primary, var(--primary))',
+                    color: '#ffffff',
                     fontFamily: 'var(--font-title)',
                     fontWeight: 800,
                     margin: 0,
