@@ -84,7 +84,57 @@ export const AdminSettingsPage: React.FC = () => {
   const [removingLogo, setRemovingLogo] = useState(false);
 
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const [adminAvatar, setAdminAvatar] = useState<string>(() => {
+    try {
+      return localStorage.getItem('ipc_admin_avatar') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!ALLOWED_LOGO_TYPES.includes(file.type as (typeof ALLOWED_LOGO_TYPES)[number])) {
+      setAvatarError('Formato no permitido. Usa PNG, JPG o WEBP.');
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarError('La foto es demasiado grande. Máximo 2 MB.');
+      return;
+    }
+
+    try {
+      const dataUrl = await brandingService.toDataUrl(file);
+      setAdminAvatar(dataUrl);
+      setAvatarError(null);
+      try {
+        localStorage.setItem('ipc_admin_avatar', dataUrl);
+        window.dispatchEvent(new Event('storage'));
+      } catch {
+        // ignore quota errors
+      }
+    } catch {
+      setAvatarError('No se pudo leer la imagen seleccionada.');
+    }
+  };
+
+  const handleRemoveAvatar = () => {
+    setAdminAvatar('');
+    setAvatarError(null);
+    try {
+      localStorage.removeItem('ipc_admin_avatar');
+      window.dispatchEvent(new Event('storage'));
+    } catch {
+      // ignore
+    }
+  };
 
   // Live full-window preview: applies draft edits immediately across the entire window
   // without persisting to localStorage. Unmounting (switching tabs) discards unsaved changes.
@@ -285,25 +335,48 @@ export const AdminSettingsPage: React.FC = () => {
             className="profile-layout"
             style={{ display: 'flex', gap: '64px', alignItems: 'flex-start' }}
           >
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleAvatarChange}
+                style={{ display: 'none' }}
+                aria-label="Subir foto de perfil del administrador"
+              />
               <div
+                onClick={() => avatarInputRef.current?.click()}
+                title="Haz clic para cambiar tu foto de perfil"
                 style={{
                   width: '100px',
                   height: '100px',
                   borderRadius: '50%',
                   backgroundColor: 'var(--overlay-light)',
-                  border: '1px dashed rgba(var(--primary-rgb), 0.45)',
+                  border: adminAvatar
+                    ? '2px solid var(--primary)'
+                    : '1px dashed rgba(var(--primary-rgb), 0.45)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  overflow: 'hidden',
+                  cursor: 'pointer',
                 }}
               >
-                <span style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-dim)' }}>
-                  BV
-                </span>
+                {adminAvatar ? (
+                  <img
+                    src={adminAvatar}
+                    alt="Foto de perfil del administrador"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <span style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-dim)' }}>
+                    AP
+                  </span>
+                )}
               </div>
               <button
                 type="button"
+                onClick={() => avatarInputRef.current?.click()}
                 style={{
                   background: 'none',
                   border: 'none',
@@ -316,6 +389,27 @@ export const AdminSettingsPage: React.FC = () => {
               >
                 Cambiar foto de perfil
               </button>
+              {adminAvatar && (
+                <button
+                  type="button"
+                  onClick={handleRemoveAvatar}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#ef4444',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Quitar foto
+                </button>
+              )}
+              {avatarError && (
+                <span role="alert" style={{ fontSize: '11px', color: '#f87171', textAlign: 'center', maxWidth: '140px' }}>
+                  {avatarError}
+                </span>
+              )}
             </div>
 
             <div style={{ flexGrow: 1, display: 'flex', flexDirection: 'column', gap: '24px' }}>

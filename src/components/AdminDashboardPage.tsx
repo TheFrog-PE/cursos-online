@@ -56,9 +56,23 @@ export const AdminDashboardPage: React.FC = () => {
   const [paymentsInitialOpenId, setPaymentsInitialOpenId] = useState<string | null>(null);
   const [pinnedCatalogMenu, setPinnedCatalogMenu] = useState<'courses' | 'events' | null>(null);
   const [catalogVersion, setCatalogVersion] = useState(0);
+  const [adminAvatar, setAdminAvatar] = useState<string>(() => {
+    try {
+      return localStorage.getItem('ipc_admin_avatar') || '';
+    } catch {
+      return '';
+    }
+  });
 
   useEffect(() => {
-    const handleStorage = () => setCatalogVersion(v => v + 1);
+    const handleStorage = () => {
+      setCatalogVersion(v => v + 1);
+      try {
+        setAdminAvatar(localStorage.getItem('ipc_admin_avatar') || '');
+      } catch {
+        // ignore
+      }
+    };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
@@ -456,7 +470,13 @@ export const AdminDashboardPage: React.FC = () => {
               marginBottom: '8px',
             }}
           >
-            <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '12px', flexShrink: 0 }}>{userInitials}</div>
+            <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '12px', flexShrink: 0, overflow: 'hidden' }}>
+              {adminAvatar ? (
+                <img src={adminAvatar} alt={userDisplayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                userInitials
+              )}
+            </div>
             {!sidebarCollapsed && (
               <div>
                 <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
