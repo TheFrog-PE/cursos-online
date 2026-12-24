@@ -1,0 +1,569 @@
+import React, { useState, useMemo } from 'react';
+import {
+  School,
+  Users,
+  CalendarCheck,
+  BookMarked,
+  Plus,
+  UserPlus,
+  Trash2,
+  AlertTriangle,
+  Award,
+  FileText,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  ShieldAlert,
+  Copy,
+  Check,
+} from 'lucide-react';
+import {
+  classroomService,
+  type EducationLevel,
+  type AttendanceStatus,
+  type AgendaEntryType,
+  type IncidentSeverity,
+} from '../services/classroomService';
+import { useAuth } from '../contexts/AuthContext';
+
+type TabId = 'members' | 'attendance' | 'agenda';
+
+const ATTENDANCE_OPTIONS: { status: AttendanceStatus; label: string; color: string; bg: string }[] = [
+  { status: 'PRESENTE', label: 'Presente', color: '#22c55e', bg: 'rgba(34, 197, 94, 0.14)' },
+  { status: 'TARDANZA', label: 'Tardanza', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.14)' },
+  { status: 'FALTA', label: 'Falta', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.14)' },
+  { status: 'JUSTIFICADA', label: 'Justificada', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.14)' },
+];
+
+export const AdminClassroomsPage: React.FC = () => {
+  const { user } = useAuth();
+  const actorName = user?.name || 'Administrador';
+
+  const [version, setVersion] = useState(0);
+  const refresh = () => setVersion((v) => v + 1);
+
+  const classrooms = useMemo(() => {
+    void version;
+    return classroomService.getClassrooms();
+  }, [version]);
+
+  const [selectedId, setSelectedId] = useState<string>(() => classrooms[0]?.id || '');
+  const activeClassroom = classrooms.find((c) => c.id === selectedId) || classrooms[0] || null;
+
+  const [tab, setTab] = useState<TabId>('members');
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  // Create classroom form
+  const [level, setLevel] = useState<EducationLevel>('Secundaria');
+  const [grade, setGrade] = useState('1.°');
+  const [section, setSection] = useState('A');
+  const [tutorName, setTutorName] = useState('');
+
+  // Add member / delegate teacher form
+  const [memberRole, setMemberRole] = useState<'TEACHER' | 'STUDENT'>('TEACHER');
+  const [memberName, setMemberName] = useState('');
+  const [memberEmail, setMemberEmail] = useState('');
+  const [memberSubject, setMemberSubject] = useState('');
+
+  // Attendance date
+  const [attendanceDate, setAttendanceDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  // Agenda entry form
+  const [agendaType, setAgendaType] = useState<AgendaEntryType>('ANOTACION');
+  const [agendaSeverity, setAgendaSeverity] = useState<IncidentSeverity>('LEVE');
+  const [agendaTarget, setAgendaTarget] = useState<string>('ALL');
+  const [agendaTitle, setAgendaTitle] = useState('');
+  const [agendaDesc, setAgendaDesc] = useState('');
+
+  const members = useMemo(() => {
+    void version;
+    return activeClassroom ? classroomService.getMembers(activeClassroom.id) : [];
+  }, [activeClassroom, version]);
+
+  const teachers = members.filter((m) => m.role === 'TEACHER' || m.role === 'TUTOR');
+  const students = members.filter((m) => m.role === 'STUDENT');
+
+  const attendanceRecords = useMemo(() => {
+    void version;
+    return activeClassroom ? classroomService.getAttendance(activeClassroom.id, attendanceDate) : [];
+  }, [activeClassroom, attendanceDate, version]);
+
+  const agendaEntries = useMemo(() => {
+    void version;
+    return activeClassroom ? classroomService.getAgenda(activeClassroom.id) : [];
+  }, [activeClassroom, version]);
+
+  const handleCreateClassroom = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!grade.trim() || !section.trim()) return;
+    const created = classroomService.createClassroom({
+      name: `${grade.trim()} ${level} — Sección ${section.trim().toUpperCase()}`,
+      level,
+      grade: grade.trim(),
+      section: section.trim().toUpperCase(),
+      academicYear: new Date().getFullYear().toString(),
+      tutorName: tutorName.trim() || actorName,
+    });
+    setSelectedId(created.id);
+    setTutorName('');
+    refresh();
+  };
+
+  const handleAddMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeClassroom || !memberName.trim() || !memberEmail.trim()) return;
+    classroomService.addMember({
+      classroomId: activeClassroom.id,
+      userName: memberName.trim(),
+      userEmail: memberEmail.trim().toLowerCase(),
+      role: memberRole,
+      subject: memberRole === 'TEACHER' ? memberSubject.trim() || 'General' : undefined,
+    });
+    setMemberName('');
+    setMemberEmail('');
+    setMemberSubject('');
+    refresh();
+  };
+
+  const handleSetAttendance = (studentEmail: string, studentName: string, status: AttendanceStatus) => {
+    if (!activeClassroom) return;
+    classroomService.setAttendance({
+      classroomId: activeClassroom.id,
+      date: attendanceDate,
+      studentEmail,
+      studentName,
+      status,
+      recordedBy: actorName,
+    });
+    refresh();
+  };
+
+  const handleCreateAgenda = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeClassroom || !agendaTitle.trim() || !agendaDesc.trim()) return;
+    const targetStudent = students.find((s) => s.userEmail === agendaTarget);
+    classroomService.addAgendaEntry({
+      classroomId: activeClassroom.id,
+      studentEmail: agendaTarget === 'ALL' ? 'ALL' : agendaTarget,
+      studentName: agendaTarget === 'ALL' ? 'Todo el salón' : targetStudent?.userName || agendaTarget,
+      type: agendaType,
+      severity: agendaType === 'LLAMADO_ATENCION' ? agendaSeverity : undefined,
+      title: agendaTitle.trim(),
+      description: agendaDesc.trim(),
+      authorName: actorName,
+    });
+    setAgendaTitle('');
+    setAgendaDesc('');
+    refresh();
+  };
+
+  const copyCode = (code: string) => {
+    navigator.clipboard?.writeText(code);
+    setCopiedCode(code);
+    window.setTimeout(() => setCopiedCode(null), 1800);
+  };
+
+  const inputStyle: React.CSSProperties = {
+    width: '100%',
+    backgroundColor: 'var(--bg-main)',
+    border: '1px solid var(--border-color)',
+    borderRadius: '8px',
+    padding: '10px 12px',
+    color: 'var(--text-main)',
+    fontSize: '13px',
+    outline: 'none',
+  };
+
+  return (
+    <div style={{ padding: '40px 48px', maxWidth: '1320px', margin: '0 auto', width: '100%' }}>
+      <div style={{ marginBottom: '28px' }}>
+        <div style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.16em', color: 'var(--primary-text, var(--primary))', textTransform: 'uppercase', marginBottom: '6px' }}>
+          MODO INSTITUCIÓN EDUCATIVA
+        </div>
+        <h1 style={{ fontSize: '32px', fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-main)', margin: '0 0 6px 0' }}>
+          SALONES, DOCENTES Y AGENDA ESCOLAR
+        </h1>
+        <p style={{ color: 'var(--text-muted)', fontSize: '14px', margin: 0 }}>
+          Organiza grados y secciones, delega docentes por materia, controla la asistencia diaria y registra anotaciones o llamados de atención.
+        </p>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '24px', alignItems: 'start' }}>
+        {/* Left Column: Classrooms list + inline creator */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>
+              <School size={16} color="var(--primary)" /> Salones activos ({classrooms.length})
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {classrooms.map((c) => {
+                const isSelected = activeClassroom?.id === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setSelectedId(c.id)}
+                    style={{
+                      textAlign: 'left',
+                      padding: '12px 14px',
+                      borderRadius: '10px',
+                      border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border-color)',
+                      backgroundColor: isSelected ? 'rgba(var(--primary-rgb), 0.14)' : 'var(--overlay-light)',
+                      color: 'var(--text-main)',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    <div style={{ fontSize: '13px', fontWeight: 700 }}>{c.name}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px' }}>
+                      Tutor: {c.tutorName}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleCreateClassroom}
+            style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '14px', padding: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>
+              <Plus size={15} color="var(--primary)" /> Nuevo Salón
+            </div>
+            <select value={level} onChange={(e) => setLevel(e.target.value as EducationLevel)} style={inputStyle}>
+              <option value="Inicial">Inicial</option>
+              <option value="Primaria">Primaria</option>
+              <option value="Secundaria">Secundaria</option>
+              <option value="Superior">Superior / Pre</option>
+            </select>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <input value={grade} onChange={(e) => setGrade(e.target.value)} placeholder="Grado (ej. 5.°)" style={inputStyle} required />
+              <input value={section} onChange={(e) => setSection(e.target.value)} placeholder="Sección (ej. A)" style={inputStyle} required />
+            </div>
+            <input value={tutorName} onChange={(e) => setTutorName(e.target.value)} placeholder="Nombre del Tutor" style={inputStyle} />
+            <button
+              type="submit"
+              style={{
+                backgroundColor: 'var(--primary)',
+                color: 'var(--primary-foreground, #ffffff)',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '10px',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Crear Salón
+            </button>
+          </form>
+        </div>
+
+        {/* Right Column: Active Classroom Workspace */}
+        {activeClassroom && (
+          <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', paddingBottom: '18px', borderBottom: '1px solid var(--border-color)', marginBottom: '20px' }}>
+              <div>
+                <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>{activeClassroom.name}</h2>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Nivel {activeClassroom.level} · Año {activeClassroom.academicYear} · Tutor: {activeClassroom.tutorName}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => copyCode(activeClassroom.inviteCode)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--primary-border)',
+                  backgroundColor: 'var(--primary-tint)',
+                  color: 'var(--primary-text, var(--primary))',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {copiedCode === activeClassroom.inviteCode ? <Check size={14} /> : <Copy size={14} />}
+                Código: {activeClassroom.inviteCode}
+              </button>
+            </div>
+
+            {/* Tabs */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '22px', flexWrap: 'wrap' }}>
+              {[
+                { id: 'members' as TabId, label: `Docentes y Alumnos (${members.length})`, icon: <Users size={15} /> },
+                { id: 'attendance' as TabId, label: 'Asistencia Diaria', icon: <CalendarCheck size={15} /> },
+                { id: 'agenda' as TabId, label: `Agenda y Llamados (${agendaEntries.length})`, icon: <BookMarked size={15} /> },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '10px 16px',
+                    borderRadius: '10px',
+                    border: tab === t.id ? '1px solid var(--primary)' : '1px solid var(--border-color)',
+                    backgroundColor: tab === t.id ? 'rgba(var(--primary-rgb), 0.15)' : 'var(--overlay-light)',
+                    color: tab === t.id ? 'var(--text-main)' : 'var(--text-muted)',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {t.icon} {t.label}
+                </button>
+              ))}
+            </div>
+
+            {/* TAB 1: MEMBERS & TEACHER DELEGATION */}
+            {tab === 'members' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <form onSubmit={handleAddMember} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 1fr 1fr auto', gap: '10px', alignItems: 'center', padding: '14px', borderRadius: '12px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
+                  <select value={memberRole} onChange={(e) => setMemberRole(e.target.value as 'TEACHER' | 'STUDENT')} style={inputStyle}>
+                    <option value="TEACHER">Docente</option>
+                    <option value="STUDENT">Alumno</option>
+                  </select>
+                  <input value={memberName} onChange={(e) => setMemberName(e.target.value)} placeholder="Nombre completo" style={inputStyle} required />
+                  <input type="email" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} placeholder="correo@colegio.edu.pe" style={inputStyle} required />
+                  <input
+                    value={memberSubject}
+                    onChange={(e) => setMemberSubject(e.target.value)}
+                    placeholder={memberRole === 'TEACHER' ? 'Materia (ej. Matemática)' : 'Alumno del salón'}
+                    disabled={memberRole === 'STUDENT'}
+                    style={{ ...inputStyle, opacity: memberRole === 'STUDENT' ? 0.5 : 1 }}
+                  />
+                  <button
+                    type="submit"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      backgroundColor: 'var(--primary)',
+                      color: 'var(--primary-foreground, #ffffff)',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '10px 14px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <UserPlus size={14} /> Asignar
+                  </button>
+                </form>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                  <div>
+                    <h3 style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px' }}>
+                      Docentes delegados ({teachers.length})
+                    </h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {teachers.map((t) => (
+                        <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: '10px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
+                          <div>
+                            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>{t.userName}</div>
+                            <div style={{ fontSize: '11px', color: 'var(--primary-text, var(--primary))', fontWeight: 600 }}>{t.subject || 'Docente'}</div>
+                          </div>
+                          <button type="button" onClick={() => { classroomService.removeMember(t.id); refresh(); }} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }} title="Quitar">
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px' }}>
+                      Alumnos matriculados ({students.length})
+                    </h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {students.map((s) => (
+                        <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: '10px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
+                          <div>
+                            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>{s.userName}</div>
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{s.userEmail}</div>
+                          </div>
+                          <button type="button" onClick={() => { classroomService.removeMember(s.id); refresh(); }} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }} title="Quitar">
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: ATTENDANCE */}
+            {tab === 'attendance' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)' }}>FECHA:</label>
+                    <input
+                      type="date"
+                      value={attendanceDate}
+                      onChange={(e) => setAttendanceDate(e.target.value)}
+                      style={{ ...inputStyle, width: 'auto' }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: '12px', fontSize: '12px', fontWeight: 600 }}>
+                    <span style={{ color: '#22c55e', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <CheckCircle2 size={14} /> {attendanceRecords.filter((r) => r.status === 'PRESENTE').length} Presentes
+                    </span>
+                    <span style={{ color: '#f59e0b', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <Clock size={14} /> {attendanceRecords.filter((r) => r.status === 'TARDANZA').length} Tardanzas
+                    </span>
+                    <span style={{ color: '#ef4444', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <XCircle size={14} /> {attendanceRecords.filter((r) => r.status === 'FALTA').length} Faltas
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {students.map((s) => {
+                    const current = attendanceRecords.find((r) => r.studentEmail === s.userEmail)?.status;
+                    return (
+                      <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', padding: '12px 14px', borderRadius: '10px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
+                        <div>
+                          <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{s.userName}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{s.userEmail}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                          {ATTENDANCE_OPTIONS.map((opt) => {
+                            const active = current === opt.status;
+                            return (
+                              <button
+                                key={opt.status}
+                                type="button"
+                                onClick={() => handleSetAttendance(s.userEmail, s.userName, opt.status)}
+                                style={{
+                                  padding: '6px 12px',
+                                  borderRadius: '8px',
+                                  border: active ? `1px solid ${opt.color}` : '1px solid var(--border-color)',
+                                  backgroundColor: active ? opt.bg : 'transparent',
+                                  color: active ? opt.color : 'var(--text-muted)',
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: AGENDA & INCIDENTS */}
+            {tab === 'agenda' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <form onSubmit={handleCreateAgenda} style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '16px', borderRadius: '12px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                    <select value={agendaType} onChange={(e) => setAgendaType(e.target.value as AgendaEntryType)} style={inputStyle}>
+                      <option value="ANOTACION">Anotación general</option>
+                      <option value="TAREA">Tarea / Práctica</option>
+                      <option value="FELICITACION">Felicitación</option>
+                      <option value="LLAMADO_ATENCION">Llamado de atención</option>
+                    </select>
+                    <select value={agendaTarget} onChange={(e) => setAgendaTarget(e.target.value)} style={inputStyle}>
+                      <option value="ALL">Todo el salón</option>
+                      {students.map((s) => (
+                        <option key={s.id} value={s.userEmail}>{s.userName}</option>
+                      ))}
+                    </select>
+                    {agendaType === 'LLAMADO_ATENCION' ? (
+                      <select value={agendaSeverity} onChange={(e) => setAgendaSeverity(e.target.value as IncidentSeverity)} style={inputStyle}>
+                        <option value="LEVE">Nivel: Leve</option>
+                        <option value="MODERADO">Nivel: Moderado</option>
+                        <option value="GRAVE">Nivel: Grave</option>
+                      </select>
+                    ) : (
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}>
+                        Visible en la libreta del alumno
+                      </div>
+                    )}
+                  </div>
+                  <input value={agendaTitle} onChange={(e) => setAgendaTitle(e.target.value)} placeholder="Título de la anotación o llamado de atención" style={inputStyle} required />
+                  <textarea value={agendaDesc} onChange={(e) => setAgendaDesc(e.target.value)} placeholder="Detalle para el alumno y apoderado..." rows={2} style={inputStyle} required />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="submit"
+                      style={{
+                        backgroundColor: 'var(--primary)',
+                        color: 'var(--primary-foreground, #ffffff)',
+                        border: 'none',
+                        borderRadius: '8px',
+                        padding: '10px 18px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Registrar en Agenda
+                    </button>
+                  </div>
+                </form>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {agendaEntries.map((entry) => {
+                    const isIncident = entry.type === 'LLAMADO_ATENCION';
+                    const isPraise = entry.type === 'FELICITACION';
+                    const accent = isIncident ? '#ef4444' : isPraise ? '#22c55e' : 'var(--primary-text, var(--primary))';
+                    return (
+                      <div key={entry.id} style={{ padding: '14px 16px', borderRadius: '12px', backgroundColor: 'var(--overlay-light)', border: `1px solid ${isIncident ? 'rgba(239, 68, 68, 0.35)' : 'var(--border-color)'}` }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, color: accent }}>
+                            {isIncident ? <ShieldAlert size={15} /> : isPraise ? <Award size={15} /> : <FileText size={15} />}
+                            <span>{entry.type.replace('_', ' ')}</span>
+                            {entry.severity && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(239, 68, 68, 0.16)' }}>{entry.severity}</span>}
+                            <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>· Para: {entry.studentName}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => { classroomService.toggleAgendaParentSeen(entry.id); refresh(); }}
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              padding: '4px 10px',
+                              borderRadius: '999px',
+                              border: '1px solid var(--border-color)',
+                              backgroundColor: entry.parentSeen ? 'rgba(34, 197, 94, 0.14)' : 'transparent',
+                              color: entry.parentSeen ? '#22c55e' : 'var(--text-muted)',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {entry.parentSeen ? 'Visto por apoderado' : 'Pendiente de firma'}
+                          </button>
+                        </div>
+                        <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>{entry.title}</div>
+                        <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 6px 0' }}>{entry.description}</p>
+                        <div style={{ fontSize: '11px', color: 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <AlertTriangle size={11} style={{ opacity: isIncident ? 1 : 0 }} />
+                          Registrado por {entry.authorName} · {new Date(entry.createdAt).toLocaleDateString('es-PE')}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

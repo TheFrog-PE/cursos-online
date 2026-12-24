@@ -5,11 +5,12 @@ import {
   Search, LayoutDashboard, Users, BookOpen, CreditCard, 
   Settings, HelpCircle, UsersRound, ArrowUpRight,
   Clock, Book, DollarSign, UploadCloud, CheckCircle2,
-  FileText, Edit2, Trash2, ChevronLeft, ChevronRight, UserPlus, LogOut, LayoutGrid, List, X, Video, Tag, PanelLeftClose, PanelLeftOpen
+  FileText, Edit2, Trash2, ChevronLeft, ChevronRight, UserPlus, LogOut, LayoutGrid, List, X, Video, Tag, PanelLeftClose, PanelLeftOpen, School
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { BrandName } from './BrandName';
 import { BrandLogo } from './BrandLogo';
+import { useBrand } from '../contexts/BrandContext';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 import { AdminDashboardSkeleton } from './AdminDashboardSkeleton';
 import { AdminUsersSkeleton } from './AdminUsersSkeleton';
@@ -29,8 +30,9 @@ const AdminPaymentsPage = lazy(() => import('./AdminPaymentsPage').then(m => ({ 
 const AdminSettingsPage = lazy(() => import('./AdminSettingsPage').then(m => ({ default: m.AdminSettingsPage })));
 const AdminSupportPage = lazy(() => import('./AdminSupportPage').then(m => ({ default: m.AdminSupportPage })));
 const AdminBenefitsPage = lazy(() => import('./AdminBenefitsPage').then(m => ({ default: m.AdminBenefitsPage })));
+const AdminClassroomsPage = lazy(() => import('./AdminClassroomsPage').then(m => ({ default: m.AdminClassroomsPage })));
 
-type AdminSection = 'dashboard' | 'users' | 'benefits' | 'courses' | 'events' | 'payments' | 'settings' | 'support';
+type AdminSection = 'dashboard' | 'users' | 'benefits' | 'courses' | 'events' | 'classrooms' | 'payments' | 'settings' | 'support';
 
 const ROLE_TRANSLATIONS: Record<string, string> = {
   'ADMIN': 'Administrador',
@@ -41,6 +43,8 @@ const ROLE_TRANSLATIONS: Record<string, string> = {
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout, isDemoMode } = useAuth();
+  const { brand } = useBrand();
+  const isEducational = brand.category === 'educativas';
   const role = user?.role === 'EDITOR' ? 'EDITOR' : 'ADMIN';
 
   const [section, setSection] = useState<AdminSection>(role === 'EDITOR' ? 'courses' : 'dashboard');
@@ -223,16 +227,19 @@ export const AdminDashboardPage: React.FC = () => {
       return item.label.toLowerCase().includes(globalSearch.toLowerCase());
     });
 
-  const navItems: { id: AdminSection; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} />, adminOnly: true },
-    { id: 'users',     label: 'Usuarios y Roles', icon: <Users size={16} />, adminOnly: true },
-    { id: 'benefits',  label: 'Beneficios y Cupones', icon: <Tag size={16} /> },
-    { id: 'events',    label: 'Eventos', icon: <Video size={16} /> },
-    { id: 'courses',   label: 'Cursos', icon: <BookOpen size={16} /> },
-    { id: 'payments',  label: 'Pagos', icon: <CreditCard size={16} />, adminOnly: true },
+  const navItems: { id: AdminSection; label: string; icon: React.ReactNode; adminOnly?: boolean; eduOnly?: boolean }[] = [
+    { id: 'dashboard',  label: 'Dashboard', icon: <LayoutDashboard size={16} />, adminOnly: true },
+    { id: 'users',      label: 'Usuarios y Roles', icon: <Users size={16} />, adminOnly: true },
+    { id: 'classrooms', label: 'Salones y Agenda', icon: <School size={16} />, eduOnly: true },
+    { id: 'benefits',   label: 'Beneficios y Cupones', icon: <Tag size={16} /> },
+    { id: 'events',     label: 'Eventos', icon: <Video size={16} /> },
+    { id: 'courses',    label: 'Cursos', icon: <BookOpen size={16} /> },
+    { id: 'payments',   label: 'Pagos', icon: <CreditCard size={16} />, adminOnly: true },
   ];
 
-  const visibleNavItems = navItems.filter(item => role === 'ADMIN' || !item.adminOnly);
+  const visibleNavItems = navItems.filter(
+    item => (role === 'ADMIN' || !item.adminOnly) && (!item.eduOnly || isEducational)
+  );
 
   // Removing early return so the main sidebar is preserved
 
@@ -1215,6 +1222,13 @@ export const AdminDashboardPage: React.FC = () => {
           {section === 'settings' && (
             <Suspense fallback={<AdminDashboardSkeleton />}>
               <AdminSettingsPage />
+            </Suspense>
+          )}
+
+          {/* ─── CLASSROOMS & AGENDA (Solo Institución Educativa) ─── */}
+          {section === 'classrooms' && isEducational && (
+            <Suspense fallback={<AdminDashboardSkeleton />}>
+              <AdminClassroomsPage />
             </Suspense>
           )}
 

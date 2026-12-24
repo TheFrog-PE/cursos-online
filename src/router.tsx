@@ -18,6 +18,7 @@ const StudentBenefitsPage = lazy(() => import('./components/StudentBenefitsPage'
 const StudentEventsCalendarPage = lazy(() => import('./components/StudentEventsCalendarPage').then(m => ({ default: m.StudentEventsCalendarPage })));
 const CertificateVerifyPage = lazy(() => import('./components/CertificateVerifyPage').then(m => ({ default: m.CertificateVerifyPage })));
 const WelcomeOnboardingPage = lazy(() => import('./components/WelcomeOnboardingPage').then(m => ({ default: m.WelcomeOnboardingPage })));
+const StudentClassroomPage = lazy(() => import('./components/StudentClassroomPage').then(m => ({ default: m.StudentClassroomPage })));
 
 
 const withSuspense = (Component: React.ComponentType) => (
@@ -76,6 +77,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute>
         {withSuspense(DashboardPage)}
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/mi-salon',
+    element: (
+      <ProtectedRoute>
+        {withSuspense(StudentClassroomPage)}
       </ProtectedRoute>
     ),
   },

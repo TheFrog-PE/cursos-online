@@ -620,3 +620,84 @@ DROP POLICY IF EXISTS "Admin o editor sube archivos en media" ON storage.objects
 CREATE POLICY "Admin o editor sube archivos en media"
   ON storage.objects FOR INSERT
   WITH CHECK (bucket_id = 'media' AND public.is_admin_or_editor());
+
+
+-- ==============================================================================
+-- MODO INSTITUCIÓN EDUCATIVA: Salones, Miembros/Docentes, Asistencia y Agenda
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS public.classrooms (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  level TEXT NOT NULL CHECK (level IN ('Inicial', 'Primaria', 'Secundaria', 'Superior')),
+  grade TEXT NOT NULL,
+  section TEXT NOT NULL,
+  academic_year TEXT NOT NULL DEFAULT '2026',
+  tutor_name TEXT NOT NULL,
+  invite_code TEXT UNIQUE NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.classroom_members (
+  id TEXT PRIMARY KEY,
+  classroom_id TEXT NOT NULL REFERENCES public.classrooms(id) ON DELETE CASCADE,
+  user_email TEXT NOT NULL,
+  user_name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('STUDENT', 'TEACHER', 'TUTOR')),
+  subject TEXT,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.classroom_attendance (
+  id TEXT PRIMARY KEY,
+  classroom_id TEXT NOT NULL REFERENCES public.classrooms(id) ON DELETE CASCADE,
+  date DATE NOT NULL,
+  student_email TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('PRESENTE', 'TARDANZA', 'FALTA', 'JUSTIFICADA')),
+  recorded_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.classroom_agenda (
+  id TEXT PRIMARY KEY,
+  classroom_id TEXT NOT NULL REFERENCES public.classrooms(id) ON DELETE CASCADE,
+  student_email TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('ANOTACION', 'TAREA', 'FELICITACION', 'LLAMADO_ATENCION')),
+  severity TEXT CHECK (severity IN ('LEVE', 'MODERADO', 'GRAVE')),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  author_name TEXT NOT NULL,
+  parent_seen BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_classroom_members_cid ON public.classroom_members(classroom_id);
+CREATE INDEX IF NOT EXISTS idx_classroom_attendance_cid_date ON public.classroom_attendance(classroom_id, date);
+CREATE INDEX IF NOT EXISTS idx_classroom_agenda_cid ON public.classroom_agenda(classroom_id);
+
+ALTER TABLE public.classrooms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.classroom_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.classroom_attendance ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.classroom_agenda ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Lectura salones autenticados" ON public.classrooms;
+CREATE POLICY "Lectura salones autenticados" ON public.classrooms FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "Gestión salones admin/docente" ON public.classrooms;
+CREATE POLICY "Gestión salones admin/docente" ON public.classrooms FOR ALL USING (public.is_admin_or_editor()) WITH CHECK (public.is_admin_or_editor());
+
+DROP POLICY IF EXISTS "Lectura miembros salon" ON public.classroom_members;
+CREATE POLICY "Lectura miembros salon" ON public.classroom_members FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "Gestión miembros salon" ON public.classroom_members;
+CREATE POLICY "Gestión miembros salon" ON public.classroom_members FOR ALL USING (public.is_admin_or_editor()) WITH CHECK (public.is_admin_or_editor());
+
+DROP POLICY IF EXISTS "Lectura asistencia salon" ON public.classroom_attendance;
+CREATE POLICY "Lectura asistencia salon" ON public.classroom_attendance FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "Gestión asistencia salon" ON public.classroom_attendance;
+CREATE POLICY "Gestión asistencia salon" ON public.classroom_attendance FOR ALL USING (public.is_admin_or_editor()) WITH CHECK (public.is_admin_or_editor());
+
+DROP POLICY IF EXISTS "Lectura agenda salon" ON public.classroom_agenda;
+CREATE POLICY "Lectura agenda salon" ON public.classroom_agenda FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "Gestión agenda salon" ON public.classroom_agenda;
+CREATE POLICY "Gestión agenda salon" ON public.classroom_agenda FOR ALL USING (public.is_admin_or_editor()) WITH CHECK (public.is_admin_or_editor());

@@ -13,11 +13,13 @@ import {
   Award,
   Calendar,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  School
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { useBrand } from '../contexts/BrandContext';
 import { CustomSelect } from './CustomSelect';
 import { getMergedCourses, resolveCoursePath } from '../types/courses';
 import { communityService } from '../services/communityService';
@@ -39,6 +41,8 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
+  const { brand } = useBrand();
+  const isEducational = brand.category === 'educativas';
   const { collapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useSidebarCollapsed();
 
   const [catalogVersion, setCatalogVersion] = React.useState(0);
@@ -136,6 +140,11 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
               <button onClick={() => { go('/dashboard'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/dashboard') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <Home size={16} /> Inicio
               </button>
+              {isEducational && (
+                <button onClick={() => { go('/mi-salon'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/mi-salon') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/mi-salon') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+                  <School size={16} /> Mi Salón y Agenda
+                </button>
+              )}
               <button onClick={() => { go('/dashboard?vista=cursos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard?vista=cursos') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/dashboard?vista=cursos') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><BookOpen size={16} /> Cursos</span>
                 {coursesCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontWeight: 700 }}>{coursesCount}</span>}
@@ -287,6 +296,27 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             </a>
             {sidebarCollapsed && <div className="sidebar-hover-bubble">Inicio</div>}
           </div>
+
+          {isEducational && (
+            <div className="sidebar-item-wrap">
+              <a
+                href="#"
+                onClick={(e) => { e.preventDefault(); go('/mi-salon'); }}
+                aria-label="Mi Salón y Agenda"
+                style={{
+                  ...getNavStyle('/mi-salon'),
+                  justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
+                  padding: sidebarCollapsed ? '11px' : '11px 15px',
+                  width: sidebarCollapsed ? '44px' : 'auto',
+                  height: sidebarCollapsed ? '44px' : 'auto',
+                }}
+                className={`hover-nav ${isPathActive('/mi-salon') ? 'active' : ''}`}
+              >
+                <School size={16} /> {!sidebarCollapsed && <span>Mi Salón y Agenda</span>}
+              </a>
+              {sidebarCollapsed && <div className="sidebar-hover-bubble">Mi Salón y Agenda</div>}
+            </div>
+          )}
 
           <SidebarCatalogMenu
             collapsed={sidebarCollapsed}
