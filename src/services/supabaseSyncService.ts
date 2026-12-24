@@ -12,7 +12,7 @@ export function isSupabaseConfigured(): boolean {
 
 export async function uploadMediaToStorage(
   file: File,
-  folder: 'logos' | 'thumbnails'
+  folder: 'logos' | 'thumbnails' | 'avatars'
 ): Promise<string | null> {
   if (!isSupabaseConfigured()) return null;
   try {

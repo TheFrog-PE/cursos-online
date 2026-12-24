@@ -26,6 +26,8 @@ import {
 import { useBrand } from '../contexts/BrandContext';
 import { moduleConfigService, type PlatformModulesConfig } from '../services/moduleConfigService';
 import { auditService } from '../services/auditService';
+import { optimizeAvatarImage } from '../utils/imageOptimizer';
+import { uploadMediaToStorage, syncRowToSupabase } from '../services/supabaseSyncService';
 import {
   BRAND_COLOR_PALETTES,
   normalizeHexColor,
@@ -111,17 +113,27 @@ export const AdminSettingsPage: React.FC = () => {
     }
 
     try {
-      const dataUrl = await brandingService.toDataUrl(file);
-      setAdminAvatar(dataUrl);
+      const optimized = await optimizeAvatarImage(file, 256, 0.82);
+      // Try uploading optimized WebP to Supabase Storage; fall back to compact dataUrl
+      const cloudUrl = await uploadMediaToStorage(optimized.file, 'avatars');
+      const finalUrl = cloudUrl || optimized.dataUrl;
+
+      setAdminAvatar(finalUrl);
       setAvatarError(null);
       try {
-        localStorage.setItem('ipc_admin_avatar', dataUrl);
+        localStorage.setItem('ipc_admin_avatar', finalUrl);
         window.dispatchEvent(new Event('storage'));
       } catch {
         // ignore quota errors
       }
+      // Persist to Supabase platform_settings when configured
+      void syncRowToSupabase('platform_settings', {
+        key: 'admin_avatar_url',
+        value: finalUrl,
+        updated_at: new Date().toISOString(),
+      });
     } catch {
-      setAvatarError('No se pudo leer la imagen seleccionada.');
+      setAvatarError('No se pudo optimizar o leer la imagen seleccionada.');
     }
   };
 
@@ -134,6 +146,11 @@ export const AdminSettingsPage: React.FC = () => {
     } catch {
       // ignore
     }
+    void syncRowToSupabase('platform_settings', {
+      key: 'admin_avatar_url',
+      value: '',
+      updated_at: new Date().toISOString(),
+    });
   };
 
   // Live full-window preview: applies draft edits immediately across the entire window

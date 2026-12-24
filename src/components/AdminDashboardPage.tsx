@@ -646,7 +646,13 @@ export const AdminDashboardPage: React.FC = () => {
               <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
               <div style={{ fontSize: '9px', fontWeight: 700, color: 'var(--accent)', letterSpacing: '0.1em' }}>{(ROLE_TRANSLATIONS[role] || role).toUpperCase()}</div>
             </div>
-            <div className="header-user-avatar" style={{ width: '38px', height: '38px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '12px' }}>{userInitials}</div>
+            <div className="header-user-avatar" style={{ width: '38px', height: '38px', borderRadius: '50%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '12px', overflow: 'hidden', flexShrink: 0 }}>
+              {adminAvatar ? (
+                <img src={adminAvatar} alt={userDisplayName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                userInitials
+              )}
+            </div>
           </div>
         </header>
 
