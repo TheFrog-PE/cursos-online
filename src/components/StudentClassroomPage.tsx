@@ -10,22 +10,30 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
+  ClipboardCheck,
+  Send,
 } from 'lucide-react';
 import { StudentSidebar } from './StudentSidebar';
 import { StudentHeader } from './StudentHeader';
 import { StudentFooter } from './StudentFooter';
 import { useAuth } from '../contexts/AuthContext';
 import { classroomService } from '../services/classroomService';
+import { stemExamService } from '../services/stemExamService';
+import { FormulaKeyboard, StemWhiteboard } from './StemToolsPanel';
 
 export const StudentClassroomPage: React.FC = () => {
   const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [version, setVersion] = useState(0);
   const refresh = () => setVersion((v) => v + 1);
+  const [openEvalId, setOpenEvalId] = useState<string | null>(null);
+  const [answerText, setAnswerText] = useState('');
+  const [sketchImage, setSketchImage] = useState('');
 
   const studentEmail = (user?.email || 'estudiante@ipdcompliance.com').toLowerCase();
+  const studentName = user?.name || 'Estudiante';
 
-  const { classroom, teachers, attendance, agenda } = useMemo(() => {
+  const { classroom, teachers, attendance, agenda, assessments } = useMemo(() => {
     void version;
     const allMembers = classroomService.getMembers();
     const myMembership = allMembers.find(
@@ -36,7 +44,7 @@ export const StudentClassroomPage: React.FC = () => {
       classrooms.find((c) => c.id === myMembership?.classroomId) || classrooms[0] || null;
 
     if (!active) {
-      return { classroom: null, teachers: [], attendance: [], agenda: [] };
+      return { classroom: null, teachers: [], attendance: [], agenda: [], assessments: [] };
     }
 
     const roomMembers = classroomService.getMembers(active.id);
@@ -50,12 +58,14 @@ export const StudentClassroomPage: React.FC = () => {
         (e) =>
           e.studentEmail === 'ALL' || e.studentEmail.toLowerCase() === studentEmail,
       );
+    const roomAssessments = stemExamService.getAssessments(active.id);
 
     return {
       classroom: active,
       teachers: roomTeachers,
       attendance: myAttendance,
       agenda: myAgenda,
+      assessments: roomAssessments,
     };
   }, [studentEmail, version]);
 
@@ -176,6 +186,119 @@ export const StudentClassroomPage: React.FC = () => {
               </div>
             </section>
           </div>
+
+          {/* Evaluaciones y Prácticas STEM */}
+          {classroom && (
+            <section style={{ marginTop: '24px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '16px', padding: '24px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '16px', fontWeight: 700, marginBottom: '16px' }}>
+                <ClipboardCheck size={18} color="var(--primary)" /> Evaluaciones y Prácticas STEM ({assessments.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {assessments.map((ev) => {
+                  const mySub = stemExamService
+                    .getSubmissions(ev.id)
+                    .find((s) => s.studentEmail.toLowerCase() === studentEmail);
+                  const isOpen = openEvalId === ev.id;
+                  return (
+                    <div key={ev.id} style={{ padding: '16px', borderRadius: '12px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text, var(--primary))' }}>
+                          {ev.subject}
+                        </span>
+                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                          Límite: <strong>{ev.dueDate}</strong>
+                          {mySub?.grade !== undefined && (
+                            <span style={{ marginLeft: '10px', color: '#22c55e', fontWeight: 700 }}>Nota: {mySub.grade}/20</span>
+                          )}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '15px', fontWeight: 700 }}>{ev.title}</div>
+                      <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '6px 0 12px 0' }}>{ev.instructions}</p>
+                      {ev.attachmentImage && (
+                        <img src={ev.attachmentImage} alt={ev.title} style={{ maxWidth: '300px', width: '100%', borderRadius: '8px', border: '1px solid var(--border-color)', marginBottom: '12px' }} />
+                      )}
+
+                      {mySub ? (
+                        <div style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--bg-main)', border: '1px solid rgba(34, 197, 94, 0.35)', fontSize: '12px' }}>
+                          <strong style={{ color: '#22c55e' }}>Entrega enviada:</strong> {mySub.answerText}
+                        </div>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenEvalId(isOpen ? null : ev.id);
+                              setAnswerText('');
+                              setSketchImage('');
+                            }}
+                            style={{
+                              padding: '8px 14px',
+                              borderRadius: '8px',
+                              border: 'none',
+                              backgroundColor: 'var(--primary)',
+                              color: '#ffffff',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {isOpen ? 'Cerrar editor' : 'Resolver práctica (Fórmulas + Pizarra)'}
+                          </button>
+
+                          {isOpen && (
+                            <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                              <FormulaKeyboard onInsert={(sym) => setAnswerText((prev) => `${prev}${sym}`)} />
+                              <textarea
+                                value={answerText}
+                                onChange={(e) => setAnswerText(e.target.value)}
+                                placeholder="Escribe tu procedimiento y respuesta usando el teclado STEM..."
+                                rows={3}
+                                style={{ width: '100%', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 12px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                              />
+                              <StemWhiteboard onExportImage={setSketchImage} attachedImage={sketchImage} />
+                              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (!answerText.trim() && !sketchImage) return;
+                                    stemExamService.submitAnswer({
+                                      assessmentId: ev.id,
+                                      classroomId: classroom.id,
+                                      studentEmail,
+                                      studentName,
+                                      answerText: answerText.trim() || 'Resolución adjunta en gráfico/foto.',
+                                      sketchImage: sketchImage || undefined,
+                                    });
+                                    setOpenEvalId(null);
+                                    refresh();
+                                  }}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    padding: '10px 18px',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    backgroundColor: '#22c55e',
+                                    color: '#ffffff',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  <Send size={13} /> Enviar Resolución
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
 
         <StudentFooter />

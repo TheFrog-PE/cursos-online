@@ -701,3 +701,52 @@ DROP POLICY IF EXISTS "Lectura agenda salon" ON public.classroom_agenda;
 CREATE POLICY "Lectura agenda salon" ON public.classroom_agenda FOR SELECT USING (auth.role() = 'authenticated');
 DROP POLICY IF EXISTS "Gestión agenda salon" ON public.classroom_agenda;
 CREATE POLICY "Gestión agenda salon" ON public.classroom_agenda FOR ALL USING (public.is_admin_or_editor()) WITH CHECK (public.is_admin_or_editor());
+
+
+-- ==============================================================================
+-- MODO INSTITUCIÓN EDUCATIVA (FASE 2): Evaluaciones STEM y Entregas
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS public.classroom_assessments (
+  id TEXT PRIMARY KEY,
+  classroom_id TEXT NOT NULL REFERENCES public.classrooms(id) ON DELETE CASCADE,
+  subject TEXT NOT NULL,
+  title TEXT NOT NULL,
+  instructions TEXT NOT NULL,
+  due_date DATE NOT NULL,
+  pdf_url TEXT,
+  attachment_image TEXT,
+  author_name TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.classroom_submissions (
+  id TEXT PRIMARY KEY,
+  assessment_id TEXT NOT NULL REFERENCES public.classroom_assessments(id) ON DELETE CASCADE,
+  classroom_id TEXT NOT NULL REFERENCES public.classrooms(id) ON DELETE CASCADE,
+  student_email TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  answer_text TEXT NOT NULL,
+  sketch_image TEXT,
+  grade NUMERIC(4,2),
+  feedback TEXT,
+  submitted_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_assessments_cid ON public.classroom_assessments(classroom_id);
+CREATE INDEX IF NOT EXISTS idx_submissions_aid ON public.classroom_submissions(assessment_id);
+
+ALTER TABLE public.classroom_assessments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.classroom_submissions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Lectura evaluaciones salon" ON public.classroom_assessments;
+CREATE POLICY "Lectura evaluaciones salon" ON public.classroom_assessments FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "Gestión evaluaciones admin/docente" ON public.classroom_assessments;
+CREATE POLICY "Gestión evaluaciones admin/docente" ON public.classroom_assessments FOR ALL USING (public.is_admin_or_editor()) WITH CHECK (public.is_admin_or_editor());
+
+DROP POLICY IF EXISTS "Lectura entregas evaluaciones" ON public.classroom_submissions;
+CREATE POLICY "Lectura entregas evaluaciones" ON public.classroom_submissions FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "Inserción entregas estudiantes" ON public.classroom_submissions;
+CREATE POLICY "Inserción entregas estudiantes" ON public.classroom_submissions FOR INSERT WITH CHECK (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "Calificación entregas admin/docente" ON public.classroom_submissions;
+CREATE POLICY "Calificación entregas admin/docente" ON public.classroom_submissions FOR UPDATE USING (public.is_admin_or_editor());

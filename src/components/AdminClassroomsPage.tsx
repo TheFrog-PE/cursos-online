@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   Copy,
   Check,
+  ClipboardCheck,
 } from 'lucide-react';
 import {
   classroomService,
@@ -24,10 +25,12 @@ import {
   type AgendaEntryType,
   type IncidentSeverity,
 } from '../services/classroomService';
+import { stemExamService } from '../services/stemExamService';
+import { FormulaKeyboard, StemWhiteboard } from './StemToolsPanel';
 import { useAuth } from '../contexts/AuthContext';
 import { CustomSelect } from './CustomSelect';
 
-type TabId = 'members' | 'attendance' | 'agenda';
+type TabId = 'members' | 'attendance' | 'agenda' | 'assessments';
 
 const ATTENDANCE_OPTIONS: { status: AttendanceStatus; label: string; color: string; bg: string }[] = [
   { status: 'PRESENTE', label: 'Presente', color: '#22c55e', bg: 'rgba(34, 197, 94, 0.14)' },
@@ -75,6 +78,42 @@ export const AdminClassroomsPage: React.FC = () => {
   const [agendaTarget, setAgendaTarget] = useState<string>('ALL');
   const [agendaTitle, setAgendaTitle] = useState('');
   const [agendaDesc, setAgendaDesc] = useState('');
+
+  // STEM Assessment form
+  const [evalSubject, setEvalSubject] = useState('Matemática');
+  const [evalTitle, setEvalTitle] = useState('');
+  const [evalInstructions, setEvalInstructions] = useState('');
+  const [evalDueDate, setEvalDueDate] = useState(() => new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+  const [evalPdfUrl, setEvalPdfUrl] = useState('');
+  const [evalAttachment, setEvalAttachment] = useState<string>('');
+  const [showTeacherBoard, setShowTeacherBoard] = useState(false);
+  const [gradeDrafts, setGradeDrafts] = useState<Record<string, string>>({});
+
+  const assessments = useMemo(() => {
+    void version;
+    return activeClassroom ? stemExamService.getAssessments(activeClassroom.id) : [];
+  }, [activeClassroom, version]);
+
+  const handleCreateAssessment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeClassroom || !evalTitle.trim() || !evalInstructions.trim()) return;
+    stemExamService.createAssessment({
+      classroomId: activeClassroom.id,
+      subject: evalSubject.trim() || 'General',
+      title: evalTitle.trim(),
+      instructions: evalInstructions.trim(),
+      dueDate: evalDueDate,
+      pdfUrl: evalPdfUrl.trim() || undefined,
+      attachmentImage: evalAttachment || undefined,
+      authorName: actorName,
+    });
+    setEvalTitle('');
+    setEvalInstructions('');
+    setEvalPdfUrl('');
+    setEvalAttachment('');
+    setShowTeacherBoard(false);
+    refresh();
+  };
 
   const members = useMemo(() => {
     void version;
@@ -304,6 +343,7 @@ export const AdminClassroomsPage: React.FC = () => {
                 { id: 'members' as TabId, label: `Docentes y Alumnos (${members.length})`, icon: <Users size={15} /> },
                 { id: 'attendance' as TabId, label: 'Asistencia Diaria', icon: <CalendarCheck size={15} /> },
                 { id: 'agenda' as TabId, label: `Agenda y Llamados (${agendaEntries.length})`, icon: <BookMarked size={15} /> },
+                { id: 'assessments' as TabId, label: `Evaluaciones STEM (${assessments.length})`, icon: <ClipboardCheck size={15} /> },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -579,6 +619,152 @@ export const AdminClassroomsPage: React.FC = () => {
                           <AlertTriangle size={11} style={{ opacity: isIncident ? 1 : 0 }} />
                           Registrado por {entry.authorName} · {new Date(entry.createdAt).toLocaleDateString('es-PE')}
                         </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: EVALUACIONES STEM */}
+            {tab === 'assessments' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <form onSubmit={handleCreateAssessment} style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px', borderRadius: '12px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr 160px', gap: '10px' }}>
+                    <CustomSelect
+                      value={evalSubject}
+                      onChange={(val) => setEvalSubject(val)}
+                      style={{ width: '100%', minWidth: '100%' }}
+                      options={[
+                        { value: 'Matemática', label: 'Matemática' },
+                        { value: 'Física', label: 'Física' },
+                        { value: 'Química', label: 'Química' },
+                        { value: 'Biología', label: 'Biología' },
+                        { value: 'Comunicación', label: 'Comunicación' },
+                      ]}
+                    />
+                    <input value={evalTitle} onChange={(e) => setEvalTitle(e.target.value)} placeholder="Título de la práctica o examen" style={inputStyle} required />
+                    <input type="date" value={evalDueDate} onChange={(e) => setEvalDueDate(e.target.value)} style={inputStyle} required />
+                  </div>
+
+                  <FormulaKeyboard onInsert={(sym) => setEvalInstructions((prev) => `${prev}${sym}`)} />
+
+                  <textarea
+                    value={evalInstructions}
+                    onChange={(e) => setEvalInstructions(e.target.value)}
+                    placeholder="Enunciado del examen o práctica (puedes insertar símbolos STEM arriba)..."
+                    rows={3}
+                    style={inputStyle}
+                    required
+                  />
+
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <input value={evalPdfUrl} onChange={(e) => setEvalPdfUrl(e.target.value)} placeholder="Enlace PDF opcional (Drive / Supabase)" style={{ ...inputStyle, flex: 1, minWidth: '220px' }} />
+                    <button
+                      type="button"
+                      onClick={() => setShowTeacherBoard((s) => !s)}
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border-color)',
+                        backgroundColor: showTeacherBoard ? 'var(--primary-tint)' : 'var(--bg-main)',
+                        color: showTeacherBoard ? 'var(--primary-text, var(--primary))' : 'var(--text-main)',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {showTeacherBoard ? 'Ocultar pizarra de dibujo' : 'Abrir pizarra / gráfico STEM'}
+                    </button>
+                    <button
+                      type="submit"
+                      style={{
+                        backgroundColor: 'var(--primary)',
+                        color: 'var(--primary-foreground, #ffffff)',
+                        border: 'none',
+                        borderRadius: '8px',
+                        padding: '10px 18px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Publicar Evaluación
+                    </button>
+                  </div>
+
+                  {showTeacherBoard && (
+                    <StemWhiteboard onExportImage={setEvalAttachment} attachedImage={evalAttachment} />
+                  )}
+                </form>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {assessments.map((ev) => {
+                    const subs = stemExamService.getSubmissions(ev.id);
+                    return (
+                      <div key={ev.id} style={{ padding: '16px', borderRadius: '12px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text, var(--primary))' }}>
+                            {ev.subject}
+                          </span>
+                          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                            Entrega límite: <strong>{ev.dueDate}</strong> · {subs.length} entrega(s)
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)' }}>{ev.title}</div>
+                        <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '6px 0' }}>{ev.instructions}</p>
+                        {ev.attachmentImage && (
+                          <img src={ev.attachmentImage} alt={ev.title} style={{ maxWidth: '320px', width: '100%', borderRadius: '8px', border: '1px solid var(--border-color)', marginTop: '8px' }} />
+                        )}
+                        {subs.length > 0 && (
+                          <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Entregas de Alumnos</div>
+                            {subs.map((sub) => (
+                              <div key={sub.id} style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                                <div style={{ flex: 1, minWidth: '200px' }}>
+                                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>{sub.studentName}</div>
+                                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{sub.answerText}</div>
+                                  {sub.sketchImage && (
+                                    <img src={sub.sketchImage} alt="Resolución alumno" style={{ maxWidth: '220px', borderRadius: '6px', marginTop: '6px', border: '1px solid var(--border-color)' }} />
+                                  )}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={20}
+                                    value={gradeDrafts[sub.id] ?? (sub.grade !== undefined ? String(sub.grade) : '')}
+                                    onChange={(e) => setGradeDrafts((prev) => ({ ...prev, [sub.id]: e.target.value }))}
+                                    placeholder="0-20"
+                                    style={{ ...inputStyle, width: '70px', textAlign: 'center' }}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const val = Number(gradeDrafts[sub.id] ?? sub.grade ?? 0);
+                                      if (!Number.isNaN(val)) {
+                                        stemExamService.gradeSubmission(sub.id, Math.max(0, Math.min(20, val)), 'Calificado por docente');
+                                        refresh();
+                                      }
+                                    }}
+                                    style={{
+                                      padding: '8px 12px',
+                                      borderRadius: '8px',
+                                      border: 'none',
+                                      backgroundColor: '#22c55e',
+                                      color: '#ffffff',
+                                      fontSize: '11px',
+                                      fontWeight: 700,
+                                      cursor: 'pointer',
+                                    }}
+                                  >
+                                    Calificar
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
