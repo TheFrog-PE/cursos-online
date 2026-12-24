@@ -395,7 +395,7 @@ function CreateUserSidePanel({ focusTrigger = 0, onCreateSuccess }: CreateUserPa
           lastActivity: 'Ahora mismo'
         });
       } else {
-        const regRes = await authService.register({
+        const regRes = await authService.createUserByAdmin({
           name: form.name.trim(),
           email: form.email.trim(),
           password: form.password,

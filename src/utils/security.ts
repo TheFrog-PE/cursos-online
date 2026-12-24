@@ -28,7 +28,8 @@ export function openSafeExternalUrl(rawUrl?: string | null): void {
   if (!rawUrl) return;
   try {
     const parsed = new URL(rawUrl, window.location.origin);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    const isLocalhost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+    if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocalhost)) {
       console.warn('Blocked unsafe external URL protocol:', parsed.protocol);
       return;
     }

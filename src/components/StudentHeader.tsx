@@ -312,7 +312,7 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
           </>
         )}
       </header>
-      {isDemoMode && (
+      {isDemoMode && user?.role === 'ADMIN' && (
         <div
           className="demo-badge"
           onClick={async () => {

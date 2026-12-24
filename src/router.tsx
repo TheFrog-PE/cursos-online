@@ -54,7 +54,11 @@ export const router = createBrowserRouter([
   },
   {
     path: '/ticket/:ticketId',
-    element: withSuspense(TicketViewerPage),
+    element: (
+      <ProtectedRoute>
+        {withSuspense(TicketViewerPage)}
+      </ProtectedRoute>
+    ),
   },
   {
     path: '/verificar/:code',

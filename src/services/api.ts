@@ -11,7 +11,11 @@ const withTimeout = <T>(promise: PromiseLike<T>, ms: number = 1800, fallback: T)
 
 // Auth endpoints
 export const authService = {
-  register: async (data: { name: string; email: string; password: string; role?: 'ADMIN' | 'EDITOR' | 'STUDENT' }): Promise<{ user: any }> => {
+  register: async (data: { name: string; email: string; password: string }): Promise<{ user: any }> => {
+    return authService.createUserByAdmin({ ...data, role: 'STUDENT' });
+  },
+
+  createUserByAdmin: async (data: { name: string; email: string; password: string; role?: 'ADMIN' | 'EDITOR' | 'STUDENT' }): Promise<{ user: any }> => {
     const cleanEmail = data.email.toLowerCase().trim();
     const role = data.role || 'STUDENT';
 
