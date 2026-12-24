@@ -25,6 +25,7 @@ import {
   type IncidentSeverity,
 } from '../services/classroomService';
 import { useAuth } from '../contexts/AuthContext';
+import { CustomSelect } from './CustomSelect';
 
 type TabId = 'members' | 'attendance' | 'agenda';
 
@@ -231,12 +232,17 @@ export const AdminClassroomsPage: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 700, color: 'var(--text-main)' }}>
               <Plus size={15} color="var(--primary)" /> Nuevo Salón
             </div>
-            <select value={level} onChange={(e) => setLevel(e.target.value as EducationLevel)} style={inputStyle}>
-              <option value="Inicial">Inicial</option>
-              <option value="Primaria">Primaria</option>
-              <option value="Secundaria">Secundaria</option>
-              <option value="Superior">Superior / Pre</option>
-            </select>
+            <CustomSelect
+              value={level}
+              onChange={(val) => setLevel(val as EducationLevel)}
+              style={{ width: '100%', minWidth: '100%' }}
+              options={[
+                { value: 'Inicial', label: 'Inicial' },
+                { value: 'Primaria', label: 'Primaria' },
+                { value: 'Secundaria', label: 'Secundaria' },
+                { value: 'Superior', label: 'Superior / Pre' },
+              ]}
+            />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <input value={grade} onChange={(e) => setGrade(e.target.value)} placeholder="Grado (ej. 5.°)" style={inputStyle} required />
               <input value={section} onChange={(e) => setSection(e.target.value)} placeholder="Sección (ej. A)" style={inputStyle} required />
@@ -326,10 +332,15 @@ export const AdminClassroomsPage: React.FC = () => {
             {tab === 'members' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <form onSubmit={handleAddMember} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 1fr 1fr auto', gap: '10px', alignItems: 'center', padding: '14px', borderRadius: '12px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
-                  <select value={memberRole} onChange={(e) => setMemberRole(e.target.value as 'TEACHER' | 'STUDENT')} style={inputStyle}>
-                    <option value="TEACHER">Docente</option>
-                    <option value="STUDENT">Alumno</option>
-                  </select>
+                  <CustomSelect
+                    value={memberRole}
+                    onChange={(val) => setMemberRole(val as 'TEACHER' | 'STUDENT')}
+                    style={{ width: '100%', minWidth: '120px' }}
+                    options={[
+                      { value: 'TEACHER', label: 'Docente' },
+                      { value: 'STUDENT', label: 'Alumno' },
+                    ]}
+                  />
                   <input value={memberName} onChange={(e) => setMemberName(e.target.value)} placeholder="Nombre completo" style={inputStyle} required />
                   <input type="email" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} placeholder="correo@colegio.edu.pe" style={inputStyle} required />
                   <input
@@ -473,24 +484,37 @@ export const AdminClassroomsPage: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <form onSubmit={handleCreateAgenda} style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '16px', borderRadius: '12px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
-                    <select value={agendaType} onChange={(e) => setAgendaType(e.target.value as AgendaEntryType)} style={inputStyle}>
-                      <option value="ANOTACION">Anotación general</option>
-                      <option value="TAREA">Tarea / Práctica</option>
-                      <option value="FELICITACION">Felicitación</option>
-                      <option value="LLAMADO_ATENCION">Llamado de atención</option>
-                    </select>
-                    <select value={agendaTarget} onChange={(e) => setAgendaTarget(e.target.value)} style={inputStyle}>
-                      <option value="ALL">Todo el salón</option>
-                      {students.map((s) => (
-                        <option key={s.id} value={s.userEmail}>{s.userName}</option>
-                      ))}
-                    </select>
+                    <CustomSelect
+                      value={agendaType}
+                      onChange={(val) => setAgendaType(val as AgendaEntryType)}
+                      style={{ width: '100%', minWidth: '100%' }}
+                      options={[
+                        { value: 'ANOTACION', label: 'Anotación general' },
+                        { value: 'TAREA', label: 'Tarea / Práctica' },
+                        { value: 'FELICITACION', label: 'Felicitación' },
+                        { value: 'LLAMADO_ATENCION', label: 'Llamado de atención' },
+                      ]}
+                    />
+                    <CustomSelect
+                      value={agendaTarget}
+                      onChange={(val) => setAgendaTarget(val)}
+                      style={{ width: '100%', minWidth: '100%' }}
+                      options={[
+                        { value: 'ALL', label: 'Todo el salón' },
+                        ...students.map((s) => ({ value: s.userEmail, label: s.userName })),
+                      ]}
+                    />
                     {agendaType === 'LLAMADO_ATENCION' ? (
-                      <select value={agendaSeverity} onChange={(e) => setAgendaSeverity(e.target.value as IncidentSeverity)} style={inputStyle}>
-                        <option value="LEVE">Nivel: Leve</option>
-                        <option value="MODERADO">Nivel: Moderado</option>
-                        <option value="GRAVE">Nivel: Grave</option>
-                      </select>
+                      <CustomSelect
+                        value={agendaSeverity}
+                        onChange={(val) => setAgendaSeverity(val as IncidentSeverity)}
+                        style={{ width: '100%', minWidth: '100%' }}
+                        options={[
+                          { value: 'LEVE', label: 'Nivel: Leve' },
+                          { value: 'MODERADO', label: 'Nivel: Moderado' },
+                          { value: 'GRAVE', label: 'Nivel: Grave' },
+                        ]}
+                      />
                     ) : (
                       <div style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}>
                         Visible en la libreta del alumno

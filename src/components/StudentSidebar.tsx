@@ -14,7 +14,8 @@ import {
   Calendar,
   PanelLeftClose,
   PanelLeftOpen,
-  School
+  School,
+  ClipboardCheck
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -146,11 +147,11 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 </button>
               )}
               <button onClick={() => { go('/dashboard?vista=cursos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard?vista=cursos') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/dashboard?vista=cursos') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><BookOpen size={16} /> Cursos</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><BookOpen size={16} /> {isEducational ? 'Materias' : 'Cursos'}</span>
                 {coursesCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontWeight: 700 }}>{coursesCount}</span>}
               </button>
               <button onClick={() => { go('/eventos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/eventos') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/eventos') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><Calendar size={16} /> Calendario Eventos</span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>{isEducational ? <ClipboardCheck size={16} /> : <Calendar size={16} />} {isEducational ? 'Evaluaciones' : 'Calendario Eventos'}</span>
                 {eventsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(34, 197, 94, 0.15)', color: '#4ade80', fontWeight: 700 }}>{eventsCount}</span>}
               </button>
               <button onClick={() => { go('/beneficios'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: '8px', backgroundColor: isPathActive('/beneficios') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/beneficios') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
@@ -323,7 +324,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             groups={[
               {
                 key: 'courses',
-                label: 'Cursos',
+                label: isEducational ? 'Materias' : 'Cursos',
                 icon: <BookOpen size={16} />,
                 isActive: isPathActive('/dashboard?vista=cursos'),
                 onSelectGeneral: () => go('/dashboard?vista=cursos'),
@@ -331,7 +332,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 accentColor: 'var(--primary-text)',
                 badgeBg: 'var(--primary-tint)',
                 badgeBorder: 'var(--primary-border)',
-                emptyLabel: 'Sin cursos publicados',
+                emptyLabel: isEducational ? 'Sin materias publicadas' : 'Sin cursos publicados',
                 items: publishedCourses.map(item => {
                   const targetRoute = resolveCoursePath(item);
                   return {
@@ -344,15 +345,15 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
               },
               {
                 key: 'events',
-                label: 'Calendario Eventos',
-                icon: <Calendar size={16} />,
+                label: isEducational ? 'Evaluaciones' : 'Calendario Eventos',
+                icon: isEducational ? <ClipboardCheck size={16} /> : <Calendar size={16} />,
                 isActive: isPathActive('/eventos'),
                 onSelectGeneral: () => go('/eventos'),
                 navStyle: getNavStyle('/eventos'),
                 accentColor: '#4ade80',
                 badgeBg: 'rgba(34, 197, 94, 0.15)',
                 badgeBorder: 'rgba(74, 222, 128, 0.35)',
-                emptyLabel: 'Sin eventos programados',
+                emptyLabel: isEducational ? 'Sin evaluaciones programadas' : 'Sin eventos programados',
                 items: publishedEvents.map(item => {
                   const targetRoute = resolveCoursePath(item);
                   return {

@@ -5,7 +5,7 @@ import {
   Search, LayoutDashboard, Users, BookOpen, CreditCard, 
   Settings, HelpCircle, UsersRound, ArrowUpRight,
   Clock, Book, DollarSign, UploadCloud, CheckCircle2,
-  FileText, Edit2, Trash2, ChevronLeft, ChevronRight, UserPlus, LogOut, LayoutGrid, List, X, Video, Tag, PanelLeftClose, PanelLeftOpen, School
+  FileText, Edit2, Trash2, ChevronLeft, ChevronRight, UserPlus, LogOut, LayoutGrid, List, X, Video, Tag, PanelLeftClose, PanelLeftOpen, School, ClipboardCheck
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { BrandName } from './BrandName';
@@ -232,8 +232,8 @@ export const AdminDashboardPage: React.FC = () => {
     { id: 'users',      label: 'Usuarios y Roles', icon: <Users size={16} />, adminOnly: true },
     { id: 'classrooms', label: 'Salones y Agenda', icon: <School size={16} />, eduOnly: true },
     { id: 'benefits',   label: 'Beneficios y Cupones', icon: <Tag size={16} /> },
-    { id: 'events',     label: 'Eventos', icon: <Video size={16} /> },
-    { id: 'courses',    label: 'Cursos', icon: <BookOpen size={16} /> },
+    { id: 'events',     label: isEducational ? 'Evaluaciones' : 'Eventos', icon: isEducational ? <ClipboardCheck size={16} /> : <Video size={16} /> },
+    { id: 'courses',    label: isEducational ? 'Materias' : 'Cursos', icon: <BookOpen size={16} /> },
     { id: 'payments',   label: 'Pagos', icon: <CreditCard size={16} />, adminOnly: true },
   ];
 
