@@ -558,14 +558,27 @@ html {
   /* Compact mobile filters & cards */
   .admin-courses-filters-pair {
     display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: 8px !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 10px !important;
     width: 100% !important;
   }
   .admin-courses-filters-pair > div,
+  .admin-courses-filters-pair > div > div,
   .admin-courses-filters-pair button {
     width: 100% !important;
+    max-width: 100% !important;
     min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .admin-courses-actions-pair {
+    display: grid !important;
+    grid-template-columns: 1fr 1.35fr !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+  .admin-courses-actions-pair button {
+    width: 100% !important;
+    justify-content: center !important;
   }
   .kpi-grid {
     gap: 10px !important;

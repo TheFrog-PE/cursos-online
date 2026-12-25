@@ -524,36 +524,39 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
           </button>
         </div>
 
-        {/* Basurero Toggle Button */}
-        <button 
-          onClick={() => setShowTrash(!showTrash)} 
-          style={{ 
-            padding: '10px 16px', 
-            borderRadius: '8px', 
-            fontSize: '12px', 
-            fontWeight: 700, 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '8px', 
-            whiteSpace: 'nowrap',
-            backgroundColor: showTrash ? '#16a34a' : (sectionTrash.length > 0 ? 'rgba(239, 68, 68, 0.1)' : 'var(--overlay-light)'), 
-            border: showTrash ? 'none' : (sectionTrash.length > 0 ? '1px solid #ef4444' : '1px solid var(--border-color)'),
-            color: showTrash ? '#ffffff' : (sectionTrash.length > 0 ? '#ef4444' : 'var(--text-main)'),
-            cursor: 'pointer',
-            transition: 'all 0.2s'
-          }}
-        >
-          {showTrash ? (
-            <><ArrowLeft size={16} /> {isEventSection ? 'Ver Eventos Activos' : 'Ver Cursos Activos'}</>
-          ) : (
-            <><Trash2 size={16} /> Basurero ({sectionTrash.length})</>
-          )}
-        </button>
+        {/* Basurero + Create buttons pair */}
+        <div className="admin-courses-actions-pair" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <button 
+            onClick={() => setShowTrash(!showTrash)} 
+            style={{ 
+              padding: '10px 16px', 
+              borderRadius: '8px', 
+              fontSize: '12px', 
+              fontWeight: 700, 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center',
+              gap: '8px', 
+              whiteSpace: 'nowrap',
+              backgroundColor: showTrash ? '#16a34a' : (sectionTrash.length > 0 ? 'rgba(239, 68, 68, 0.1)' : 'var(--overlay-light)'), 
+              border: showTrash ? 'none' : (sectionTrash.length > 0 ? '1px solid #ef4444' : '1px solid var(--border-color)'),
+              color: showTrash ? '#ffffff' : (sectionTrash.length > 0 ? '#ef4444' : 'var(--text-main)'),
+              cursor: 'pointer',
+              transition: 'all 0.2s'
+            }}
+          >
+            {showTrash ? (
+              <><ArrowLeft size={16} /> {isEventSection ? 'Ver Eventos Activos' : 'Ver Cursos Activos'}</>
+            ) : (
+              <><Trash2 size={16} /> Basurero ({sectionTrash.length})</>
+            )}
+          </button>
 
-        {/* Create button */}
-        <button onClick={openCreate} className="btn-primary" style={{ padding: '10px 20px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', whiteSpace: 'nowrap' }}>
-          <Plus size={16} /> {isEventSection ? 'Nuevo Evento' : 'Nuevo Curso'}
-        </button>
+          {/* Create button */}
+          <button onClick={openCreate} className="btn-primary" style={{ padding: '10px 20px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', whiteSpace: 'nowrap' }}>
+            <Plus size={16} /> {isEventSection ? 'Nuevo Evento' : 'Nuevo Curso'}
+          </button>
+        </div>
       </div>
 
       {/* View Content */}
