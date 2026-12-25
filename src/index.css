@@ -644,6 +644,27 @@ html {
   .editor-unsaved-badge {
     display: none !important;
   }
+
+  /* Clean centered 2-row pagination on mobile */
+  .app-pagination-bar {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    padding: 14px 16px !important;
+    text-align: center !important;
+  }
+  .app-pagination-bar > div {
+    justify-content: center !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .app-pagination-bar .app-pagination-btn {
+    min-width: 34px !important;
+    height: 34px !important;
+    border-radius: 10px !important;
+    font-size: 12px !important;
+  }
 }
 
 .landing-hero-gradient {
