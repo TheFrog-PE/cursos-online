@@ -425,31 +425,32 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
       </div>
 
       {/* Toolbar */}
-      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap' }}>
-        {/* Category filter */}
-        <div style={{ position: 'relative', zIndex: 30 }}>
-          <CustomSelect
-            value={filterCat}
-            onChange={setFilterCat}
-            style={{ width: '200px' }}
-            options={categories.map(c => ({
-              value: c,
-              label: c === 'Todas' ? 'Todas las Categorías' : c
-            }))}
-          />
-        </div>
+      <div className="admin-courses-toolbar" style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap' }}>
+        {/* Category & Status filters side-by-side */}
+        <div className="admin-courses-filters-pair" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <div style={{ position: 'relative', zIndex: 30 }}>
+            <CustomSelect
+              value={filterCat}
+              onChange={setFilterCat}
+              style={{ width: '200px' }}
+              options={categories.map(c => ({
+                value: c,
+                label: c === 'Todas' ? 'Todas las Categorías' : c
+              }))}
+            />
+          </div>
 
-        {/* Status filter */}
-        <div style={{ position: 'relative', zIndex: 20 }}>
-          <CustomSelect
-            value={filterStatus}
-            onChange={setFilterStatus}
-            style={{ width: '200px' }}
-            options={statuses.map(s => ({
-              value: s,
-              label: s === 'Todos' ? 'Cualquier Estado' : s
-            }))}
-          />
+          <div style={{ position: 'relative', zIndex: 20 }}>
+            <CustomSelect
+              value={filterStatus}
+              onChange={setFilterStatus}
+              style={{ width: '200px' }}
+              options={statuses.map(s => ({
+                value: s,
+                label: s === 'Todos' ? 'Cualquier Estado' : s
+              }))}
+            />
+          </div>
         </div>
 
         {/* Search */}

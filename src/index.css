@@ -554,6 +554,32 @@ html {
   .events-calendar-pill {
     display: none !important;
   }
+
+  /* Compact mobile filters & cards */
+  .admin-courses-filters-pair {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .admin-courses-filters-pair > div,
+  .admin-courses-filters-pair button {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .kpi-grid {
+    gap: 10px !important;
+  }
+  .kpi-grid > div {
+    padding: 12px 14px !important;
+  }
+  .resp-grid-3 {
+    gap: 14px !important;
+  }
+  .resp-grid-3 > .glass-panel {
+    padding: 16px !important;
+    gap: 12px !important;
+  }
 }
 
 .landing-hero-gradient {

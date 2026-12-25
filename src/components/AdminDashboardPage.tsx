@@ -5,7 +5,7 @@ import {
   Search, LayoutDashboard, Users, BookOpen, CreditCard, 
   Settings, HelpCircle, UsersRound, ArrowUpRight,
   Clock, Book, DollarSign, UploadCloud, CheckCircle2,
-  FileText, Edit2, Trash2, ChevronLeft, ChevronRight, UserPlus, LogOut, LayoutGrid, List, X, Video, Tag, PanelLeftClose, PanelLeftOpen, School, ClipboardCheck
+  FileText, Edit2, Trash2, ChevronLeft, ChevronRight, ChevronDown, UserPlus, LogOut, LayoutGrid, List, X, Video, Tag, PanelLeftClose, PanelLeftOpen, School, ClipboardCheck
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { BrandName } from './BrandName';
@@ -59,6 +59,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [dashStatusFilter, setDashStatusFilter] = useState<string>('Todos');
   const [paymentsInitialOpenId, setPaymentsInitialOpenId] = useState<string | null>(null);
   const [pinnedCatalogMenu, setPinnedCatalogMenu] = useState<'courses' | 'events' | null>(null);
+  const [mobileExpanded, setMobileExpanded] = useState<'courses' | 'events' | null>(null);
   const [catalogVersion, setCatalogVersion] = useState(0);
   const [adminAvatar, setAdminAvatar] = useState<string>(() => {
     try {
@@ -256,48 +257,112 @@ export const AdminDashboardPage: React.FC = () => {
       {sidebarOpen && (
         <div className="mobile-drawer-overlay" onClick={() => setSidebarOpen(false)}>
           <div className="mobile-drawer-panel" onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-              <BrandLogo size={30} />
-              <button onClick={() => setSidebarOpen(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 4 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '14px', marginBottom: '12px', borderBottom: '1px solid var(--overlay-light)', gap: '10px', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                <BrandLogo size={30} />
+                <h2 style={{ fontSize: '14px', color: '#ffffff', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800, textTransform: 'uppercase', lineHeight: 1.15 }}>
+                  <BrandName />
+                </h2>
+              </div>
+              <button onClick={() => setSidebarOpen(false)} aria-label="Cerrar menú" style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 4 }}>
                 <X size={20} />
               </button>
             </div>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', borderBottom: '1px solid var(--overlay-light)', marginBottom: '24px' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: 'var(--primary)', border: '1px solid var(--accent-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '14px' }}>{userInitials}</div>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)' }}>{userDisplayName}</div>
-                <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} /> Activo
-                </div>
-              </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, overflowY: 'auto', minHeight: 0, paddingRight: '2px' }}>
+              {visibleNavItems.map(item => {
+                if (item.id === 'courses' || item.id === 'events') {
+                  const isEvents = item.id === 'events';
+                  const groupItems = isEvents ? sidebarEvents : sidebarCourses;
+                  const isOpen = mobileExpanded === item.id;
+                  const accent = isEvents ? '#4ade80' : 'var(--primary-text)';
+                  const badgeBg = isEvents ? 'rgba(34, 197, 94, 0.15)' : 'var(--primary-tint)';
+                  return (
+                    <div key={item.id} style={{ display: 'flex', flexDirection: 'column' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '8px', backgroundColor: section === item.id ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent' }}>
+                        <button
+                          onClick={() => {
+                            setSection(item.id);
+                            setEditingCourse(null);
+                            setSidebarOpen(false);
+                            setShowCreateUserModal(false);
+                          }}
+                          style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', flex: 1, background: 'none', border: 'none', color: section === item.id ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}
+                        >
+                          {item.icon} {item.label}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Desplegar ${item.label}`}
+                          onClick={() => setMobileExpanded(prev => (prev === item.id ? null : item.id as 'courses' | 'events'))}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 10px', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+                        >
+                          {groupItems.length > 0 && (
+                            <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: badgeBg, color: accent, fontWeight: 700 }}>
+                              {groupItems.length}
+                            </span>
+                          )}
+                          <ChevronDown size={14} style={{ transition: 'transform 0.2s', transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }} />
+                        </button>
+                      </div>
+                      {isOpen && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', padding: '4px 0 6px 26px' }}>
+                          {groupItems.length === 0 ? (
+                            <span style={{ fontSize: '11px', color: 'var(--text-dim)', padding: '4px 8px' }}>Sin elementos creados</span>
+                          ) : (
+                            groupItems.map((entry: any) => (
+                              <button
+                                key={entry.id}
+                                type="button"
+                                onClick={() => {
+                                  setSection(item.id);
+                                  setEditingCourse(entry.title);
+                                  setSidebarOpen(false);
+                                  setShowCreateUserModal(false);
+                                }}
+                                style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', borderRadius: '6px', border: 'none', background: section === item.id && editingCourse === entry.title ? badgeBg : 'transparent', color: section === item.id && editingCourse === entry.title ? accent : 'var(--text-muted)', fontSize: '12px', fontWeight: 500, cursor: 'pointer', textAlign: 'left' }}
+                              >
+                                <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: accent, flexShrink: 0 }} />
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.title}</span>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setSection(item.id);
+                      if (item.id === 'payments') setPaymentsInitialOpenId(null);
+                      setSidebarOpen(false);
+                      setShowCreateUserModal(false);
+                    }}
+                    style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '8px', backgroundColor: section === item.id ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: section === item.id ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}
+                  >
+                    {item.icon} {item.label}
+                  </button>
+                );
+              })}
+              {role === 'ADMIN' && (
+                <>
+                  <button onClick={() => { setSection('support'); setSidebarOpen(false); setShowCreateUserModal(false); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '8px', backgroundColor: section === 'support' ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: section === 'support' ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+                    <HelpCircle size={16} /> Soporte
+                  </button>
+                  <button onClick={() => { setSection('settings'); setSidebarOpen(false); setShowCreateUserModal(false); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '8px', backgroundColor: section === 'settings' ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: section === 'settings' ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
+                    <Settings size={16} /> Configuración
+                  </button>
+                </>
+              )}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {visibleNavItems.map(item => (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setSection(item.id);
-                    if (item.id === 'payments') setPaymentsInitialOpenId(null);
-                    if (item.id === 'courses' || item.id === 'events') setEditingCourse(null);
-                    setSidebarOpen(false);
-                    setShowCreateUserModal(false);
-                  }}
-                  style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: section === item.id ? 'var(--overlay-light)' : 'transparent', color: section === item.id ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}
-                >
-                  {item.icon} {item.label}
-                </button>
-              ))}
-              <button onClick={() => { setSection('support'); setSidebarOpen(false); setShowCreateUserModal(false); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: section === 'support' ? 'var(--overlay-light)' : 'transparent', color: section === 'support' ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                <HelpCircle size={16} /> Soporte
-              </button>
-              <button onClick={() => { setSection('settings'); setSidebarOpen(false); setShowCreateUserModal(false); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', borderRadius: '8px', backgroundColor: section === 'settings' ? 'var(--overlay-light)' : 'transparent', color: section === 'settings' ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                <Settings size={16} /> Configuración
-              </button>
-              <div style={{ borderTop: '1px solid var(--overlay-light)', margin: '16px 0 8px' }} />
+            <div style={{ paddingTop: '12px', marginTop: '10px', borderTop: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column', gap: '8px', flexShrink: 0 }}>
               <ThemeToggle />
-              <button onClick={async () => { await logout(); navigate('/login'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', color: '#ef4444', background: 'none', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', width: '100%', borderRadius: '8px', textAlign: 'left', marginTop: '16px' }}>
+              <button onClick={async () => { await logout(); navigate('/login'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', color: '#ef4444', background: 'none', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', width: '100%', borderRadius: '8px', textAlign: 'left' }}>
                 <LogOut size={16} /> Cerrar Sesión
               </button>
             </div>
