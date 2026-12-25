@@ -348,23 +348,25 @@ export const AdminDashboardPage: React.FC = () => {
                   </button>
                 );
               })}
+            </div>
+
+            <div style={{ paddingTop: '12px', marginTop: '10px', borderTop: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
               {role === 'ADMIN' && (
                 <>
                   <button onClick={() => { setSection('support'); setSidebarOpen(false); setShowCreateUserModal(false); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '8px', backgroundColor: section === 'support' ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: section === 'support' ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                     <HelpCircle size={16} /> Soporte
                   </button>
                   <button onClick={() => { setSection('settings'); setSidebarOpen(false); setShowCreateUserModal(false); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '8px', backgroundColor: section === 'settings' ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: section === 'settings' ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                    <Settings size={16} /> Configuración
+                    <Settings size={16} /> Settings
                   </button>
                 </>
               )}
-            </div>
-
-            <div style={{ paddingTop: '12px', marginTop: '10px', borderTop: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column', gap: '8px', flexShrink: 0 }}>
-              <ThemeToggle />
               <button onClick={async () => { await logout(); navigate('/login'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', color: '#ef4444', background: 'none', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', width: '100%', borderRadius: '8px', textAlign: 'left' }}>
                 <LogOut size={16} /> Cerrar Sesión
               </button>
+              <div style={{ marginTop: '4px' }}>
+                <ThemeToggle />
+              </div>
             </div>
           </div>
         </div>

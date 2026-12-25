@@ -5,7 +5,7 @@ import {
   UploadCloud, File, Trash2, BookOpen, X, Star, Users,
   FolderOpen, Folder, Shield, Award, Image, Banknote,
   ShieldAlert, Activity, FileText, MonitorPlay, Bold, Italic, List,
-  Calendar, Video, Radio, Link2
+  Calendar, Video, Radio, Link2, Eye, Save
 } from 'lucide-react';
 import { initialCourses } from '../types/courses';
 import { demoService } from '../services/api';
@@ -1412,7 +1412,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
             <div className="editor-right-column" style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
               
               {/* ── GLOBAL ACTION BUTTONS ── */}
-              <div className="editor-action-buttons" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: '24px' }}>
+              <div className="editor-action-buttons admin-editor-header-actions" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: '24px' }}>
                 <button
                   onClick={onBack}
                   style={{
@@ -1468,7 +1468,11 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       cursor: 'pointer',
                       textTransform: 'uppercase',
                       letterSpacing: '0.05em',
-                      transition: 'all 0.2s ease'
+                      transition: 'all 0.2s ease',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '7px',
                     }}
                     onMouseEnter={e => {
                       e.currentTarget.style.backgroundColor = 'var(--primary)';
@@ -1479,10 +1483,10 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       e.currentTarget.style.color = 'var(--accent)';
                     }}
                   >
-                    Vista Previa
+                    <Eye size={15} /> Vista Previa
                   </button>
                   {hasUnsavedChanges && (
-                    <span style={{
+                    <span className="editor-unsaved-badge" style={{
                       padding: '8px 12px',
                       borderRadius: '8px',
                       backgroundColor: 'rgba(245, 158, 11, 0.14)',
@@ -1499,8 +1503,8 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       Borrador sin guardar
                     </span>
                   )}
-                  <button onClick={() => handleSave()} style={{ background: '#10b981', color: '#ffffff', border: 'none', padding: '12px 28px', borderRadius: '10px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', boxShadow: '0 8px 20px rgba(16, 185, 129, 0.25)', transition: 'all 0.2s' }}>
-                    Guardar Cambios
+                  <button onClick={() => handleSave()} style={{ background: '#10b981', color: '#ffffff', border: 'none', padding: '12px 24px', borderRadius: '10px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', textTransform: 'uppercase', letterSpacing: '0.05em', boxShadow: '0 8px 20px rgba(16, 185, 129, 0.25)', transition: 'all 0.2s', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '7px' }}>
+                    <Save size={15} /> Guardar Cambios
                   </button>
                 </div>
               </div>

@@ -581,17 +581,68 @@ html {
     justify-content: center !important;
   }
   .kpi-grid {
-    gap: 10px !important;
+    gap: 8px !important;
+    margin-bottom: 16px !important;
   }
   .kpi-grid > div {
-    padding: 12px 14px !important;
+    padding: 10px 12px !important;
+    min-height: auto !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+  }
+  .kpi-grid > div h3,
+  .kpi-grid > div [style*="font-size: 32px"],
+  .kpi-grid > div [style*="font-size: 28px"],
+  .kpi-grid > div [style*="font-size: 24px"] {
+    font-size: 18px !important;
+    line-height: 1.2 !important;
+  }
+  .kpi-grid > div [style*="font-size: 13px"],
+  .kpi-grid > div [style*="font-size: 12px"] {
+    font-size: 11px !important;
+    font-weight: 500 !important;
   }
   .resp-grid-3 {
-    gap: 14px !important;
+    gap: 12px !important;
   }
   .resp-grid-3 > .glass-panel {
-    padding: 16px !important;
-    gap: 12px !important;
+    padding: 14px !important;
+    gap: 10px !important;
+  }
+
+  /* Course editor: 3 individual floating action pills at bottom on mobile */
+  .admin-editor-header-actions {
+    position: fixed !important;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 12px !important;
+    right: 12px !important;
+    z-index: 95 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    pointer-events: none !important;
+  }
+  .admin-editor-header-actions > button,
+  .admin-editor-header-actions > div > button {
+    pointer-events: auto !important;
+    border-radius: 999px !important;
+    padding: 10px 14px !important;
+    font-size: 11px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48) !important;
+    backdrop-filter: blur(10px) !important;
+  }
+  .admin-editor-header-actions > div {
+    display: flex !important;
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+    pointer-events: none !important;
+  }
+  .editor-unsaved-badge {
+    display: none !important;
   }
 }
 
