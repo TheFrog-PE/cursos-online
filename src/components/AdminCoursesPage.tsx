@@ -426,6 +426,79 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
 
       {/* Toolbar */}
       <div className="admin-courses-toolbar" style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap' }}>
+        {/* Search + View mode toggle first */}
+        <div className="admin-courses-search-row" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexGrow: 1, minWidth: '280px', width: '100%' }}>
+          <div style={{ position: 'relative', flexGrow: 1, minWidth: 0 }}>
+            <Search size={14} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', transition: 'color 0.2s' }} />
+            <input
+              type="text"
+              placeholder="Buscar por título o instructor..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              style={{ 
+                width: '100%', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '10px 40px 10px 40px', color: 'var(--text-main)', fontSize: '13px', outline: 'none',
+                transition: 'all 0.2s ease', boxSizing: 'border-box'
+              }}
+              onFocus={e => {
+                e.target.style.borderColor = 'var(--primary)';
+                e.target.style.backgroundColor = 'var(--overlay-light)';
+                e.target.style.boxShadow = '0 0 0 2px rgba(var(--primary-rgb), 0.25)';
+              }}
+              onBlur={e => {
+                e.target.style.borderColor = 'var(--overlay-light)';
+                e.target.style.backgroundColor = 'var(--overlay-light)';
+                e.target.style.boxShadow = 'none';
+              }}
+            />
+            <div style={{
+              position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
+              backgroundColor: 'var(--overlay-light)', color: 'var(--text-muted)',
+              padding: '2px 6px', borderRadius: 4, fontSize: 10, fontWeight: 700, pointerEvents: 'none', letterSpacing: '1px'
+            }}>
+              ⌘F
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '2px', gap: '2px', flexShrink: 0 }}>
+            <button
+              onClick={() => setViewMode('list')}
+              style={{
+                background: viewMode === 'list' ? 'var(--primary)' : 'transparent',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '6px 10px',
+                color: viewMode === 'list' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 0.15s ease',
+              }}
+              title="Vista de Lista"
+            >
+              <List size={16} />
+            </button>
+            <button
+              onClick={() => setViewMode('grid')}
+              style={{
+                background: viewMode === 'grid' ? 'var(--primary)' : 'transparent',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '6px 10px',
+                color: viewMode === 'grid' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 0.15s ease',
+              }}
+              title="Vista de Cuadrícula"
+            >
+              <LayoutGrid size={16} />
+            </button>
+          </div>
+        </div>
+
         {/* Category & Status filters side-by-side */}
         <div className="admin-courses-filters-pair" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
           <div style={{ position: 'relative', zIndex: 30 }}>
@@ -451,77 +524,6 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
               }))}
             />
           </div>
-        </div>
-
-        {/* Search */}
-        <div style={{ position: 'relative', flexGrow: 1, minWidth: 260 }}>
-          <Search size={14} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', transition: 'color 0.2s' }} />
-          <input
-            type="text"
-            placeholder="Buscar por título o instructor..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            style={{ 
-              width: '100%', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '10px 40px 10px 40px', color: 'var(--text-main)', fontSize: '13px', outline: 'none',
-              transition: 'all 0.2s ease', boxSizing: 'border-box'
-            }}
-            onFocus={e => {
-              e.target.style.borderColor = 'var(--primary)';
-              e.target.style.backgroundColor = 'var(--overlay-light)';
-              e.target.style.boxShadow = '0 0 0 2px rgba(var(--primary-rgb), 0.25)';
-            }}
-            onBlur={e => {
-              e.target.style.borderColor = 'var(--overlay-light)';
-              e.target.style.backgroundColor = 'var(--overlay-light)';
-              e.target.style.boxShadow = 'none';
-            }}
-          />
-          <div style={{
-            position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
-            backgroundColor: 'var(--overlay-light)', color: 'var(--text-muted)',
-            padding: '2px 6px', borderRadius: 4, fontSize: 10, fontWeight: 700, pointerEvents: 'none', letterSpacing: '1px'
-          }}>
-            ⌘F
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '2px', gap: '2px' }}>
-          <button
-            onClick={() => setViewMode('list')}
-            style={{
-              background: viewMode === 'list' ? 'var(--primary)' : 'transparent',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '6px 10px',
-              color: viewMode === 'list' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s ease',
-            }}
-            title="Vista de Lista"
-          >
-            <List size={16} />
-          </button>
-          <button
-            onClick={() => setViewMode('grid')}
-            style={{
-              background: viewMode === 'grid' ? 'var(--primary)' : 'transparent',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '6px 10px',
-              color: viewMode === 'grid' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s ease',
-            }}
-            title="Vista de Cuadrícula"
-          >
-            <LayoutGrid size={16} />
-          </button>
         </div>
 
         {/* Basurero + Create buttons pair */}
