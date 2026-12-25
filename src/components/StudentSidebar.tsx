@@ -15,7 +15,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   School,
-  ClipboardCheck
+  ClipboardCheck,
+  ChevronDown
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -41,12 +42,13 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const { brand } = useBrand();
   const isEducational = brand.category === 'educativas';
   const { collapsed: sidebarCollapsed, toggleCollapsed: toggleSidebarCollapsed } = useSidebarCollapsed();
 
   const [catalogVersion, setCatalogVersion] = React.useState(0);
+  const [mobileExpanded, setMobileExpanded] = React.useState<'courses' | 'events' | null>(null);
 
   React.useEffect(() => {
     const handleStorage = () => setCatalogVersion(v => v + 1);
@@ -115,7 +117,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
       {sidebarOpen && (
         <div className="mobile-drawer-overlay" onClick={onCloseSidebar} style={{ zIndex: 150 }}>
           <div className="mobile-drawer-panel" onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '10px', flexShrink: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '14px', marginBottom: '12px', borderBottom: '1px solid var(--overlay-light)', gap: '10px', flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                 <BrandLogo size={30} />
                 <h2 style={{ fontSize: '14px', color: '#ffffff', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800, textTransform: 'uppercase', lineHeight: 1.15 }}>
@@ -125,16 +127,6 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
               <button onClick={onCloseSidebar} aria-label="Cerrar menú" style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 4 }}>
                 <X size={20} />
               </button>
-            </div>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 0', borderBottom: '1px solid var(--overlay-light)', marginBottom: '12px', flexShrink: 0 }}>
-              <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--primary)', border: '1px solid rgba(var(--primary-rgb), 0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', fontWeight: 700, fontSize: '13px', flexShrink: 0 }}>{user?.name ? user.name.slice(0, 2).toUpperCase() : 'US'}</div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name ?? 'Estudiante'}</div>
-                <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} /> Activo
-                </div>
-              </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, overflowY: 'auto', minHeight: 0, paddingRight: '2px' }}>
@@ -146,23 +138,91 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                   <School size={16} /> Mi Salón y Agenda
                 </button>
               )}
-              <button onClick={() => { go('/dashboard?vista=cursos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: '8px', backgroundColor: isPathActive('/dashboard?vista=cursos') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/dashboard?vista=cursos') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><BookOpen size={16} /> {isEducational ? 'Materias' : 'Cursos'}</span>
-                {coursesCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontWeight: 700 }}>{coursesCount}</span>}
-              </button>
-              <button onClick={() => { go('/eventos'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: '8px', backgroundColor: isPathActive('/eventos') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/eventos') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>{isEducational ? <ClipboardCheck size={16} /> : <Calendar size={16} />} {isEducational ? 'Evaluaciones' : 'Calendario Eventos'}</span>
-                {eventsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(34, 197, 94, 0.15)', color: '#4ade80', fontWeight: 700 }}>{eventsCount}</span>}
-              </button>
+
+              {/* Cursos / Materias desplegable */}
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '8px', backgroundColor: isPathActive('/dashboard?vista=cursos') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent' }}>
+                  <button onClick={() => { go('/dashboard?vista=cursos'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', flex: 1, background: 'none', border: 'none', color: isPathActive('/dashboard?vista=cursos') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
+                    <BookOpen size={16} /> {isEducational ? 'Materias' : 'Cursos'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Desplegar cursos"
+                    onClick={() => setMobileExpanded(prev => (prev === 'courses' ? null : 'courses'))}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 10px', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+                  >
+                    {coursesCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontWeight: 700 }}>{coursesCount}</span>}
+                    <ChevronDown size={14} style={{ transition: 'transform 0.2s', transform: mobileExpanded === 'courses' ? 'rotate(180deg)' : 'rotate(0deg)' }} />
+                  </button>
+                </div>
+                {mobileExpanded === 'courses' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', padding: '4px 0 6px 26px' }}>
+                    {publishedCourses.length === 0 ? (
+                      <span style={{ fontSize: '11px', color: 'var(--text-dim)', padding: '4px 8px' }}>Sin elementos publicados</span>
+                    ) : (
+                      publishedCourses.map(c => {
+                        const target = resolveCoursePath(c);
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => go(target)}
+                            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', borderRadius: '6px', border: 'none', background: location.pathname === target ? 'var(--primary-tint)' : 'transparent', color: location.pathname === target ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '12px', fontWeight: 500, cursor: 'pointer', textAlign: 'left' }}
+                          >
+                            <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: 'var(--primary-text)', flexShrink: 0 }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title}</span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Calendario Eventos / Evaluaciones desplegable */}
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '8px', backgroundColor: isPathActive('/eventos') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent' }}>
+                  <button onClick={() => { go('/eventos'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', flex: 1, background: 'none', border: 'none', color: isPathActive('/eventos') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
+                    {isEducational ? <ClipboardCheck size={16} /> : <Calendar size={16} />} {isEducational ? 'Evaluaciones' : 'Calendario Eventos'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Desplegar eventos"
+                    onClick={() => setMobileExpanded(prev => (prev === 'events' ? null : 'events'))}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 10px', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+                  >
+                    {eventsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'rgba(34, 197, 94, 0.15)', color: '#4ade80', fontWeight: 700 }}>{eventsCount}</span>}
+                    <ChevronDown size={14} style={{ transition: 'transform 0.2s', transform: mobileExpanded === 'events' ? 'rotate(180deg)' : 'rotate(0deg)' }} />
+                  </button>
+                </div>
+                {mobileExpanded === 'events' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', padding: '4px 0 6px 26px' }}>
+                    {publishedEvents.length === 0 ? (
+                      <span style={{ fontSize: '11px', color: 'var(--text-dim)', padding: '4px 8px' }}>Sin eventos programados</span>
+                    ) : (
+                      publishedEvents.map(ev => {
+                        const target = resolveCoursePath(ev);
+                        return (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            onClick={() => go(target)}
+                            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', borderRadius: '6px', border: 'none', background: location.pathname === target ? 'rgba(34, 197, 94, 0.15)' : 'transparent', color: location.pathname === target ? '#4ade80' : 'var(--text-muted)', fontSize: '12px', fontWeight: 500, cursor: 'pointer', textAlign: 'left' }}
+                          >
+                            <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#4ade80', flexShrink: 0 }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.title}</span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+
               {activeModules.benefits && (
                 <button onClick={() => { go('/beneficios'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: '8px', backgroundColor: isPathActive('/beneficios') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/beneficios') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><Tag size={16} /> Beneficios y Cupones</span>
                   {activeBenefitsCount > 0 && <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '999px', backgroundColor: 'var(--primary-tint)', color: 'var(--primary-text)', fontWeight: 700 }}>{activeBenefitsCount}</span>}
-                </button>
-              )}
-              {activeModules.typing && (
-                <button onClick={() => { go('/mecanografia'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '8px', backgroundColor: isPathActive('/mecanografia') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/mecanografia') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
-                  <Keyboard size={16} /> Mecanografía
                 </button>
               )}
               <button onClick={() => { go('/perfil'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '8px', backgroundColor: isPathActive('/perfil') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/perfil') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
@@ -179,6 +239,11 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
               <button onClick={() => { go('/certificados'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '8px', backgroundColor: isPathActive('/certificados') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/certificados') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
                 <Award size={16} /> Mis Certificados
               </button>
+              {activeModules.typing && (
+                <button onClick={() => { go('/mecanografia'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '8px', backgroundColor: isPathActive('/mecanografia') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/mecanografia') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s', marginTop: '4px' }}>
+                  <Keyboard size={16} /> Mecanografía
+                </button>
+              )}
             </div>
 
             <div style={{ paddingTop: '12px', marginTop: '10px', borderTop: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column', gap: '8px', flexShrink: 0 }}>
