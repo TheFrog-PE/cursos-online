@@ -1984,10 +1984,10 @@ html {
   .admin-courses-panel {
     order: 1 !important;
   }
-  .admin-general-config-panel {
+  .admin-modules-panel {
     order: 2 !important;
   }
-  .admin-modules-panel {
+  .admin-general-config-panel {
     order: 3 !important;
   }
   .admin-edit-zone-wrapper {
