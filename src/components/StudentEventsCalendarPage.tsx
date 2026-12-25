@@ -283,7 +283,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
           {viewMode === 'calendar' ? (
             <div className="admin-users-split-layout">
               {/* Left: Monthly Interactive Calendar */}
-              <div className="glass-panel" style={{ borderRadius: '18px', border: '1px solid var(--border-color)', padding: '22px', minWidth: 0 }}>
+              <div className="glass-panel events-calendar-card" style={{ borderRadius: '18px', border: '1px solid var(--border-color)', padding: '22px', minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
                   <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, textTransform: 'capitalize', fontFamily: 'var(--font-title)', color: 'var(--text-main)' }}>
                     {monthLabel}
@@ -323,7 +323,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                 </div>
 
                 {/* Days grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: '6px' }}>
+                <div className="events-calendar-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: '6px' }}>
                   {Array.from({ length: totalCells }, (_, idx) => {
                     const dayNum = idx - firstDayOffset + 1;
                     const isValidDay = dayNum >= 1 && dayNum <= daysInMonth;
@@ -338,6 +338,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                     return (
                       <div
                         key={idx}
+                        className="events-calendar-cell"
                         onClick={() => {
                           if (dayEvents.length > 0) setSelectedEventId(dayEvents[0].id);
                         }}
@@ -367,7 +368,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                       >
                         {isValidDay && (
                           <>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <div className="events-calendar-day-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                               <span style={{
                                 fontSize: '12px',
                                 fontWeight: isToday || dayEvents.length > 0 ? 800 : 600,
@@ -376,7 +377,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                                 {dayNum}
                               </span>
                               {dayEvents.length > 0 && (
-                                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#4ade80', boxShadow: '0 0 8px rgba(74, 222, 128, 0.8)' }} />
+                                <span className="events-calendar-dot" style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#4ade80', boxShadow: '0 0 8px rgba(74, 222, 128, 0.8)' }} />
                               )}
                             </div>
 
@@ -386,6 +387,7 @@ export const StudentEventsCalendarPage: React.FC = () => {
                                 <button
                                   key={ev.id}
                                   type="button"
+                                  className="events-calendar-pill"
                                   onClick={e => {
                                     e.stopPropagation();
                                     setSelectedEventId(ev.id);
