@@ -616,9 +616,9 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
       )}
 
       {/* Pagination */}
-      <div style={{ padding: '16px 24px', backgroundColor: 'var(--overlay-light)', borderRadius: '16px', border: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-          Mostrando {filtered.length} de {paymentsList.length} resultados
+      <div className="app-pagination-bar" style={{ padding: '14px 20px', backgroundColor: 'var(--overlay-light)', borderRadius: '14px', border: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+        <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+          {filtered.length} / {paymentsList.length}
         </span>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           <button 

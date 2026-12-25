@@ -645,6 +645,21 @@ html {
     display: none !important;
   }
 
+  /* Compact mobile topbar brand name right next to hamburger */
+  .admin-topbar {
+    padding: 0 14px !important;
+  }
+  .admin-topbar > div:first-child {
+    gap: 10px !important;
+    min-width: 0 !important;
+  }
+  .mobile-logo-text {
+    font-size: 13px !important;
+    line-height: 1.15 !important;
+    letter-spacing: -0.01em !important;
+    color: #ffffff !important;
+  }
+
   /* Clean centered 2-row pagination on mobile */
   .app-pagination-bar {
     flex-direction: column !important;

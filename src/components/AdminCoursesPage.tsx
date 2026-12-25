@@ -1084,8 +1084,8 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
       })()}
 
       {/* Pagination footer */}
-      <div className="app-pagination-bar" style={{ marginTop: '24px', padding: '16px 24px', backgroundColor: 'var(--overlay-light)', borderRadius: '16px', border: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: '12px', color: 'var(--text-dim)' }}>Mostrando {filtered.length} de {courses.length} {isEventSection ? 'eventos' : 'cursos'}</span>
+      <div className="app-pagination-bar" style={{ marginTop: '24px', padding: '14px 20px', backgroundColor: 'var(--overlay-light)', borderRadius: '14px', border: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{filtered.length} / {courses.length}</span>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           <button className="app-pagination-btn" style={{ minWidth: '28px', height: '28px' }}><ChevronLeft size={16} /></button>
           {[1, 2, 3].map(p => (
