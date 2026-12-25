@@ -581,26 +581,60 @@ html {
     justify-content: center !important;
   }
   .kpi-grid {
-    gap: 8px !important;
-    margin-bottom: 16px !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    margin-bottom: 14px !important;
   }
   .kpi-grid > div {
-    padding: 10px 12px !important;
+    padding: 8px 6px !important;
     min-height: auto !important;
     border-radius: 10px !important;
     box-shadow: none !important;
+    text-align: center !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .kpi-grid > div > div:first-child {
+    margin-bottom: 4px !important;
+  }
+  .kpi-grid > div [style*="font-size: 10px"],
+  .kpi-grid > div [style*="font-size: 11px"] {
+    font-size: 8px !important;
+    letter-spacing: 0.03em !important;
+    line-height: 1.2 !important;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .kpi-grid > div h3,
+  .kpi-grid > div [style*="font-size: 36px"],
   .kpi-grid > div [style*="font-size: 32px"],
   .kpi-grid > div [style*="font-size: 28px"],
   .kpi-grid > div [style*="font-size: 24px"] {
-    font-size: 18px !important;
-    line-height: 1.2 !important;
+    font-size: 15px !important;
+    line-height: 1.15 !important;
+    margin-bottom: 2px !important;
   }
   .kpi-grid > div [style*="font-size: 13px"],
   .kpi-grid > div [style*="font-size: 12px"] {
-    font-size: 11px !important;
+    font-size: 9px !important;
     font-weight: 500 !important;
+  }
+
+  /* Readable Courses List Table on mobile (no squished 1-word title column) */
+  .table-scroll-wrap table td:first-child {
+    min-width: 220px !important;
+  }
+  .table-scroll-wrap table td,
+  .table-scroll-wrap table th {
+    padding: 10px 12px !important;
+  }
+
+  /* Hide bottom inline CreateUserSidePanel on mobile — opened via modal */
+  .admin-users-desktop-side-panel {
+    display: none !important;
   }
   .resp-grid-3 {
     gap: 12px !important;
@@ -1351,9 +1385,9 @@ html {
 
   /* 3. KPI Grid (2x2) */
   .kpi-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 12px !important;
-    margin-bottom: 32px !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    margin-bottom: 16px !important;
   }
   .kpi-grid > div {
     padding: 12px 10px !important;

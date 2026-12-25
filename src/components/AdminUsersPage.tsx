@@ -913,6 +913,7 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
   const [searchText, setSearchText]     = useState('');
   const [currentPage, setCurrentPage]   = useState(1);
   const [focusCreateTrigger, setFocusCreateTrigger] = useState(initialShowCreateModal ? 1 : 0);
+  const [showMobileCreateModal, setShowMobileCreateModal] = useState(false);
 
   useEffect(() => {
     if (initialShowCreateModal) {
@@ -1132,9 +1133,15 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
           </button>
         </div>
 
-        {/* Enfocar formulario lateral */}
+        {/* Enfocar formulario lateral (PC) o abrir modal (Mobile) */}
         <button
-          onClick={() => setFocusCreateTrigger(t => t + 1)}
+          onClick={() => {
+            if (window.innerWidth <= 1024) {
+              setShowMobileCreateModal(true);
+            } else {
+              setFocusCreateTrigger(t => t + 1);
+            }
+          }}
           className="btn-primary"
           style={{
             display: 'flex',
@@ -1560,24 +1567,98 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
         )}
       </div>
 
-      <CreateUserSidePanel
-        focusTrigger={focusCreateTrigger}
-        onCreateSuccess={(newUser) => {
-          setUsers((prev) => [
-            ...prev,
-            {
-              id: newUser.id,
-              name: newUser.name,
-              email: newUser.email,
-              role: newUser.role,
-              status: newUser.status || 'Activo',
-              avatarUrl: newUser.avatarUrl,
-              lastActivity: newUser.lastActivity || 'Ahora mismo'
-            }
-          ]);
-        }}
-      />
+      <div className="admin-users-desktop-side-panel">
+        <CreateUserSidePanel
+          focusTrigger={focusCreateTrigger}
+          onCreateSuccess={(newUser) => {
+            setUsers((prev) => [
+              ...prev,
+              {
+                id: newUser.id,
+                name: newUser.name,
+                email: newUser.email,
+                role: newUser.role,
+                status: newUser.status || 'Activo',
+                avatarUrl: newUser.avatarUrl,
+                lastActivity: newUser.lastActivity || 'Ahora mismo'
+              }
+            ]);
+          }}
+        />
       </div>
+      </div>
+
+      {/* ── Mobile Create User Modal ── */}
+      {showMobileCreateModal && (
+        <div
+          onClick={() => setShowMobileCreateModal(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 250,
+            backgroundColor: 'rgba(0, 0, 0, 0.72)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            overflowY: 'auto',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              position: 'relative',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setShowMobileCreateModal(false)}
+              aria-label="Cerrar formulario"
+              style={{
+                position: 'absolute',
+                top: '14px',
+                right: '14px',
+                zIndex: 10,
+                width: '32px',
+                height: '32px',
+                borderRadius: '8px',
+                border: '1px solid var(--border-color)',
+                backgroundColor: 'var(--bg-main)',
+                color: 'var(--text-main)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={16} />
+            </button>
+            <CreateUserSidePanel
+              focusTrigger={focusCreateTrigger + 1}
+              onCreateSuccess={(newUser) => {
+                setUsers((prev) => [
+                  ...prev,
+                  {
+                    id: newUser.id,
+                    name: newUser.name,
+                    email: newUser.email,
+                    role: newUser.role,
+                    status: newUser.status || 'Activo',
+                    avatarUrl: newUser.avatarUrl,
+                    lastActivity: newUser.lastActivity || 'Ahora mismo'
+                  }
+                ]);
+                setShowMobileCreateModal(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* ── Detail View ── */}
       {viewingUser && (
