@@ -1570,13 +1570,17 @@ html {
   animation: fadeInMobileDrawer 0.25s ease-out;
 }
 .mobile-drawer-panel {
-  width: 290px !important;
-  height: 100vh !important;
+  width: min(300px, 84vw) !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
   background-color: var(--bg-card) !important;
   border-right: 1px solid var(--border-color) !important;
-  padding: 32px 24px !important;
+  padding: 20px 18px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
   display: flex !important;
   flex-direction: column !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box !important;
   box-shadow: 8px 0 32px rgba(0, 0, 0, 0.7) !important;
   animation: slideInMobileDrawer 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
