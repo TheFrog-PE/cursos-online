@@ -581,11 +581,15 @@ html {
     justify-content: center !important;
   }
   .kpi-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
     gap: 6px !important;
     margin-bottom: 14px !important;
+    width: 100% !important;
   }
   .kpi-grid > div {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
     padding: 8px 6px !important;
     min-height: auto !important;
     border-radius: 10px !important;
@@ -595,6 +599,10 @@ html {
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
+    overflow: hidden !important;
+  }
+  .kpi-grid > div > div[style*="position: absolute"] {
+    display: none !important;
   }
   .kpi-grid > div > div:first-child {
     margin-bottom: 4px !important;
@@ -1385,9 +1393,11 @@ html {
 
   /* 3. KPI Grid (2x2) */
   .kpi-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
     gap: 6px !important;
-    margin-bottom: 16px !important;
+    margin-bottom: 14px !important;
+    width: 100% !important;
   }
   .kpi-grid > div {
     padding: 12px 10px !important;
