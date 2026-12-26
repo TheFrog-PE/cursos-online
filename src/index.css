@@ -580,25 +580,36 @@ html {
     width: 100% !important;
     justify-content: center !important;
   }
+  /* Stripe-style Horizontal Snap-Scroll KPI Carousel on Mobile (1 compact row, partial peek, zero cramping) */
   .kpi-grid {
     display: flex !important;
     flex-wrap: nowrap !important;
-    gap: 6px !important;
-    margin-bottom: 14px !important;
+    overflow-x: auto !important;
+    scroll-snap-type: x mandatory !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    gap: 10px !important;
+    margin-bottom: 16px !important;
+    padding-bottom: 2px !important;
     width: 100% !important;
   }
+  .kpi-grid::-webkit-scrollbar {
+    display: none !important;
+  }
   .kpi-grid > div {
-    flex: 1 1 0% !important;
-    min-width: 0 !important;
-    padding: 8px 6px !important;
+    flex: 0 0 154px !important;
+    min-width: 154px !important;
+    scroll-snap-align: start !important;
+    padding: 12px 14px !important;
     min-height: auto !important;
-    border-radius: 10px !important;
+    border-radius: 12px !important;
     box-shadow: none !important;
-    text-align: center !important;
+    text-align: left !important;
     display: flex !important;
     flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
     overflow: hidden !important;
   }
   .kpi-grid > div > div[style*="position: absolute"] {
@@ -606,29 +617,39 @@ html {
   }
   .kpi-grid > div > div:first-child {
     margin-bottom: 4px !important;
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
   }
   .kpi-grid > div [style*="font-size: 10px"],
   .kpi-grid > div [style*="font-size: 11px"] {
-    font-size: 8px !important;
-    letter-spacing: 0.03em !important;
-    line-height: 1.2 !important;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 10px !important;
+    letter-spacing: 0.04em !important;
+    line-height: 1.25 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
   }
   .kpi-grid > div h3,
   .kpi-grid > div [style*="font-size: 36px"],
   .kpi-grid > div [style*="font-size: 32px"],
   .kpi-grid > div [style*="font-size: 28px"],
   .kpi-grid > div [style*="font-size: 24px"] {
-    font-size: 15px !important;
-    line-height: 1.15 !important;
-    margin-bottom: 2px !important;
+    font-size: 18px !important;
+    line-height: 1.2 !important;
+    margin-bottom: 0 !important;
+    white-space: nowrap !important;
   }
   .kpi-grid > div [style*="font-size: 13px"],
   .kpi-grid > div [style*="font-size: 12px"] {
-    font-size: 9px !important;
+    font-size: 11px !important;
     font-weight: 500 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
   }
 
   /* Readable Courses List Table on mobile (no squished 1-word title column) */
@@ -1395,8 +1416,10 @@ html {
   .kpi-grid {
     display: flex !important;
     flex-wrap: nowrap !important;
-    gap: 6px !important;
-    margin-bottom: 14px !important;
+    overflow-x: auto !important;
+    scroll-snap-type: x mandatory !important;
+    gap: 10px !important;
+    margin-bottom: 16px !important;
     width: 100% !important;
   }
   .kpi-grid > div {
