@@ -580,26 +580,16 @@ html {
     width: 100% !important;
     justify-content: center !important;
   }
-  /* Stripe-style Horizontal Snap-Scroll KPI Carousel on Mobile (1 compact row, partial peek, zero cramping) */
+  /* Clean compact 2-column KPI grid on Mobile */
   .kpi-grid {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    scroll-snap-type: x mandatory !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: none !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 10px !important;
     margin-bottom: 16px !important;
-    padding-bottom: 2px !important;
     width: 100% !important;
   }
-  .kpi-grid::-webkit-scrollbar {
-    display: none !important;
-  }
   .kpi-grid > div {
-    flex: 0 0 154px !important;
-    min-width: 154px !important;
-    scroll-snap-align: start !important;
+    min-width: 0 !important;
     padding: 12px 14px !important;
     min-height: auto !important;
     border-radius: 12px !important;
@@ -1414,10 +1404,8 @@ html {
 
   /* 3. KPI Grid (2x2) */
   .kpi-grid {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    scroll-snap-type: x mandatory !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 10px !important;
     margin-bottom: 16px !important;
     width: 100% !important;
