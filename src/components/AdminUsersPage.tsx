@@ -1024,6 +1024,99 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
           flexWrap: 'wrap',
         }}
       >
+        {/* Search + View Toggle row first */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 280, width: '100%' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+            <Search
+              size={15}
+              style={{
+                position: 'absolute',
+                left: 12,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--text-muted)',
+                pointerEvents: 'none',
+                transition: 'color 0.2s',
+              }}
+            />
+            <input
+              type="text"
+              placeholder="Buscar por nombre o email..."
+              value={searchText}
+              onChange={(e) => { setSearchText(e.target.value); setCurrentPage(1); }}
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                backgroundColor: 'var(--overlay-light)',
+                border: '1px solid var(--border-color)',
+                borderRadius: 10,
+                color: 'var(--text-main)',
+                fontSize: 13,
+                padding: '8px 40px 8px 36px',
+                outline: 'none',
+                transition: 'all 0.2s ease',
+              }}
+              onFocus={e => {
+                e.target.style.borderColor = 'var(--primary)';
+                e.target.style.backgroundColor = 'var(--overlay-light)';
+                e.target.style.boxShadow = '0 0 0 2px rgba(var(--primary-rgb), 0.25)';
+              }}
+              onBlur={e => {
+                e.target.style.borderColor = 'var(--overlay-light)';
+                e.target.style.backgroundColor = 'var(--overlay-light)';
+                e.target.style.boxShadow = 'none';
+              }}
+            />
+            <div style={{
+              position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
+              backgroundColor: 'var(--overlay-light)', color: 'var(--text-muted)',
+              padding: '2px 6px', borderRadius: 4, fontSize: 10, fontWeight: 700, pointerEvents: 'none', letterSpacing: '1px'
+            }}>
+              ⌘F
+            </div>
+          </div>
+
+          {/* Vista Toggle */}
+          <div style={{ display: 'flex', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '2px', gap: '2px', flexShrink: 0 }}>
+            <button
+              onClick={() => setViewType('list')}
+              style={{
+                background: viewType === 'list' ? 'var(--primary)' : 'transparent',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '6px 10px',
+                color: viewType === 'list' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 0.15s ease',
+              }}
+              title="Vista de Lista"
+            >
+              <List size={16} />
+            </button>
+            <button
+              onClick={() => setViewType('cards')}
+              style={{
+                background: viewType === 'cards' ? 'var(--primary)' : 'transparent',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '6px 10px',
+                color: viewType === 'cards' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 0.15s ease',
+              }}
+              title="Vista de Tarjetas"
+            >
+              <LayoutGrid size={16} />
+            </button>
+          </div>
+        </div>
+
         {/* Group filters to stay in a single row on mobile */}
         <div className="admin-filters-row" style={{ display: 'flex', gap: 10 }}>
           {/* Role filter */}
@@ -1040,97 +1133,6 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
             options={STATUS_OPTIONS}
             onChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}
           />
-        </div>
-
-        {/* Search */}
-        <div style={{ position: 'relative', flex: 1, minWidth: 260 }}>
-          <Search
-            size={15}
-            style={{
-              position: 'absolute',
-              left: 12,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-muted)',
-              pointerEvents: 'none',
-              transition: 'color 0.2s',
-            }}
-          />
-          <input
-            type="text"
-            placeholder="Buscar por nombre o email..."
-            value={searchText}
-            onChange={(e) => { setSearchText(e.target.value); setCurrentPage(1); }}
-            style={{
-              width: '100%',
-              boxSizing: 'border-box',
-              backgroundColor: 'var(--overlay-light)',
-              border: '1px solid var(--border-color)',
-              borderRadius: 10,
-              color: 'var(--text-main)',
-              fontSize: 13,
-              padding: '8px 40px 8px 36px',
-              outline: 'none',
-              transition: 'all 0.2s ease',
-            }}
-            onFocus={e => {
-              e.target.style.borderColor = 'var(--primary)';
-              e.target.style.backgroundColor = 'var(--overlay-light)';
-              e.target.style.boxShadow = '0 0 0 2px rgba(var(--primary-rgb), 0.25)';
-            }}
-            onBlur={e => {
-              e.target.style.borderColor = 'var(--overlay-light)';
-              e.target.style.backgroundColor = 'var(--overlay-light)';
-              e.target.style.boxShadow = 'none';
-            }}
-          />
-          <div style={{
-            position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
-            backgroundColor: 'var(--overlay-light)', color: 'var(--text-muted)',
-            padding: '2px 6px', borderRadius: 4, fontSize: 10, fontWeight: 700, pointerEvents: 'none', letterSpacing: '1px'
-          }}>
-            ⌘F
-          </div>
-        </div>
-
-        {/* Vista Toggle */}
-        <div style={{ display: 'flex', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '2px', gap: '2px' }}>
-          <button
-            onClick={() => setViewType('list')}
-            style={{
-              background: viewType === 'list' ? 'var(--primary)' : 'transparent',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '6px 10px',
-              color: viewType === 'list' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s ease',
-            }}
-            title="Vista de Lista"
-          >
-            <List size={16} />
-          </button>
-          <button
-            onClick={() => setViewType('cards')}
-            style={{
-              background: viewType === 'cards' ? 'var(--primary)' : 'transparent',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '6px 10px',
-              color: viewType === 'cards' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-muted)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s ease',
-            }}
-            title="Vista de Tarjetas"
-          >
-            <LayoutGrid size={16} />
-          </button>
         </div>
 
         {/* Enfocar formulario lateral (PC) o abrir modal (Mobile) */}
