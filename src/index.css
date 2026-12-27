@@ -669,6 +669,18 @@ html {
   .admin-users-desktop-side-panel {
     display: none !important;
   }
+
+  /* 2-column compact user cards grid on mobile */
+  .user-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    padding: 12px !important;
+  }
+  .user-cards-grid > div {
+    padding: 12px !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
   .resp-grid-3 {
     gap: 12px !important;
   }

@@ -985,7 +985,7 @@ export const AdminDashboardPage: React.FC = () => {
                         </table>
                       </div>
                     ) : (
-                      <div style={{ padding: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '16px', borderBottom: '1px solid var(--overlay-light)' }}>
+                      <div className="user-cards-grid" style={{ padding: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '16px', borderBottom: '1px solid var(--overlay-light)' }}>
                         {(() => {
                           const filtered = dbUsers.filter(u => {
                             const matchRole = dashRoleFilter === 'Todos' || u.role === dashRoleFilter;
