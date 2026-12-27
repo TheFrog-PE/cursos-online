@@ -1366,7 +1366,7 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
             </table>
           </div>
         ) : (
-          <div style={{ padding: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '20px', borderBottom: '1px solid var(--overlay-light)' }}>
+          <div className="user-cards-grid" style={{ padding: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '20px', borderBottom: '1px solid var(--overlay-light)' }}>
             {filtered.length === 0 ? (
               <div style={{ gridColumn: '1 / -1', padding: '48px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14 }}>
                 No se encontraron usuarios con los filtros aplicados.

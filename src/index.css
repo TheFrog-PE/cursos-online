@@ -3083,18 +3083,24 @@ html {
   .admin-users-table tbody {
     display: flex !important;
     flex-direction: column !important;
-    gap: 12px !important;
-    padding: 12px !important;
+    gap: 0 !important;
+    padding: 0 !important;
   }
   .admin-users-table tr {
     display: flex !important;
-    flex-direction: column !important;
-    gap: 8px !important;
-    padding: 16px !important;
-    background: rgba(255, 255, 255, 0.02) !important;
-    border: 1px solid var(--border-color) !important;
-    border-radius: 12px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    padding: 10px 14px !important;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 0 !important;
     position: relative !important;
+  }
+  .admin-users-table tr:last-child {
+    border-bottom: none !important;
   }
   .admin-users-table tr:hover {
     background: var(--overlay-light) !important;
@@ -3128,11 +3134,10 @@ html {
     display: none !important;
   }
   
-  /* Position actions menu absolutely in the top-right */
+  /* Position actions menu cleanly on the right of the flat list row */
   .admin-users-table td:nth-child(3) {
-    position: absolute !important;
-    top: 16px !important;
-    right: 16px !important;
+    position: static !important;
+    flex-shrink: 0 !important;
     padding: 0 !important;
   }
   
