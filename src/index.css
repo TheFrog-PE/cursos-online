@@ -580,29 +580,43 @@ html {
     width: 100% !important;
     justify-content: center !important;
   }
-  /* Clean compact 2-column KPI grid on Mobile */
+  /* Compact mobile page spacing so primary content is visible above the fold */
+  .admin-content-pad {
+    padding: 14px 14px 24px !important;
+  }
+  .admin-header-wrap {
+    margin-bottom: 14px !important;
+    gap: 10px !important;
+  }
+  .admin-header-wrap button {
+    padding: 10px 14px !important;
+    font-size: 12px !important;
+  }
+
+  /* Ultra-compact 2-column KPI summary tiles on Mobile (low profile, ~50% less vertical height) */
   .kpi-grid {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 10px !important;
-    margin-bottom: 16px !important;
+    gap: 8px !important;
+    margin-bottom: 12px !important;
     width: 100% !important;
   }
   .kpi-grid > div {
     min-width: 0 !important;
-    padding: 12px 14px !important;
+    padding: 8px 12px !important;
     min-height: auto !important;
-    border-radius: 12px !important;
+    border-radius: 10px !important;
     box-shadow: none !important;
     text-align: left !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: flex-start !important;
-    justify-content: space-between !important;
-    gap: 4px !important;
+    justify-content: center !important;
+    gap: 2px !important;
     overflow: hidden !important;
   }
-  .kpi-grid > div > div[style*="position: absolute"] {
+  .kpi-grid > div > div[style*="position: absolute"],
+  .kpi-grid > div > div:first-child:has(svg) {
     display: none !important;
   }
   .kpi-grid > div > div:first-child {
