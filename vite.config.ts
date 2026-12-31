@@ -7,7 +7,10 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
-    exclude: ['**/node_modules/**', '**/dist/**', 'server/dist/**'],
+    exclude: ['**/node_modules/**', '**/dist/**'],
+    env: {
+      VITE_DEMO_MODE: 'true',
+    },
   },
   build: {
     rollupOptions: {

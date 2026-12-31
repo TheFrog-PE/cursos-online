@@ -7,7 +7,6 @@ import {
   getIdentityControls,
   getRootCssVar,
   getRootCssVarUpper,
-  hasColorInSubtree,
   isPaletteButtonActive,
   openAdminSettings,
   readStoredString,
@@ -216,24 +215,31 @@ describe('Tier 1 — Company Identity (F1–F4)', () => {
     });
   });
 
-  describe('F3: Pre-Save Live Preview Card', () => {
-    it('T1-F3-01: renders pre-save live preview card inside Identidad de la Empresa', async () => {
+  describe('F3: Full-Window Live Preview (No Bottom Preview Card)', () => {
+    it('T1-F3-01: removes bottom preview card and renders live identity + 3 color pickers inside Identidad de la Empresa', async () => {
       setupConfiguredAdmin();
       await waitForAuthSettled();
       const section = await openAdminSettings();
-      const { previewContainer } = getIdentityControls(section);
+      const { previewContainer, bgColorPicker, bgHexInput, surfaceColorPicker, surfaceHexInput } =
+        getIdentityControls(section);
 
-      expect(previewContainer).not.toBeNull();
-      expect(previewContainer!.textContent).toMatch(/Instituto Peruano de Compliance/i);
+      expect(previewContainer).toBeNull();
+      expect(bgColorPicker).not.toBeNull();
+      expect(bgHexInput).not.toBeNull();
+      expect(surfaceColorPicker).not.toBeNull();
+      expect(surfaceHexInput).not.toBeNull();
+      expect(document.querySelector('aside.app-sidebar')?.textContent).toMatch(
+        /Instituto Peruano de Compliance/i,
+      );
+      expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
     });
 
-    it('T1-F3-02: live preview updates immediately on palette click before GUARDAR CAMBIOS', async () => {
+    it('T1-F3-02: full-window live preview updates immediately on palette click before GUARDAR CAMBIOS', async () => {
       setupConfiguredAdmin();
       await waitForAuthSettled();
       const section = await openAdminSettings();
-      const { paletteButtons, previewContainer } = getIdentityControls(section);
+      const { paletteButtons } = getIdentityControls(section);
 
-      expect(previewContainer).not.toBeNull();
       const nonDefaultBtn =
         paletteButtons.find((btn) => {
           const hex = extractButtonHex(btn);
@@ -243,52 +249,47 @@ describe('Tier 1 — Company Identity (F1–F4)', () => {
 
       fireEvent.click(nonDefaultBtn);
 
-      expect(hasColorInSubtree(previewContainer!, draftHex)).toBe(true);
+      expect(getRootCssVarUpper('--primary')).toBe(draftHex);
       expect(readStoredString('ipc_brand_primary_color')?.toUpperCase()).toBe('#004EBB');
-      expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
     });
 
-    it('T1-F3-03: live preview updates immediately on visual color picker change before saving', async () => {
+    it('T1-F3-03: full-window live preview updates immediately on visual color picker change before saving', async () => {
       setupConfiguredAdmin();
       await waitForAuthSettled();
       const section = await openAdminSettings();
-      const { colorPicker, previewContainer } = getIdentityControls(section);
+      const { colorPicker } = getIdentityControls(section);
 
-      expect(previewContainer).not.toBeNull();
       fireEvent.change(colorPicker, { target: { value: '#9333ea' } });
 
-      expect(hasColorInSubtree(previewContainer!, '#9333EA')).toBe(true);
+      expect(getRootCssVarUpper('--primary')).toBe('#9333EA');
       expect(readStoredString('ipc_brand_primary_color')?.toUpperCase()).toBe('#004EBB');
     });
 
-    it('T1-F3-04: live preview updates immediately on valid hex text input before saving', async () => {
+    it('T1-F3-04: full-window live preview updates immediately on valid hex text input before saving', async () => {
       setupConfiguredAdmin();
       await waitForAuthSettled();
       const section = await openAdminSettings();
-      const { hexInput, previewContainer } = getIdentityControls(section);
+      const { hexInput } = getIdentityControls(section);
 
       expect(hexInput).not.toBeNull();
-      expect(previewContainer).not.toBeNull();
       fireEvent.change(hexInput!, { target: { value: '#059669' } });
 
-      expect(hasColorInSubtree(previewContainer!, '#059669')).toBe(true);
+      expect(getRootCssVarUpper('--primary')).toBe('#059669');
       expect(readStoredString('ipc_brand_primary_color')?.toUpperCase()).toBe('#004EBB');
     });
 
-    it('T1-F3-05: live preview reflects draft brand name before saving while sidebar keeps saved name', async () => {
+    it('T1-F3-05: full-window live preview reflects draft brand name in sidebar before saving while storage keeps saved name', async () => {
       setupConfiguredAdmin();
       await waitForAuthSettled();
       const section = await openAdminSettings();
-      const { nameInput, previewContainer } = getIdentityControls(section);
+      const { nameInput } = getIdentityControls(section);
 
-      expect(previewContainer).not.toBeNull();
       fireEvent.change(nameInput, { target: { value: 'Nova Academy' } });
 
-      expect(previewContainer!.textContent).toContain('Nova Academy');
       const sidebar = document.querySelector('aside.app-sidebar');
       expect(sidebar).not.toBeNull();
-      expect(sidebar!.textContent).toContain('Instituto Peruano de Compliance');
-      expect(sidebar!.textContent).not.toContain('Nova Academy');
+      expect(sidebar!.textContent).toContain('Nova Academy');
+      expect(readStoredString('ipc_brand_name')).toBe('Instituto Peruano de Compliance');
     });
   });
 

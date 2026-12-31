@@ -7,9 +7,11 @@ import {
 
 import { getMergedCourses } from '../types/courses';
 import type { Course } from '../types/courses';
-import { demoService } from '../services/api';
+import { demoService, courseService } from '../services/api';
 import { communityService } from '../services/communityService';
 import { useAuth } from '../contexts/AuthContext';
+import { useBrand } from '../contexts/BrandContext';
+import { formatCurrencyAmount } from '../services/brandingService';
 import { CustomSelect } from './CustomSelect';
 import { AdminCoursesSkeleton } from './AdminCoursesSkeleton';
 const statusColors: Record<string, { bg: string; color: string; dot: string }> = {
@@ -41,7 +43,16 @@ const getMockSyllabus = (title: string) => {
   ];
 };
 
+function formatPriceDisplay(rawPrice: string, currency?: 'PEN' | 'USD'): string {
+  if (!rawPrice) return formatCurrencyAmount(0, currency);
+  if (/gratis|free/i.test(rawPrice)) return 'Gratis';
+  const num = parseFloat(String(rawPrice).replace(/[^0-9.-]+/g, ''));
+  return Number.isFinite(num) ? formatCurrencyAmount(num, currency) : rawPrice;
+}
+
 function CoursePreviewModal({ course, onClose }: CoursePreviewModalProps) {
+  const { brand } = useBrand();
+  const formatCoursePrice = (rawPrice: string) => formatPriceDisplay(rawPrice, brand.currency);
   const syllabus = getMockSyllabus(course.title);
   const [activeModuleIdx, setActiveModuleIdx] = useState<number | null>(0);
 
@@ -140,7 +151,7 @@ function CoursePreviewModal({ course, onClose }: CoursePreviewModalProps) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '32px', paddingTop: '20px', borderTop: '1px solid var(--border-color)' }}>
             <div>
               <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.05em' }}>VALOR DEL CURSO</div>
-              <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--primary)' }}>{course.price}</div>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--primary)' }}>{formatCoursePrice(course.price)}</div>
             </div>
             <button onClick={onClose} className="btn-primary" style={{ padding: '12px 28px', borderRadius: 8, fontSize: '13px', fontWeight: 700 }}>
               Cerrar Vista Previa
@@ -160,11 +171,15 @@ interface AdminCoursesPageProps {
   mode?: 'course' | 'event';
 }
 
+const COURSES_PAGE_SIZE = 8;
+
 export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse, initialFilterType, mode }) => {
+  const { brand } = useBrand();
   const isEventSection = mode ? mode === 'event' : initialFilterType === 'Eventos';
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('Todos');
   const [filterCat, setFilterCat] = useState('Todas');
+  const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
   const [openMenu, setOpenMenu] = useState<number | null>(null);
   const [showModal, setShowModal] = useState(false);
@@ -190,10 +205,20 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    void courseService.syncCoursesFromSupabase().then((cloudCourses) => {
+      if (active && cloudCourses && cloudCourses.length > 0) {
+        setCourses(cloudCourses);
+      }
+      if (active) setLoading(false);
+    });
     const timer = setTimeout(() => {
-      setLoading(false);
-    }, 400);
-    return () => clearTimeout(timer);
+      if (active) setLoading(false);
+    }, 500);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -209,7 +234,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
   const [form, setForm] = useState({ 
     title: '', 
     category: 'Legal', 
-    instructor: 'Instituto Peruano de Compliance', 
+    instructor: brand.name || 'Equipo Académico', 
     price: '', 
     status: 'Borrador' as Course['status'], 
     modules: '5', 
@@ -256,11 +281,13 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
       const { deletedAt: _deletedAt, ...rest } = courseToRestore;
       setCourses(prev => [...prev, rest]);
       setTrash(prev => prev.filter(c => c.id !== id));
+      void courseService.upsertCourse(rest, null);
     }
   };
 
   const handlePermanentDelete = (id: number) => {
     setTrash(prev => prev.filter(c => c.id !== id));
+    void courseService.hardDeleteCourse(id);
   };
 
   const categories = ['Todas', 'Finanzas', 'Arbitraje', 'Legal', 'Seguridad'];
@@ -276,6 +303,17 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
     return matchSearch && matchStatus && matchCat;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / COURSES_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedCourses = filtered.slice((safePage - 1) * COURSES_PAGE_SIZE, safePage * COURSES_PAGE_SIZE);
+
+  const formatCoursePrice = (rawPrice: string): string => {
+    if (!rawPrice) return formatCurrencyAmount(0, brand.currency);
+    if (/gratis|free/i.test(rawPrice)) return 'Gratis';
+    const num = parseFloat(String(rawPrice).replace(/[^0-9.-]+/g, ''));
+    return Number.isFinite(num) ? formatCurrencyAmount(num, brand.currency) : rawPrice;
+  };
+
   const openCreate = () => {
     const isEventContext = isEventSection;
     if (onEditCourse) {
@@ -286,7 +324,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
     setForm({ 
       title: '', 
       category: 'Legal', 
-      instructor: 'Instituto Peruano de Compliance', 
+      instructor: brand.name || 'Equipo Académico', 
       price: '', 
       status: 'Borrador', 
       modules: isEventContext ? '1' : '5', 
@@ -327,11 +365,13 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
   const handleDelete = (id: number) => {
     const courseToDelete = courses.find(c => c.id === id);
     if (courseToDelete) {
+      const deletedAtIso = new Date().toISOString();
       const trashedItem = {
         ...courseToDelete,
-        deletedAt: new Date().toISOString()
+        deletedAt: deletedAtIso
       };
       setTrash(prev => [...prev, trashedItem]);
+      void courseService.softDeleteCourse(courseToDelete, deletedAtIso);
     }
     setCourses(prev => prev.filter(c => c.id !== id));
     setDeletingCourseId(null);
@@ -339,7 +379,12 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
   };
 
   const handleToggleStatus = (id: number) => {
-    setCourses(prev => prev.map(c => c.id === id ? { ...c, status: c.status === 'Publicado' ? 'Borrador' : 'Publicado' } : c));
+    setCourses(prev => prev.map(c => {
+      if (c.id !== id) return c;
+      const next: Course = { ...c, status: c.status === 'Publicado' ? 'Borrador' : 'Publicado' };
+      void courseService.upsertCourse(next, null);
+      return next;
+    }));
   };
 
   const handleSave = async () => {
@@ -359,34 +404,38 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
     }
 
     if (editCourse) {
-      setCourses(prev => prev.map(c => c.id === editCourse.id ? { 
-        ...c, 
-        ...form, 
-        modules: Number(form.modules) || (form.itemType === 'event' ? 1 : 0), 
-        lastUpdated: 'Ahora' 
-      } : c));
+      const updatedCourse: Course = {
+        ...editCourse,
+        ...form,
+        modules: Number(form.modules) || (form.itemType === 'event' ? 1 : 0),
+        lastUpdated: 'Ahora',
+      };
+      setCourses(prev => prev.map(c => c.id === editCourse.id ? updatedCourse : c));
+      void courseService.upsertCourse(updatedCourse, null);
     } else {
-      setCourses(prev => [...prev, {
-        id: Date.now(), 
-        title: form.title, 
-        category: form.category, 
+      const createdCourse: Course = {
+        id: Date.now(),
+        title: form.title,
+        category: form.category,
         instructor: form.instructor,
-        students: 0, 
-        duration: form.duration || (form.itemType === 'event' ? '2h 30m' : '10h 00m'), 
-        rating: 5.0, 
+        students: 0,
+        duration: form.duration || (form.itemType === 'event' ? '2h 30m' : '10h 00m'),
+        rating: 5.0,
         status: form.status,
-        price: form.price || (form.itemType === 'event' ? '49.00' : '99.00'), 
-        modules: Number(form.modules) || (form.itemType === 'event' ? 1 : 5), 
+        price: form.price || (form.itemType === 'event' ? '49.00' : '99.00'),
+        modules: Number(form.modules) || (form.itemType === 'event' ? 1 : 5),
         lastUpdated: 'Ahora',
         itemType: form.itemType,
         eventDate: form.eventDate,
         eventLink: form.eventLink,
         location: form.location,
         icon: form.itemType === 'event' ? 'Shield' : 'BookOpen',
-        thumbnail: form.itemType === 'event' 
+        thumbnail: form.itemType === 'event'
           ? 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=400&q=60'
-          : 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=400&q=60'
-      }]);
+          : 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=400&q=60',
+      };
+      setCourses(prev => [...prev, createdCourse]);
+      void courseService.upsertCourse(createdCourse, null);
     }
     setShowModal(false);
   };
@@ -647,7 +696,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
               </tr>
             </thead>
             <tbody>
-              {filtered.map((course) => {
+              {paginatedCourses.map((course) => {
                 const sc = statusColors[course.status];
                 const isDeleting = deletingCourseId === course.id;
 
@@ -827,7 +876,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
-          {filtered.map(course => {
+          {paginatedCourses.map(course => {
             const sc = statusColors[course.status];
             const isDeleting = deletingCourseId === course.id;
 
@@ -965,7 +1014,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>
                       <Banknote size={12} color="var(--primary)" /> Precio
                     </div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--primary)' }}>{course.price}</div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--primary)' }}>{formatCoursePrice(course.price)}</div>
                   </div>
                   <div>
                     <div style={{ fontSize: '10px', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Modalidad</div>
@@ -1085,15 +1134,37 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
 
       {/* Pagination footer */}
       <div className="app-pagination-bar" style={{ marginTop: '24px', padding: '14px 20px', backgroundColor: 'var(--overlay-light)', borderRadius: '14px', border: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{filtered.length} / {courses.length}</span>
+        <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>{paginatedCourses.length} / {filtered.length}</span>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-          <button className="app-pagination-btn" style={{ minWidth: '28px', height: '28px' }}><ChevronLeft size={16} /></button>
-          {[1, 2, 3].map(p => (
-            <button key={p} className={`app-pagination-btn ${p === 1 ? 'active' : ''}`} style={{ minWidth: '28px', height: '28px' }}>{p}</button>
+          <button
+            type="button"
+            disabled={safePage <= 1}
+            onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+            className="app-pagination-btn"
+            style={{ minWidth: '28px', height: '28px' }}
+          >
+            <ChevronLeft size={16} />
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setCurrentPage(p)}
+              className={`app-pagination-btn ${p === safePage ? 'active' : ''}`}
+              style={{ minWidth: '28px', height: '28px' }}
+            >
+              {p}
+            </button>
           ))}
-          <span style={{ color: 'var(--text-dim)', fontSize: '12px' }}>...</span>
-          <button className="app-pagination-btn" style={{ minWidth: '28px', height: '28px' }}>6</button>
-          <button className="app-pagination-btn" style={{ minWidth: '28px', height: '28px' }}><ChevronRight size={16} /></button>
+          <button
+            type="button"
+            disabled={safePage >= totalPages}
+            onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+            className="app-pagination-btn"
+            style={{ minWidth: '28px', height: '28px' }}
+          >
+            <ChevronRight size={16} />
+          </button>
         </div>
       </div>
         </>
@@ -1104,7 +1175,7 @@ export const AdminCoursesPage: React.FC<AdminCoursesPageProps> = ({ onEditCourse
           style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200 }}
           onClick={e => { if (e.target === e.currentTarget) setShowModal(false); }}
         >
-          <div className="glass-panel" style={{ backgroundColor: 'var(--bg-card)', borderRadius: '20px', padding: '40px', width: '480px', border: '1px solid var(--border-color)', position: 'relative' }}>
+          <div className="glass-panel" style={{ backgroundColor: 'var(--bg-card)', borderRadius: '20px', padding: 'clamp(22px, 5vw, 40px)', width: '480px', maxWidth: '92vw', maxHeight: '90vh', overflowY: 'auto', border: '1px solid var(--border-color)', position: 'relative' }}>
             <button onClick={() => setShowModal(false)} style={{ position: 'absolute', top: '16px', right: '16px', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
               <X size={20} />
             </button>

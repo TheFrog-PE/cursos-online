@@ -19,6 +19,7 @@ export interface Course {
   topicsJson?: string;
   isComingSoon?: boolean;
   modulesJson?: string;
+  resourcesJson?: string;
   itemType?: 'course' | 'event';
   eventDate?: string;
   eventLink?: string;

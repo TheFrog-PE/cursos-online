@@ -9,7 +9,6 @@ import {
   getIdentityControls,
   getRootCssVar,
   getRootCssVarUpper,
-  hasColorInSubtree,
   loginViaUI,
   logoutViaUI,
   openAdminSettings,
@@ -54,14 +53,13 @@ describe('Tier 4 — Real-World End-to-End User Journeys (7 Tests)', () => {
     expect(readStoredString('ipc_brand_name')).toBe('Instituto Peruano de Compliance');
     expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
 
-    // 5. Rebrand in Settings with pre-save preview check
+    // 5. Rebrand in Settings with pre-save full-window live preview check
     const section = await openAdminSettings();
-    const { hexInput, previewContainer, saveButton } = getIdentityControls(section);
+    const { hexInput, saveButton } = getIdentityControls(section);
     expect(hexInput).not.toBeNull();
-    expect(previewContainer).not.toBeNull();
 
     fireEvent.change(hexInput!, { target: { value: '#0D9488' } });
-    expect(hasColorInSubtree(previewContainer!, '#0D9488')).toBe(true);
+    expect(getRootCssVarUpper('--primary')).toBe('#0D9488');
     expect(readStoredString('ipc_brand_primary_color')?.toUpperCase()).toBe('#004EBB');
 
     fireEvent.click(saveButton);
@@ -116,21 +114,21 @@ describe('Tier 4 — Real-World End-to-End User Journeys (7 Tests)', () => {
     await waitFor(() => expect(app.router.state.location.pathname).toBe('/admin'));
   });
 
-  it('T4-03: Personal / Independent @ipc.edu.pe creator onboarding -> student dashboard -> repeat-login skip', async () => {
+  it('T4-03: Personal / Independent onboarding by ADMIN -> @ipc.edu.pe student creator registration -> dashboard & repeat-login skip', async () => {
     const app = renderApp({ initialPath: '/login' });
+    await loginViaUI('admin@ipdcompliance.com', '123456');
+    await waitFor(() => expect(app.router.state.location.pathname).toBe('/bienvenida'));
+
+    await selectWelcomeOption(/Uso Personal \/ Independiente/i);
+    await waitFor(() => expect(app.router.state.location.pathname).toBe('/admin'));
+    await logoutViaUI();
+
     await registerViaUI({
       name: 'Creador Independiente',
       email: 'creador@ipc.edu.pe',
       password: 'Password123!',
     });
-    localStorage.removeItem('user_session');
-    const reloaded = app.reload('/login');
-
-    await loginViaUI('creador@ipc.edu.pe', 'Password123!');
-    await waitFor(() => expect(reloaded.router.state.location.pathname).toBe('/bienvenida'));
-
-    await selectWelcomeOption(/Uso Personal \/ Independiente/i);
-    await waitFor(() => expect(reloaded.router.state.location.pathname).toBe('/dashboard'));
+    await waitFor(() => expect(app.router.state.location.pathname).toBe('/dashboard'));
 
     expect(readStoredString('ipc_brand_category')).toBe('personal');
     expect(readStoredString('ipc_brand_configured')).toBe('true');
@@ -140,7 +138,7 @@ describe('Tier 4 — Real-World End-to-End User Journeys (7 Tests)', () => {
 
     await logoutViaUI();
     await loginViaUI('creador@ipc.edu.pe', 'Password123!');
-    await waitFor(() => expect(reloaded.router.state.location.pathname).toBe('/dashboard'));
+    await waitFor(() => expect(app.router.state.location.pathname).toBe('/dashboard'));
   });
 
   it('T4-04: Admin rebrands platform -> Student login skips /bienvenida -> white-label propagation across /dashboard and /perfil', async () => {
@@ -189,10 +187,9 @@ describe('Tier 4 — Real-World End-to-End User Journeys (7 Tests)', () => {
     const app = renderApp({ initialPath: '/admin' });
     await waitForAuthSettled();
     const section = await openAdminSettings();
-    const { hexInput, previewContainer, saveButton } = getIdentityControls(section);
+    const { hexInput, saveButton } = getIdentityControls(section);
 
     expect(hexInput).not.toBeNull();
-    expect(previewContainer).not.toBeNull();
 
     for (const invalid of ['#12Z', 'nothex', '#1234', '']) {
       fireEvent.change(hexInput!, { target: { value: invalid } });
@@ -206,7 +203,7 @@ describe('Tier 4 — Real-World End-to-End User Journeys (7 Tests)', () => {
     }
 
     fireEvent.change(hexInput!, { target: { value: '#abc' } });
-    expect(hasColorInSubtree(previewContainer!, '#AABBCC')).toBe(true);
+    expect(getRootCssVarUpper('--primary')).toBe('#AABBCC');
     fireEvent.click(saveButton);
     await screen.findByText(/cambios guardados/i);
 
@@ -255,7 +252,7 @@ describe('Tier 4 — Real-World End-to-End User Journeys (7 Tests)', () => {
     expect(findTailwindClasses(section)).toEqual([]);
   });
 
-  it('T4-07: Pre-save preview isolation & cancel-by-navigation safety -> explicit save persists', async () => {
+  it('T4-07: Pre-save full-window preview isolation & cancel-by-navigation safety -> explicit save persists', async () => {
     seedBrandStorage({
       name: 'Instituto Peruano de Compliance',
       primaryColor: '#004EBB',
@@ -273,8 +270,7 @@ describe('Tier 4 — Real-World End-to-End User Journeys (7 Tests)', () => {
     await waitForAuthSettled();
 
     const section = await openAdminSettings();
-    const { nameInput, paletteButtons, previewContainer } = getIdentityControls(section);
-    expect(previewContainer).not.toBeNull();
+    const { nameInput, paletteButtons } = getIdentityControls(section);
 
     const alternateBtn =
       paletteButtons.find((b) => {
@@ -286,18 +282,20 @@ describe('Tier 4 — Real-World End-to-End User Journeys (7 Tests)', () => {
     fireEvent.change(nameInput, { target: { value: 'Temporal Corp' } });
     fireEvent.click(alternateBtn);
 
-    expect(previewContainer!.textContent).toContain('Temporal Corp');
-    expect(hasColorInSubtree(previewContainer!, draftHex)).toBe(true);
-    expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
-    expect(document.querySelector('aside.app-sidebar')?.textContent).toContain(
-      'Instituto Peruano de Compliance',
-    );
+    expect(getRootCssVarUpper('--primary')).toBe(draftHex);
+    expect(document.querySelector('aside.app-sidebar')?.textContent).toContain('Temporal Corp');
+    expect(readStoredString('ipc_brand_name')).toBe('Instituto Peruano de Compliance');
+    expect(readStoredString('ipc_brand_primary_color')?.toUpperCase()).toBe('#004EBB');
 
-    // Navigate away without saving
+    // Navigate away without saving -> full-window live preview reverts cleanly
     fireEvent.click(screen.getAllByRole('button', { name: /^dashboard$/i })[0]);
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: /identidad de la empresa/i })).not.toBeInTheDocument();
     });
+    expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
+    expect(document.querySelector('aside.app-sidebar')?.textContent).toContain(
+      'Instituto Peruano de Compliance',
+    );
 
     // Return to Settings and confirm draft was discarded
     const returnedSection = await openAdminSettings();

@@ -113,7 +113,7 @@ function linearizeChannel(channel: number): number {
   return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
 }
 
-function getRelativeLuminance(hex: string): number {
+export function getRelativeLuminance(hex: string): number {
   const rgb = hexToRgb(hex);
   if (!rgb) return 0;
   const r = linearizeChannel(rgb.r);

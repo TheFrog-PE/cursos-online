@@ -1,6 +1,6 @@
 export interface TicketMessage {
   id: string;
-  sender: 'Admin' | 'Dev';
+  sender: 'Admin' | 'Dev' | 'Student' | 'Editor' | string;
   text: string;
   image: string | null;
   date: string;
@@ -9,6 +9,8 @@ export interface TicketMessage {
 
 export interface TicketData {
   id: string;
+  userId?: string | null;
+  userEmail?: string | null;
   title: string;
   description: string;
   date: string;

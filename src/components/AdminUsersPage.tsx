@@ -17,16 +17,14 @@ import {
   Mail,
   GraduationCap,
   Shield,
-  Play,
   Award,
-  Download,
-  BookOpen,
   MoreVertical
 } from 'lucide-react';
 
 import { USERS } from '../types/users';
 import type { User } from '../types/users';
 import { demoService, authService } from '../services/api';
+import { certificateService } from '../services/certificateService';
 import { useAuth } from '../contexts/AuthContext';
 import { AdminUsersSkeleton } from './AdminUsersSkeleton';
 
@@ -136,9 +134,9 @@ function CustomSelect({ value, options, onChange, placeholder }: CustomSelectPro
       {open && (
         <div style={{
           position: 'absolute', top: 'calc(100% + 4px)', left: 0,
-          backgroundColor: '#1a1c22', border: '1px solid var(--border-color)',
+          backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)',
           borderRadius: 12, minWidth: '100%', zIndex: 100,
-          boxShadow: '0 8px 32px rgba(0,0,0,0.5)', overflow: 'hidden',
+          boxShadow: '0 8px 32px rgba(0,0,0,0.28)', overflow: 'hidden',
         }}>
           {options.map(item => (
             <button
@@ -147,7 +145,7 @@ function CustomSelect({ value, options, onChange, placeholder }: CustomSelectPro
               style={{
                 display: 'block', width: '100%', textAlign: 'left',
                 background: 'none', border: 'none', padding: '10px 14px',
-                color: '#d1d5db', fontSize: 13, cursor: 'pointer',
+                color: 'var(--text-main)', fontSize: 13, cursor: 'pointer',
               }}
               onMouseEnter={(e) => ((e.currentTarget as HTMLButtonElement).style.background = 'var(--overlay-light)')}
               onMouseLeave={(e) => ((e.currentTarget as HTMLButtonElement).style.background = 'none')}
@@ -214,12 +212,12 @@ function ActionMenu({ user, onViewProfile, onEditProfile, onDeactivate, onActiva
             position: 'absolute',
             top: 'calc(100% + 4px)',
             right: 0,
-            backgroundColor: '#1a1c22',
+            backgroundColor: 'var(--bg-card)',
             border: '1px solid var(--border-color)',
             borderRadius: 12,
             minWidth: '180px',
             zIndex: 150,
-            boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.28)',
             overflow: 'hidden',
             padding: '4px',
             display: 'flex',
@@ -232,7 +230,7 @@ function ActionMenu({ user, onViewProfile, onEditProfile, onDeactivate, onActiva
             style={{
               display: 'flex', alignItems: 'center', gap: '8px', width: '100%',
               background: 'none', border: 'none', padding: '8px 12px',
-              color: '#d1d5db', fontSize: 13, cursor: 'pointer', borderRadius: 8,
+              color: 'var(--text-main)', fontSize: 13, cursor: 'pointer', borderRadius: 8,
               textAlign: 'left', transition: 'background 0.2s'
             }}
             onMouseEnter={e => e.currentTarget.style.background = 'var(--overlay-light)'}
@@ -245,7 +243,7 @@ function ActionMenu({ user, onViewProfile, onEditProfile, onDeactivate, onActiva
             style={{
               display: 'flex', alignItems: 'center', gap: '8px', width: '100%',
               background: 'none', border: 'none', padding: '8px 12px',
-              color: '#d1d5db', fontSize: 13, cursor: 'pointer', borderRadius: 8,
+              color: 'var(--text-main)', fontSize: 13, cursor: 'pointer', borderRadius: 8,
               textAlign: 'left', transition: 'background 0.2s'
             }}
             onMouseEnter={e => e.currentTarget.style.background = 'var(--overlay-light)'}
@@ -500,7 +498,7 @@ function CreateUserSidePanel({ focusTrigger = 0, onCreateSuccess }: CreateUserPa
               <label style={labelStyle}>CORREO ELECTRÓNICO</label>
               <div style={inputWrapStyle}>
                 <Mail size={15} style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
-                <input type="email" placeholder="julian@ipdcompliance.com" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} style={inputStyle} />
+                <input type="email" placeholder="usuario@organizacion.com" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))} style={inputStyle} />
               </div>
             </div>
 
@@ -560,34 +558,28 @@ interface UserProfileModalProps {
   initialConfirmActivate?: boolean;
   onClose: () => void;
   onSave: (updatedUser: User, phone: string) => void;
-  onStatusChange: (userId: number, newStatus: User['status']) => void;
+  onStatusChange: (userId: string | number, newStatus: User['status']) => void;
 }
 
-const userProfiles: Record<string | number, { phone: string; joinDate: string; title: string; courses: { name: string; progress: number }[]; certs: { name: string; date: string; grade: string }[] }> = {
-  1: { phone: '+34 692 881 204', joinDate: '14 de Noviembre, 2023', title: 'Estudiante Elite de IPC', courses: [{ name: 'Especialista en Compliance', progress: 68 }, { name: 'Certificación Oficial en OCPD: Protección de Datos Personales', progress: 12 }], certs: [{ name: 'Introducción al Compliance', date: 'Completado el 12 de Enero, 2024', grade: '9.8/10' }, { name: 'Gestión de Riesgos', date: 'Completado el 05 de Diciembre, 2023', grade: '10.0/10' }] },
-  2: { phone: '+1 555 302 8812', joinDate: '24 Oct 2024', title: 'Editor Institucional', courses: [{ name: 'Especialista en Compliance', progress: 45 }], certs: [] },
-  3: { phone: '+52 55 1234 5678', joinDate: '15 de Marzo, 2024', title: 'Estudiante Activo', courses: [{ name: 'Certificación Oficial en OCPD: Protección de Datos Personales', progress: 80 }], certs: [{ name: 'Certificación Oficial en OCPD: Protección de Datos Personales', date: 'Completado el 20 de Febrero, 2024', grade: '8.5/10' }] },
-  4: { phone: '+49 301 234 5678', joinDate: '02 de Febrero, 2024', title: 'Editor Senior', courses: [{ name: 'Especialista en Compliance', progress: 95 }], certs: [{ name: 'Especialista en Compliance', date: 'Completado el 10 de Marzo, 2024', grade: '10.0/10' }] },
-  5: { phone: '+34 611 223 344', joinDate: '30 de Octubre, 2024', title: 'Estudiante Activo', courses: [{ name: 'Especialista en Compliance', progress: 22 }], certs: [] },
-  6: { phone: '+52 33 9876 5432', joinDate: '15 de Agosto, 2024', title: 'Estudiante en Proceso', courses: [{ name: 'Certificación Oficial en OCPD: Protección de Datos Personales', progress: 15 }], certs: [] },
-  7: { phone: '+34 699 112 233', joinDate: '10 de Enero, 2024', title: 'Editor de Contenido', courses: [{ name: 'Especialista en Compliance', progress: 60 }], certs: [{ name: 'Especialista en Compliance', date: 'Completado el 05 de Febrero, 2024', grade: '9.5/10' }] },
-  8: { phone: '+39 02 1234 5678', joinDate: '01 de Enero, 2024', title: 'Administradora del Sistema', courses: [], certs: [{ name: 'Certificación Admin', date: 'Completado el 15 de Enero, 2024', grade: '10.0/10' }] },
-};
-
 function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDeactivate = false, initialConfirmActivate = false, onClose, onSave, onStatusChange }: UserProfileModalProps) {
-  const profile = userProfiles[user.id] || userProfiles[1];
+  const realCerts = certificateService.getUserCertificates(String(user.id), user.name);
+  const joinDateFormatted = user.createdAt && !isNaN(new Date(user.createdAt).getTime())
+    ? new Date(user.createdAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' })
+    : 'Cuenta registrada';
+  const roleLabel = ROLE_TRANSLATIONS[user.role] || user.role;
+
   const [isEditMode, setIsEditMode] = useState(initialEditMode);
   const [confirmDeactivate, setConfirmDeactivate] = useState(initialConfirmDeactivate);
   const [confirmActivate, setConfirmActivate] = useState(initialConfirmActivate);
 
   const [editName, setEditName] = useState(user.name);
   const [editEmail, setEditEmail] = useState(user.email);
-  const [editPhone, setEditPhone] = useState(profile.phone);
+  const [editPhone, setEditPhone] = useState(user.phone || '');
 
   useEffect(() => {
     setEditName(user.name);
     setEditEmail(user.email);
-    setEditPhone(profile.phone);
+    setEditPhone(user.phone || '');
     setIsEditMode(initialEditMode);
     setConfirmDeactivate(initialConfirmDeactivate);
     setConfirmActivate(initialConfirmActivate);
@@ -595,7 +587,7 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
 
   const avatarColor = getAvatarColor(user.name);
   const statusDot = statusDotColor(user.status);
-  const idCode = `#AF-${(user.id * 11111 + 10000).toString().slice(0, 5)}`;
+  const idCode = `#USR-${String(user.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}`;
 
   if (confirmActivate) {
     return (
@@ -603,9 +595,9 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
         style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(8px)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
         onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       >
-        <div style={{ backgroundColor: '#064e3b', border: '1px solid #34d399', borderRadius: 20, width: '100%', maxWidth: 500, padding: '40px', textAlign: 'center', boxShadow: '0 32px 80px rgba(0,0,0,0.7)', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <div style={{ backgroundColor: '#064e3b', border: '1px solid #34d399', borderRadius: 20, width: '100%', maxWidth: 500, padding: 'clamp(24px, 5vw, 40px)', textAlign: 'center', boxShadow: '0 32px 80px rgba(0,0,0,0.7)', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <div style={{ width: 64, height: 64, borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-            <span style={{ fontSize: 32, color: '#fff', fontWeight: 'bold' }}>✓</span>
+            <Check size={32} color="#fff" />
           </div>
           <h2 style={{ margin: '0 0 12px 0', fontSize: 20, fontWeight: 800, color: '#fff', fontFamily: 'var(--font-title)' }}>¿ACTIVAR USUARIO?</h2>
           <p style={{ fontSize: 13, color: '#a7f3d0', margin: '0 0 28px 0', lineHeight: 1.6 }}>
@@ -636,7 +628,7 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
         style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(8px)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
         onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       >
-        <div style={{ backgroundColor: '#7f1d1d', border: '1px solid #f87171', borderRadius: 20, width: '100%', maxWidth: 500, padding: '40px', textAlign: 'center', boxShadow: '0 32px 80px rgba(0,0,0,0.7)', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <div style={{ backgroundColor: '#7f1d1d', border: '1px solid #f87171', borderRadius: 20, width: '100%', maxWidth: 500, padding: 'clamp(24px, 5vw, 40px)', textAlign: 'center', boxShadow: '0 32px 80px rgba(0,0,0,0.7)', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <div style={{ width: 64, height: 64, borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
             <Ban size={32} color="#fff" />
           </div>
@@ -671,7 +663,7 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
       <div style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 20, width: '100%', maxWidth: 780, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 32px 80px rgba(0,0,0,0.7)', position: 'relative' }}>
         
         {/* Top hero section */}
-        <div style={{ padding: '32px 32px 0', display: 'flex', alignItems: 'flex-start', gap: '20px', position: 'relative' }}>
+        <div style={{ padding: 'clamp(20px, 5vw, 32px) clamp(18px, 4vw, 32px) 0', display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', position: 'relative' }}>
           {/* Avatar */}
           {getUserAvatar(user) ? (
             <img src={getUserAvatar(user)!} alt={editName} style={{ width: 80, height: 80, borderRadius: '50%', objectFit: 'cover', border: `3px solid ${avatarColor}55`, flexShrink: 0 }} />
@@ -688,7 +680,7 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
             </div>
             <h2 style={{ margin: 0, fontSize: 24, fontWeight: 800, fontFamily: 'var(--font-title)', color: 'var(--text-main)', lineHeight: 1.2 }}>{editName}</h2>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, color: 'var(--text-muted)', fontSize: 13 }}>
-              <Check size={14} color="var(--primary)" /> {profile.title}
+              <Check size={14} color="var(--primary)" /> {roleLabel}
             </div>
           </div>
 
@@ -698,11 +690,11 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
           </button>
         </div>
 
-        {/* Body - Two columns */}
-        <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 0, padding: '24px 32px 32px' }}>
+        {/* Body - Responsive Two columns */}
+        <div className="user-profile-modal-grid" style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 24, padding: '24px clamp(18px, 4vw, 32px) 32px' }}>
           
           {/* Left: Personal Info */}
-          <div style={{ paddingRight: 24, borderRight: '1px solid var(--border-color)' }}>
+          <div className="user-profile-modal-left" style={{ paddingRight: 24, borderRight: '1px solid var(--border-color)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
               <UserIcon size={15} color="var(--primary)" />
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)' }}>Información Personal</span>
@@ -733,14 +725,14 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
                     }}
                   />
                 ) : (
-                  <div style={{ fontSize: 13, color: 'var(--text-main)', lineHeight: 1.4, wordBreak: 'break-all' }}>{field.value}</div>
+                  <div style={{ fontSize: 13, color: 'var(--text-main)', lineHeight: 1.4, wordBreak: 'break-all' }}>{field.value || 'No registrado'}</div>
                 )}
               </div>
             ))}
 
             <div style={{ marginBottom: 18 }}>
               <div style={{ fontSize: 9, color: 'var(--text-dim)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: 4 }}>FECHA DE REGISTRO</div>
-              <div style={{ fontSize: 13, color: 'var(--text-main)', lineHeight: 1.4 }}>{profile.joinDate}</div>
+              <div style={{ fontSize: 13, color: 'var(--text-main)', lineHeight: 1.4 }}>{joinDateFormatted}</div>
             </div>
 
             <div style={{ marginTop: 4 }}>
@@ -810,91 +802,46 @@ function UserProfileModal({ user, isEditMode: initialEditMode, initialConfirmDea
             )}
           </div>
 
-          {/* Right: Courses + Certs */}
-          <div style={{ paddingLeft: 24 }}>
-            
-             {/* Courses */}
-            <div style={{ marginBottom: 24 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Play size={12} fill="var(--primary)" color="var(--primary)" />
-                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>Cursos Suscritos</span>
-                </div>
-                <span style={{ fontSize: 11, color: 'var(--text-muted)', backgroundColor: 'var(--overlay-light)', padding: '3px 8px', borderRadius: 6 }}>
-                  {profile.courses.length} Cursos
-                </span>
-              </div>
-              
-              {profile.courses.length === 0 ? (
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', padding: '16px 0' }}>Sin cursos suscritos aún.</div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {profile.courses.map((course, i) => (
-                    <div key={i} style={{ backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: 10, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <div style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: 'rgba(var(--primary-rgb), 0.12)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <BookOpen size={18} color="var(--primary)" />
-                      </div>
-                      <div style={{ flexGrow: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-main)', marginBottom: 4 }}>{course.name}</div>
-                        <a href="#" style={{ fontSize: 11, color: 'var(--primary)', textDecoration: 'none' }}>Ver Detalle</a>
-                      </div>
-                      <div style={{ flexShrink: 0, minWidth: 100 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-muted)', marginBottom: 4 }}>
-                          <span>Progreso</span>
-                          <span style={{ color: course.progress > 50 ? '#22c55e' : 'var(--primary)', fontWeight: 700 }}>{course.progress}%</span>
-                        </div>
-                        <div style={{ height: 4, backgroundColor: 'var(--overlay-light)', borderRadius: 2, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${course.progress}%`, backgroundColor: course.progress > 50 ? '#22c55e' : 'var(--primary)', borderRadius: 2 }} />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Certificates */}
+          {/* Right: Certs & Verification */}
+          <div className="user-profile-modal-right" style={{ minWidth: 0 }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-                <Check size={14} color="var(--primary)" />
-                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>Certificados</span>
+                <Award size={15} color="var(--primary)" />
+                <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>Certificados Verificables Emitidos</span>
               </div>
-              
-              {profile.certs.length === 0 ? (
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', padding: '16px 0', backgroundColor: 'var(--overlay-light)', borderRadius: 10, border: '1px solid var(--border-color)' }}>Sin certificados obtenidos aún.</div>
+
+              {realCerts.length === 0 ? (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', padding: '20px 16px', backgroundColor: 'var(--overlay-light)', borderRadius: 10, border: '1px solid var(--border-color)' }}>
+                  Este usuario aún no registra certificados emitidos.
+                </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '220px', overflowY: 'auto', paddingRight: '6px' }}>
-                  {profile.certs.map((cert, i) => (
-                    <div key={i} style={{ backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderLeft: '3px solid var(--primary)', borderRadius: 10, padding: '14px 18px', display: 'grid', gridTemplateColumns: 'auto 1fr auto auto', alignItems: 'center', gap: 16 }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: 'rgba(var(--primary-rgb), 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Award size={18} color="var(--primary)" />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '260px', overflowY: 'auto', paddingRight: '4px' }}>
+                  {realCerts.map((cert) => (
+                    <div key={cert.verificationCode} className="user-cert-row-grid" style={{ backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderLeft: '3px solid var(--primary)', borderRadius: 10, padding: '12px 14px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 180px' }}>
+                        <div style={{ width: 38, height: 38, borderRadius: 8, backgroundColor: 'rgba(var(--primary-rgb), 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <Award size={17} color="var(--primary)" />
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)', wordBreak: 'break-word' }}>{cert.courseTitle}</div>
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                            Código: {cert.verificationCode} • {new Date(cert.issuedAt).toLocaleDateString('es-PE')}
+                          </div>
+                        </div>
                       </div>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)', wordBreak: 'break-word' }}>{cert.name}</div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{cert.date}</div>
-                      </div>
-                      <div style={{ textAlign: 'right', paddingLeft: '8px', paddingRight: '8px', minWidth: '80px' }}>
-                        <div style={{ fontSize: 9, color: 'var(--text-dim)', letterSpacing: '0.08em', marginBottom: 2 }}>CALIFICACIÓN</div>
-                        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--primary)' }}>{cert.grade}</div>
-                      </div>
-                      <button 
-                        onClick={() => {
-                          const link = document.createElement('a');
-                          link.href = 'https://images.unsplash.com/photo-1543269865-cbf427effbad?q=80&w=1200&auto=format&fit=crop';
-                          link.download = `Certificado_${cert.name.replace(/\s+/g, '_')}.jpg`;
-                          link.target = '_blank';
-                          link.click();
-                        }}
-                        style={{ background: 'var(--primary)', border: 'none', color: 'var(--primary-foreground, #ffffff)', borderRadius: '6px', cursor: 'pointer', padding: '6px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '11px', fontWeight: 700, justifySelf: 'end' }}
+                      <a
+                        href={`/verificar/${encodeURIComponent(cert.verificationCode)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ background: 'var(--primary)', border: 'none', color: 'var(--primary-foreground, #ffffff)', borderRadius: '6px', cursor: 'pointer', padding: '7px 12px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 700, textDecoration: 'none' }}
                       >
-                        <Download size={12} /> Descargar
-                      </button>
+                        <Eye size={12} /> Verificar QR
+                      </a>
                     </div>
                   ))}
                 </div>
               )}
             </div>
-
           </div>
         </div>
       </div>
@@ -925,10 +872,10 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
   const [usersLoading, setUsersLoading] = useState(true);
   const [viewingUser, setViewingUser]   = useState<User | null>(initialViewingUser);
   const [isModalEditMode, setIsModalEditMode] = useState(false);
-  const [confirmDeactivateUserId, setConfirmDeactivateUserId] = useState<number | null>(null);
-  const [confirmActivateUserId, setConfirmActivateUserId] = useState<number | null>(null);
+  const [confirmDeactivateUserId, setConfirmDeactivateUserId] = useState<string | number | null>(null);
+  const [confirmActivateUserId, setConfirmActivateUserId] = useState<string | number | null>(null);
   const [viewType, setViewType]         = useState<'list' | 'cards'>('list');
-  const [deletingUserId, setDeletingUserId] = useState<number | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<string | number | null>(null);
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -950,12 +897,13 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
     fetchUsers();
   }, []);
 
-  const handleDeleteUser = (id: number) => {
-    setUsers(prev => prev.filter(u => u.id !== id));
+  const handleDeleteUser = async (id: string | number) => {
+    await authService.deleteUser(id);
+    setUsers(prev => prev.filter(u => String(u.id) !== String(id)));
     setDeletingUserId(null);
   };
 
-  const lastLoadedIdRef = useRef<number | null>(initialViewingUser?.id || null);
+  const lastLoadedIdRef = useRef<string | number | null>(initialViewingUser?.id || null);
 
   useEffect(() => {
     if (initialViewingUser && initialViewingUser.id !== lastLoadedIdRef.current) {
@@ -967,9 +915,6 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
     }
   }, [initialViewingUser]);
 
-  const TOTAL_RESULTS = users.length;
-  const TOTAL_PAGES   = Math.ceil(users.length / 10) || 1;
-
   const filtered = users.filter((u) => {
     const matchRole   = roleFilter === 'Todos' || u.role === roleFilter;
     const matchStatus = statusFilter === 'Cualquier Estado' || u.status === statusFilter;
@@ -977,6 +922,12 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
     const matchSearch = !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
     return matchRole && matchStatus && matchSearch;
   });
+
+  const PAGE_SIZE = 10;
+  const TOTAL_RESULTS = filtered.length;
+  const TOTAL_PAGES   = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage      = Math.min(currentPage, TOTAL_PAGES);
+  const paginatedUsers = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const pageNumbers: (number | '...')[] = [];
   if (TOTAL_PAGES <= 7) {
@@ -1205,11 +1156,11 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
                       </td>
                   </tr>
                 ) : (
-                  filtered.map((user, idx) => {
+                  paginatedUsers.map((user, idx) => {
                     const avatarColor = getAvatarColor(user.name);
                     const badgeStyle  = roleBadgeStyle(user.role);
                     const dotColor    = statusDotColor(user.status);
-                    const isLast      = idx === filtered.length - 1;
+                    const isLast      = idx === paginatedUsers.length - 1;
                     const isDeleting  = deletingUserId === user.id;
 
                     if (isDeleting) {
@@ -1317,7 +1268,7 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
                                       flexShrink: 0,
                                     }}
                                   />
-                                  <span style={{ fontSize: 12, color: '#d1d5db' }}>{user.status}</span>
+                                  <span style={{ fontSize: 12, color: 'var(--text-main)' }}>{user.status}</span>
                                 </div>
                                 <div style={{ fontSize: 11, color: 'var(--text-dim, var(--overlay-heavy))' }}>
                                   Última actividad: {user.lastActivity}
@@ -1343,7 +1294,7 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
                                 flexShrink: 0,
                               }}
                             />
-                            <span className="status-text" style={{ fontSize: 13, color: '#d1d5db' }}>{user.status}</span>
+                            <span className="status-text" style={{ fontSize: 13, color: 'var(--text-main)' }}>{user.status}</span>
                           </div>
                         </td>
 
@@ -1367,12 +1318,12 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
           </div>
         ) : (
           <div className="user-cards-grid" style={{ padding: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '20px', borderBottom: '1px solid var(--overlay-light)' }}>
-            {filtered.length === 0 ? (
+            {paginatedUsers.length === 0 ? (
               <div style={{ gridColumn: '1 / -1', padding: '48px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14 }}>
                 No se encontraron usuarios con los filtros aplicados.
               </div>
             ) : (
-              filtered.map((user) => {
+              paginatedUsers.map((user) => {
                 const avatarColor = getAvatarColor(user.name);
                 const badgeStyle  = roleBadgeStyle(user.role);
                 const dotColor    = statusDotColor(user.status);
@@ -1670,17 +1621,21 @@ const AdminUsersPage: React.FC<AdminUsersPageProps> = ({
           initialConfirmDeactivate={confirmDeactivateUserId === viewingUser.id}
           initialConfirmActivate={confirmActivateUserId === viewingUser.id}
           onClose={() => { setViewingUser(null); setConfirmDeactivateUserId(null); setConfirmActivateUserId(null); }}
-          onSave={(updatedUser, updatedPhone) => {
-            setUsers(prev => prev.map(u => u.id === updatedUser.id ? updatedUser : u));
-            if (userProfiles[updatedUser.id]) {
-              userProfiles[updatedUser.id].phone = updatedPhone;
-            }
-            setViewingUser(updatedUser);
+          onSave={async (updatedUser, updatedPhone) => {
+            const nextUser = { ...updatedUser, phone: updatedPhone };
+            await authService.updateUser(updatedUser.id, {
+              name: updatedUser.name,
+              email: updatedUser.email,
+              phone: updatedPhone,
+            });
+            setUsers(prev => prev.map(u => String(u.id) === String(updatedUser.id) ? nextUser : u));
+            setViewingUser(nextUser);
             setIsModalEditMode(false);
           }}
-          onStatusChange={(userId, newStatus) => {
-            setUsers(prev => prev.map(u => u.id === userId ? { ...u, status: newStatus } : u));
-            setViewingUser((prev: User | null) => prev && prev.id === userId ? { ...prev, status: newStatus } : prev);
+          onStatusChange={async (userId, newStatus) => {
+            await authService.updateUser(userId, { status: newStatus });
+            setUsers(prev => prev.map(u => String(u.id) === String(userId) ? { ...u, status: newStatus } : u));
+            setViewingUser((prev: User | null) => prev && String(prev.id) === String(userId) ? { ...prev, status: newStatus } : prev);
           }}
         />
       )}

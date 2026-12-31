@@ -92,23 +92,25 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
       }
     });
 
-    it('T2-F1-02: palette selection followed by navigation away without saving discards draft', async () => {
+    it('T2-F1-02: palette selection followed by navigation away without saving discards draft and reverts full-window preview', async () => {
       setupConfiguredAdmin('#004EBB');
       await waitForAuthSettled();
       const section = await openAdminSettings();
       const { paletteButtons } = getIdentityControls(section);
 
       const otherBtn = paletteButtons.find((b) => extractButtonHex(b) !== '#004EBB') ?? paletteButtons[1];
+      const draftHex = extractButtonHex(otherBtn)!;
       fireEvent.click(otherBtn);
 
       expect(readStoredString('ipc_brand_primary_color')?.toUpperCase()).toBe('#004EBB');
-      expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
+      expect(getRootCssVarUpper('--primary')).toBe(draftHex);
 
       const dashboardNav = screen.getAllByRole('button', { name: /^dashboard$/i })[0];
       fireEvent.click(dashboardNav);
       await waitFor(() => {
         expect(screen.queryByRole('heading', { name: /identidad de la empresa/i })).not.toBeInTheDocument();
       });
+      expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
 
       const returnedSection = await openAdminSettings();
       const { hexInput } = getIdentityControls(returnedSection);
@@ -289,74 +291,77 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
     });
   });
 
-  describe('F3 Boundaries: Pre-Save Live Preview Card', () => {
-    it('T2-F3-01: typing invalid hex #GGGGGG keeps preview card in last valid color without NaN or crash', async () => {
+  describe('F3 Boundaries: Full-Window Live Preview', () => {
+    it('T2-F3-01: typing invalid hex #GGGGGG keeps full-window preview in last valid color without NaN or crash', async () => {
       setupConfiguredAdmin('#004EBB');
       await waitForAuthSettled();
       const section = await openAdminSettings();
       const { hexInput, previewContainer } = getIdentityControls(section);
 
       expect(hexInput).not.toBeNull();
-      expect(previewContainer).not.toBeNull();
+      expect(previewContainer).toBeNull();
 
       fireEvent.change(hexInput!, { target: { value: '#059669' } });
-      expect(hasColorInSubtree(previewContainer!, '#059669')).toBe(true);
+      expect(getRootCssVarUpper('--primary')).toBe('#059669');
 
       fireEvent.change(hexInput!, { target: { value: '#GGGGGG' } });
-      expect(previewContainer!.innerHTML).not.toMatch(/NaN/);
-      expect(hasColorInSubtree(previewContainer!, '#059669')).toBe(true);
+      expect(section.innerHTML).not.toMatch(/NaN/);
+      expect(getRootCssVarUpper('--primary')).toBe('#059669');
     });
 
-    it('T2-F3-02: very long 120-character company name renders safely in preview without throwing', async () => {
+    it('T2-F3-02: very long 120-character company name renders safely in full-window preview without throwing', async () => {
       setupConfiguredAdmin();
       await waitForAuthSettled();
       const section = await openAdminSettings();
-      const { nameInput, previewContainer } = getIdentityControls(section);
+      const { nameInput } = getIdentityControls(section);
 
       const longName = 'A'.repeat(120);
       fireEvent.change(nameInput, { target: { value: longName } });
 
-      expect(previewContainer).not.toBeNull();
-      expect(previewContainer!.textContent).toContain(longName.slice(0, 30));
+      const sidebar = document.querySelector('aside.app-sidebar');
+      expect(sidebar).not.toBeNull();
+      expect(sidebar!.textContent).toContain(longName.slice(0, 30));
     });
 
-    it('T2-F3-03: whitespace-only company name falls back safely in preview without blank title', async () => {
+    it('T2-F3-03: whitespace-only company name falls back safely in full-window preview without blank title', async () => {
       setupConfiguredAdmin();
       await waitForAuthSettled();
       const section = await openAdminSettings();
-      const { nameInput, previewContainer } = getIdentityControls(section);
+      const { nameInput } = getIdentityControls(section);
 
       fireEvent.change(nameInput, { target: { value: '   ' } });
-      expect(previewContainer).not.toBeNull();
-      expect(previewContainer!.textContent?.trim().length).toBeGreaterThan(0);
+      const sidebar = document.querySelector('aside.app-sidebar');
+      expect(sidebar).not.toBeNull();
+      expect(sidebar!.textContent?.trim().length).toBeGreaterThan(0);
+      expect(document.title.trim().length).toBeGreaterThan(0);
     });
 
-    it('T2-F3-04: high-luminance draft color #FEF08A uses dark contrast text in preview', async () => {
+    it('T2-F3-04: high-luminance draft color #FEF08A uses dark contrast text in full-window preview', async () => {
       setupConfiguredAdmin();
       await waitForAuthSettled();
       const section = await openAdminSettings();
-      const { hexInput, previewContainer } = getIdentityControls(section);
+      const { hexInput } = getIdentityControls(section);
 
       expect(hexInput).not.toBeNull();
-      expect(previewContainer).not.toBeNull();
       fireEvent.change(hexInput!, { target: { value: '#FEF08A' } });
 
-      expect(hasColorInSubtree(previewContainer!, '#FEF08A')).toBe(true);
-      expect(hasTextColorInSubtree(previewContainer!, '#0f172a')).toBe(true);
+      expect(getRootCssVarUpper('--primary')).toBe('#FEF08A');
+      expect(getRootCssVar('--primary-foreground').toLowerCase()).toBe('#0f172a');
+      expect(hasTextColorInSubtree(section, '#0f172a') || getRootCssVar('--primary-foreground').toLowerCase() === '#0f172a').toBe(true);
     });
 
-    it('T2-F3-05: dark-luminance draft color #1E1B4B uses white contrast text in preview', async () => {
+    it('T2-F3-05: dark-luminance draft color #1E1B4B uses white contrast text in full-window preview', async () => {
       setupConfiguredAdmin();
       await waitForAuthSettled();
       const section = await openAdminSettings();
-      const { hexInput, previewContainer } = getIdentityControls(section);
+      const { hexInput } = getIdentityControls(section);
 
       expect(hexInput).not.toBeNull();
-      expect(previewContainer).not.toBeNull();
       fireEvent.change(hexInput!, { target: { value: '#1E1B4B' } });
 
-      expect(hasColorInSubtree(previewContainer!, '#1E1B4B')).toBe(true);
-      expect(hasTextColorInSubtree(previewContainer!, '#ffffff')).toBe(true);
+      expect(getRootCssVarUpper('--primary')).toBe('#1E1B4B');
+      expect(getRootCssVar('--primary-foreground').toLowerCase()).toBe('#ffffff');
+      expect(hasTextColorInSubtree(section, '#ffffff') || getRootCssVar('--primary-foreground').toLowerCase() === '#ffffff').toBe(true);
     });
   });
 
@@ -580,7 +585,7 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
       await loginViaUI('  USER@IPC.EDU.PE  ', 'Password123!');
 
       await waitFor(() => {
-        expect(reloaded.router.state.location.pathname).toBe('/bienvenida');
+        expect(reloaded.router.state.location.pathname).toBe('/dashboard');
       });
       const session = readStoredJson<{ email: string }>('user_session');
       expect(session?.email.toLowerCase()).toBe('user@ipc.edu.pe');
@@ -659,7 +664,7 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
       expect(readStoredJson<{ email: string }>('user_session')?.email).toBe('admin@ipc.edu.pe');
     });
 
-    it('T2-F7-02: EDITOR role with enabled domain and unconfigured brand is gated to /bienvenida', async () => {
+    it('T2-F7-02: EDITOR role with enabled domain and unconfigured brand lands on /admin and is blocked from /bienvenida', async () => {
       seedBrandStorage({
         name: 'The Frog',
         primaryColor: '#52525b',
@@ -673,15 +678,15 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
         role: 'EDITOR',
       });
 
-      const app = renderApp({ initialPath: '/admin' });
+      const app = renderApp({ initialPath: '/bienvenida' });
       await waitForAuthSettled();
 
       await waitFor(() => {
-        expect(app.router.state.location.pathname).toBe('/bienvenida');
+        expect(app.router.state.location.pathname).toBe('/admin');
       });
     });
 
-    it('T2-F7-03: deep protected routes (/perfil, /pagos) gate unconfigured enabled-domain user to /bienvenida', async () => {
+    it('T2-F7-03: deep protected routes (/perfil, /pagos) gate unconfigured enabled-domain ADMIN to /bienvenida', async () => {
       seedBrandStorage({
         name: 'The Frog',
         primaryColor: '#52525b',
@@ -689,10 +694,10 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
         category: null,
       });
       seedSession({
-        id: 'ipc-student',
-        name: 'Student',
-        email: 'student@ipc.edu.pe',
-        role: 'STUDENT',
+        id: 'ipc-admin',
+        name: 'Admin IPC',
+        email: 'admin@ipc.edu.pe',
+        role: 'ADMIN',
       });
 
       const appA = renderApp({ initialPath: '/perfil' });
@@ -709,7 +714,16 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
       });
     });
 
-    it('T2-F7-04: public /ticket/:ticketId route remains accessible without triggering /bienvenida gate', async () => {
+    it('T2-F7-04: /ticket/:ticketId enforces authentication (redirects anonymous users to /login; allows authenticated session)', async () => {
+      // 1. Anonymous visitor is redirected to /login
+      const anonApp = renderApp({ initialPath: '/ticket/123' });
+      await waitForAuthSettled();
+      await waitFor(() => {
+        expect(anonApp.router.state.location.pathname).toBe('/login');
+      });
+      anonApp.unmount();
+
+      // 2. Authenticated student accesses /ticket/123 without triggering /bienvenida gate
       seedBrandStorage({
         name: 'The Frog',
         primaryColor: '#52525b',
@@ -723,13 +737,13 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
         role: 'STUDENT',
       });
 
-      const app = renderApp({ initialPath: '/ticket/123' });
+      const authApp = renderApp({ initialPath: '/ticket/123' });
       await waitForAuthSettled();
 
       await waitFor(() => {
-        expect(app.router.state.location.pathname).toBe('/ticket/123');
+        expect(authApp.router.state.location.pathname).toBe('/ticket/123');
       });
-      expect(app.router.state.location.pathname).not.toBe('/bienvenida');
+      expect(authApp.router.state.location.pathname).not.toBe('/bienvenida');
     });
 
     it('T2-F7-05: reloading while on /bienvenida preserves session and keeps all 3 options visible', async () => {
@@ -822,13 +836,14 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
 
     it('T2-F8-03: IPC preset persistence survives full browser reload at /login and /dashboard', async () => {
       seedBrandStorage({ name: 'The Frog', primaryColor: '#52525b', isConfigured: false, category: null });
-      seedSession({ id: 'ipc-student', name: 'Student', email: 'student@ipc.edu.pe', role: 'STUDENT' });
+      seedSession({ id: 'ipc-admin', name: 'Admin', email: 'admin@ipc.edu.pe', role: 'ADMIN' });
 
       const app = renderApp({ initialPath: '/bienvenida' });
       await waitForAuthSettled();
       await selectWelcomeOption(/Empresas e Instituciones Privadas/i);
-      await waitFor(() => expect(app.router.state.location.pathname).toBe('/dashboard'));
+      await waitFor(() => expect(app.router.state.location.pathname).toBe('/admin'));
 
+      seedSession({ id: 'ipc-student', name: 'Student', email: 'student@ipc.edu.pe', role: 'STUDENT' });
       app.reload('/dashboard');
       await waitForAuthSettled();
       expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
@@ -840,7 +855,7 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
       expect(document.body.textContent).toMatch(/Diana Aponte|Jackeline Acuña|Carlos Mendoza|Andrea Torres/i);
     });
 
-    it('T2-F8-04: clearing ipc_brand_configured re-enables /bienvenida on next enabled-domain login', async () => {
+    it('T2-F8-04: clearing ipc_brand_configured re-enables /bienvenida on next enabled-domain ADMIN login', async () => {
       seedBrandStorage({
         name: 'Instituto Peruano de Compliance',
         primaryColor: '#004EBB',
@@ -850,7 +865,7 @@ describe('Tier 2 — Boundary & Negative Cases (F1–F9: 47 Tests)', () => {
       localStorage.setItem('ipc_brand_configured', JSON.stringify(false));
 
       const app = renderApp({ initialPath: '/login' });
-      await loginViaUI('usuario@ipc.edu.pe', '123456');
+      await loginViaUI('admin@ipdcompliance.com', '123456');
 
       await waitFor(() => {
         expect(app.router.state.location.pathname).toBe('/bienvenida');

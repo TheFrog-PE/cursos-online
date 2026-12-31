@@ -11,6 +11,8 @@ import { ThemeToggle } from './ThemeToggle';
 import { BrandName } from './BrandName';
 import { BrandLogo } from './BrandLogo';
 import { useBrand } from '../contexts/BrandContext';
+import { formatCurrencyAmount } from '../services/brandingService';
+import { moduleConfigService } from '../services/moduleConfigService';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 import { AdminDashboardSkeleton } from './AdminDashboardSkeleton';
 import { AdminUsersSkeleton } from './AdminUsersSkeleton';
@@ -57,6 +59,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [dashUserView, setDashUserView] = useState<'list' | 'cards'>('list');
   const [dashRoleFilter, setDashRoleFilter] = useState<string>('Todos');
   const [dashStatusFilter, setDashStatusFilter] = useState<string>('Todos');
+  const [dashUserPage, setDashUserPage] = useState<number>(1);
   const [paymentsInitialOpenId, setPaymentsInitialOpenId] = useState<string | null>(null);
   const [pinnedCatalogMenu, setPinnedCatalogMenu] = useState<'courses' | 'events' | null>(null);
   const [mobileExpanded, setMobileExpanded] = useState<'courses' | 'events' | null>(null);
@@ -154,9 +157,25 @@ export const AdminDashboardPage: React.FC = () => {
       }
     });
 
-    // Sort by submittedAt descending
-    return notifs.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+    // Sort by submittedAt descending safely (prevent Invalid Date NaN)
+    return notifs.sort((a, b) => {
+      const ta = a.submittedAt ? new Date(a.submittedAt).getTime() : 0;
+      const tb = b.submittedAt ? new Date(b.submittedAt).getTime() : 0;
+      return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+    });
   }, [dbUsers, dbPayments, dismissedNotifs]);
+
+  const formatNotifDate = (raw: unknown): string => {
+    if (!raw) return 'Reciente';
+    const d = new Date(String(raw));
+    return isNaN(d.getTime()) ? 'Reciente' : d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
+
+  const handleQuickDeleteUser = async (targetUser: User) => {
+    if (!window.confirm(`¿Deseas eliminar al usuario "${targetUser.name}"?`)) return;
+    await authService.deleteUser(targetUser.id);
+    setDbUsers((prev) => prev.filter((u) => String(u.id) !== String(targetUser.id)));
+  };
 
   const markNotifRead = (id: string) => {
     const updated = [...dismissedNotifs, id];
@@ -198,12 +217,18 @@ export const AdminDashboardPage: React.FC = () => {
     loadData();
   }, []);
 
+  const activeModules = React.useMemo(() => {
+    void catalogVersion;
+    return moduleConfigService.getModules();
+  }, [catalogVersion]);
+
   const searchItems = [
     { label: 'Dashboard Principal', action: () => { setSection('dashboard'); setDashboardViewingUser(null); }, icon: <LayoutDashboard size={14} />, type: 'section', adminOnly: true },
     { label: 'Usuarios y Roles', action: () => { setSection('users'); setDashboardViewingUser(null); }, icon: <Users size={14} />, type: 'section', adminOnly: true },
+    ...(activeModules.benefits ? [{ label: 'Beneficios y Cupones', action: () => { setSection('benefits'); setDashboardViewingUser(null); }, icon: <Tag size={14} />, type: 'section' }] : []),
     { label: 'Cursos', action: () => { setSection('courses'); setEditingCourse(null); setDashboardViewingUser(null); }, icon: <BookOpen size={14} />, type: 'section' },
-    { label: 'Eventos', action: () => { setSection('events'); setEditingCourse(null); setDashboardViewingUser(null); }, icon: <Video size={14} />, type: 'section' },
-    { label: 'Control de Pagos', action: () => { setSection('payments'); setDashboardViewingUser(null); }, icon: <CreditCard size={14} />, type: 'section', adminOnly: true },
+    ...(activeModules.events ? [{ label: isEducational ? 'Evaluaciones' : 'Eventos', action: () => { setSection('events'); setEditingCourse(null); setDashboardViewingUser(null); }, icon: <Video size={14} />, type: 'section' }] : []),
+    ...(activeModules.payments ? [{ label: 'Control de Pagos', action: () => { setSection('payments'); setDashboardViewingUser(null); }, icon: <CreditCard size={14} />, type: 'section', adminOnly: true }] : []),
     { label: 'Soporte y Tickets', action: () => { setSection('support'); setDashboardViewingUser(null); }, icon: <HelpCircle size={14} />, type: 'section', adminOnly: true },
     { label: 'Ajustes de Sistema', action: () => { setSection('settings'); setDashboardViewingUser(null); }, icon: <Settings size={14} />, type: 'section', adminOnly: true },
     ...dbUsers.map(u => ({ 
@@ -221,25 +246,23 @@ export const AdminDashboardPage: React.FC = () => {
 
   const filteredSearch = searchItems
     .filter(item => role === 'ADMIN' || !('adminOnly' in item && item.adminOnly))
-    .filter(item => {
-      if (role === 'EDITOR' && (item.action.toString().includes("setSection('users')") || item.action.toString().includes("setSection('payments')") || item.action.toString().includes("setSection('support')"))) {
-        return false;
-      }
-      return item.label.toLowerCase().includes(globalSearch.toLowerCase());
-    });
+    .filter(item => item.label.toLowerCase().includes(globalSearch.toLowerCase()));
 
-  const navItems: { id: AdminSection; label: string; icon: React.ReactNode; adminOnly?: boolean; eduOnly?: boolean }[] = [
+  const navItems: { id: AdminSection; label: string; icon: React.ReactNode; adminOnly?: boolean; eduOnly?: boolean; moduleKey?: 'benefits' | 'events' | 'payments' }[] = [
     { id: 'dashboard',  label: 'Dashboard', icon: <LayoutDashboard size={16} />, adminOnly: true },
     { id: 'users',      label: 'Usuarios y Roles', icon: <Users size={16} />, adminOnly: true },
     { id: 'classrooms', label: 'Salones y Agenda', icon: <School size={16} />, eduOnly: true },
-    { id: 'benefits',   label: 'Beneficios y Cupones', icon: <Tag size={16} /> },
-    { id: 'events',     label: isEducational ? 'Evaluaciones' : 'Eventos', icon: isEducational ? <ClipboardCheck size={16} /> : <Video size={16} /> },
+    { id: 'benefits',   label: 'Beneficios y Cupones', icon: <Tag size={16} />, moduleKey: 'benefits' },
+    { id: 'events',     label: isEducational ? 'Evaluaciones' : 'Eventos', icon: isEducational ? <ClipboardCheck size={16} /> : <Video size={16} />, moduleKey: 'events' },
     { id: 'courses',    label: isEducational ? 'Materias' : 'Cursos', icon: <BookOpen size={16} /> },
-    { id: 'payments',   label: 'Pagos', icon: <CreditCard size={16} />, adminOnly: true },
+    { id: 'payments',   label: 'Pagos', icon: <CreditCard size={16} />, adminOnly: true, moduleKey: 'payments' },
   ];
 
   const visibleNavItems = navItems.filter(
-    item => (role === 'ADMIN' || !item.adminOnly) && (!item.eduOnly || isEducational)
+    item =>
+      (role === 'ADMIN' || !item.adminOnly) &&
+      (!item.eduOnly || isEducational) &&
+      (!item.moduleKey || activeModules[item.moduleKey])
   );
 
   // Removing early return so the main sidebar is preserved
@@ -260,7 +283,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '14px', marginBottom: '12px', borderBottom: '1px solid var(--overlay-light)', gap: '10px', flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                 <BrandLogo size={30} />
-                <h2 style={{ fontSize: '14px', color: '#ffffff', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800, textTransform: 'uppercase', lineHeight: 1.15 }}>
+                <h2 style={{ fontSize: '14px', color: 'var(--text-main)', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800, textTransform: 'uppercase', lineHeight: 1.15 }}>
                   <BrandName />
                 </h2>
               </div>
@@ -401,7 +424,7 @@ export const AdminDashboardPage: React.FC = () => {
                   style={{
                     fontSize: '17px',
                     lineHeight: '1.1',
-                    color: '#ffffff',
+                    color: 'var(--text-main)',
                     fontFamily: 'var(--font-title)',
                     fontWeight: 800,
                     margin: 0,
@@ -755,9 +778,9 @@ export const AdminDashboardPage: React.FC = () => {
                   {/* KPI Cards */}
                   <div className="kpi-grid" style={{ marginBottom: '48px' }}>
                 {[
-                  { label: 'Total Estudiantes', value: String(dbUsers.filter(u => u.role === 'STUDENT').length), badge: '0%', badgeColor: 'var(--text-muted)', icon: <UsersRound size={20} color="var(--text-muted)" />, iconBg: 'var(--overlay-light)' },
-                  { label: 'Pagos Pendientes', value: String(dbPayments.filter(p => p.status === 'PENDIENTE').length), badge: '0%', badgeColor: 'var(--text-muted)', icon: <Clock size={20} color="var(--text-muted)" />, iconBg: 'var(--overlay-light)' },
-                  { label: 'Cursos Activos', value: String(dbCourses.length), badge: '0%', badgeColor: 'var(--text-muted)', icon: <Book size={20} color="var(--text-muted)" />, iconBg: 'var(--overlay-light)' },
+                  { label: 'Total Estudiantes', value: String(dbUsers.filter(u => u.role === 'STUDENT').length), badge: 'ACTIVOS', badgeColor: 'var(--text-muted)', icon: <UsersRound size={20} color="var(--text-muted)" />, iconBg: 'var(--overlay-light)' },
+                  { label: 'Pagos Pendientes', value: String(dbPayments.filter(p => p.status === 'PENDIENTE').length), badge: 'REVISIÓN', badgeColor: 'var(--text-muted)', icon: <Clock size={20} color="var(--text-muted)" />, iconBg: 'var(--overlay-light)' },
+                  { label: 'Cursos Activos', value: String(dbCourses.length), badge: 'CATÁLOGO', badgeColor: 'var(--text-muted)', icon: <Book size={20} color="var(--text-muted)" />, iconBg: 'var(--overlay-light)' },
                   {
                     label: 'Ingresos del Mes',
                     value: (() => {
@@ -776,7 +799,7 @@ export const AdminDashboardPage: React.FC = () => {
                             : Number.parseFloat(String(p.amount ?? 0).replace(/[^0-9.-]+/g, ''));
                           return sum + (Number.isFinite(num) ? num : 0);
                         }, 0);
-                      return 'S/ ' + monthlySum.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                      return formatCurrencyAmount(monthlySum, brand.currency);
                     })(),
                     badge: new Date().toLocaleDateString('es-PE', { month: 'short', year: 'numeric' }).toUpperCase(),
                     badgeColor: 'var(--accent)',
@@ -926,7 +949,9 @@ export const AdminDashboardPage: React.FC = () => {
                                 );
                               }
 
-                              return filtered.slice(0, 3).map((user: User) => {
+                              const dashTotalPages = Math.max(1, Math.ceil(filtered.length / 3));
+                              const safeDashPage = Math.min(dashUserPage, dashTotalPages);
+                              return filtered.slice((safeDashPage - 1) * 3, safeDashPage * 3).map((user: User) => {
                                 const initials = user.name.split(' ').slice(0, 2).map((n: string) => n[0]).join('').toUpperCase();
                                 const avatarColor = (() => {
                                   const colors = ['#ff6f00', '#3b82f6', '#8b5cf6', '#10b981'];
@@ -974,7 +999,7 @@ export const AdminDashboardPage: React.FC = () => {
                                     <td style={{ padding: '14px 24px' }}>
                                       <div style={{ display: 'flex', gap: '12px', color: 'var(--text-muted)' }}>
                                         <Edit2 size={14} style={{ cursor: 'pointer' }} onClick={() => { setDashboardViewingUser(user); setSection('users'); }} />
-                                        <Trash2 size={14} style={{ cursor: 'pointer' }} />
+                                        <Trash2 size={14} style={{ cursor: 'pointer', color: '#ef4444' }} onClick={() => void handleQuickDeleteUser(user)} />
                                       </div>
                                     </td>
                                   </tr>
@@ -1001,7 +1026,9 @@ export const AdminDashboardPage: React.FC = () => {
                             );
                           }
 
-                          return filtered.slice(0, 3).map((user: User) => {
+                          const dashTotalPages = Math.max(1, Math.ceil(filtered.length / 3));
+                          const safeDashPage = Math.min(dashUserPage, dashTotalPages);
+                          return filtered.slice((safeDashPage - 1) * 3, safeDashPage * 3).map((user: User) => {
                             const initials = user.name.split(' ').slice(0, 2).map((n: string) => n[0]).join('').toUpperCase();
                             const avatarColor = (() => {
                               const colors = ['#ff6f00', '#3b82f6', '#8b5cf6', '#10b981'];
@@ -1038,7 +1065,7 @@ export const AdminDashboardPage: React.FC = () => {
                                   <span style={{ padding: '3px 6px', borderRadius: '4px', ...badgeStyle, fontSize: '9px', fontWeight: 700 }}>{ROLE_TRANSLATIONS[user.role] || user.role}</span>
                                   <div style={{ display: 'flex', gap: '8px', color: 'var(--text-muted)' }}>
                                     <Edit2 size={12} style={{ cursor: 'pointer' }} onClick={() => { setDashboardViewingUser(user); setSection('users'); }} />
-                                    <Trash2 size={12} style={{ cursor: 'pointer' }} />
+                                    <Trash2 size={12} style={{ cursor: 'pointer', color: '#ef4444' }} onClick={() => void handleQuickDeleteUser(user)} />
                                   </div>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -1073,17 +1100,35 @@ export const AdminDashboardPage: React.FC = () => {
                           const matchStatus = dashStatusFilter === 'Todos' || u.status === dashStatusFilter;
                           return matchRole && matchStatus;
                         }).length;
+                        const dashTotalPages = Math.max(1, Math.ceil(totalFiltered / 3));
+                        const safeDashPage = Math.min(dashUserPage, dashTotalPages);
 
                         return (
-                          <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                            Mostrando {Math.min(3, totalFiltered)} de {totalFiltered} usuarios
-                          </span>
+                          <>
+                            <span style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
+                              Página {safeDashPage} de {dashTotalPages} ({totalFiltered} usuarios)
+                            </span>
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              <button
+                                type="button"
+                                disabled={safeDashPage <= 1}
+                                onClick={() => setDashUserPage(Math.max(1, safeDashPage - 1))}
+                                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: safeDashPage <= 1 ? 'not-allowed' : 'pointer', opacity: safeDashPage <= 1 ? 0.35 : 1 }}
+                              >
+                                <ChevronLeft size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={safeDashPage >= dashTotalPages}
+                                onClick={() => setDashUserPage(Math.min(dashTotalPages, safeDashPage + 1))}
+                                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: safeDashPage >= dashTotalPages ? 'not-allowed' : 'pointer', opacity: safeDashPage >= dashTotalPages ? 0.35 : 1 }}
+                              >
+                                <ChevronRight size={15} />
+                              </button>
+                            </div>
+                          </>
                         );
                       })()}
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <button style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><ChevronLeft size={15} /></button>
-                        <button style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><ChevronRight size={15} /></button>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -1119,7 +1164,7 @@ export const AdminDashboardPage: React.FC = () => {
                                       <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{notif.studentName}</span> ({notif.studentEmail})
                                     </div>
                                     <div style={{ fontSize: '10px', color: 'var(--text-dim)', marginTop: '2px' }}>
-                                      {new Date(notif.submittedAt).toLocaleDateString('es-PE')}
+                                      {formatNotifDate(notif.submittedAt)}
                                     </div>
                                   </div>
                                 </div>
@@ -1358,7 +1403,7 @@ export const AdminDashboardPage: React.FC = () => {
           }}
         >
           <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#1a1a1a' }}></span>
-          🟡 Click para reiniciar demo
+          Click para reiniciar demo
         </div>
       )}
     </div>

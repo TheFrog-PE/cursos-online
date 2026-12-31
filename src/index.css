@@ -235,22 +235,22 @@ h1, h2, h3, .font-title {
 }
 
 @media (prefers-color-scheme: light) {
-  .btn-secondary {
+  :root:not([data-theme='dark']) .btn-secondary {
     border-color: var(--primary);
     background: rgba(var(--primary-rgb), 0.05);
     color: var(--primary-text, var(--primary));
   }
-  .btn-secondary:hover {
+  :root:not([data-theme='dark']) .btn-secondary:hover {
     border-color: var(--primary-hover);
     background: var(--primary-hover);
     color: var(--primary-foreground, #ffffff);
   }
 
   /* Contraste sidebar modo claro */
-  .app-sidebar button:hover {
+  :root:not([data-theme='dark']) .app-sidebar button:hover {
     background-color: rgba(var(--primary-rgb), 0.08);
   }
-  .app-sidebar button.active {
+  :root:not([data-theme='dark']) .app-sidebar button.active {
     background-color: rgba(var(--primary-rgb), 0.15);
     color: var(--primary-text, var(--primary));
   }
@@ -279,12 +279,12 @@ h1, h2, h3, .font-title {
 }
 
 @media (prefers-color-scheme: light) {
-  .app-sidebar nav a svg,
-  .app-sidebar nav button svg {
+  :root:not([data-theme='dark']) .app-sidebar nav a svg,
+  :root:not([data-theme='dark']) .app-sidebar nav button svg {
     color: var(--text-main) !important;
   }
-  .app-sidebar nav a.active svg,
-  .app-sidebar nav button.active svg {
+  :root:not([data-theme='dark']) .app-sidebar nav a.active svg,
+  :root:not([data-theme='dark']) .app-sidebar nav button.active svg {
     color: var(--primary-text, var(--primary)) !important;
   }
 }
@@ -1644,37 +1644,11 @@ html {
   .admin-dashboard-grid > div:first-child > div:last-child table tbody tr td:first-child > div > div:last-child > div:nth-child(3) {
     display: none !important;
   }
-  .admin-dashboard-grid > div:first-child > div:last-child table tbody tr td:first-child > div > div:last-child::after {
-    content: 'ESTUDIANTE' !important;
-    display: inline-block !important;
-    font-size: 8px !important;
-    font-weight: 700 !important;
-    color: var(--primary-text, var(--primary)) !important;
-    background-color: rgba(var(--primary-rgb), 0.08) !important;
-    border: 1px solid rgba(var(--primary-rgb), 0.2) !important;
-    padding: 2px 6px !important;
-    border-radius: 4px !important;
-    width: fit-content !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.05em !important;
-  }
-  /* Custom badge content based on index/user */
-  .admin-dashboard-grid > div:first-child > div:last-child table tbody tr:nth-child(2) td:first-child > div > div:last-child::after {
-    content: 'EDITOR' !important;
-    color: var(--accent, var(--primary-text)) !important;
-    background-color: var(--accent-tint, rgba(var(--primary-rgb), 0.12)) !important;
-    border: 1px solid var(--accent-border, rgba(var(--primary-rgb), 0.25)) !important;
-  }
-  .admin-dashboard-grid > div:first-child > div:last-child table tbody tr:nth-child(3) td:first-child > div > div:last-child::after {
-    content: 'INSTRUCTOR' !important;
-    color: var(--primary-text, var(--primary)) !important;
-    background-color: rgba(var(--primary-rgb), 0.08) !important;
-    border: 1px solid rgba(var(--primary-rgb), 0.2) !important;
-  }
-
-  /* User role td hidden */
+  /* Real user role td shown cleanly on mobile (never spoofed via ::after) */
   .admin-dashboard-grid > div:first-child > div:last-child table tbody tr td:nth-child(2) {
-    display: none !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
   }
   /* Status dot and text on the right */
   .admin-dashboard-grid > div:first-child > div:last-child table tbody tr td:nth-child(3) {
@@ -3959,6 +3933,152 @@ html {
     right: 12px;
   }
 }
+
+/* ── Fase C.4: Mobile 360px–390px Responsive Hardening (Classrooms, Modals & Editor Footer) ── */
+.classroom-page-pad {
+  padding: 40px 48px;
+}
+
+.classroom-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.classroom-split-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 20px;
+}
+
+.classroom-form-grid-5 {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 0.8fr 1fr 1.2fr;
+  gap: 12px;
+}
+
+.classroom-form-grid-4 {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr 0.8fr;
+  gap: 12px;
+}
+
+.classroom-form-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 1024px) {
+  .classroom-page-pad {
+    padding: 24px 20px;
+  }
+
+  .classroom-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .classroom-split-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .classroom-form-grid-5,
+  .classroom-form-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .classroom-page-pad {
+    padding: 18px 14px 36px;
+  }
+
+  .classroom-form-grid-5,
+  .classroom-form-grid-4,
+  .classroom-form-grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-course-editor-wrapper {
+    padding-bottom: 112px !important;
+  }
+
+  .payment-modal-header,
+  .payment-modal-body,
+  .payment-modal-footer {
+    padding: 16px !important;
+  }
+
+  .admin-footer-card {
+    padding: 28px 20px !important;
+  }
+
+  .user-profile-modal-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .user-profile-modal-left {
+    padding-right: 0 !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 18px;
+  }
+}
+
+.classroom-admin-layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.classroom-student-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.classroom-member-form {
+  display: grid;
+  grid-template-columns: 130px 1fr 1fr 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.classroom-members-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.classroom-eval-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 160px;
+  gap: 10px;
+}
+
+@media (max-width: 1024px) {
+  .classroom-admin-layout,
+  .classroom-student-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .classroom-member-form {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .classroom-member-form,
+  .classroom-members-split,
+  .classroom-eval-form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 
 
 

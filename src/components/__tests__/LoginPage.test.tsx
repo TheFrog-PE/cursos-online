@@ -69,7 +69,23 @@ describe('LoginPage', () => {
     expect(container.textContent).toMatch(/Diana Aponte/i);
   });
 
-  it('navigates unconfigured enabled-domain user to /bienvenida on login and skips when configured', async () => {
+  it('navigates unconfigured enabled-domain ADMIN to /bienvenida on login while sending STUDENT directly to /dashboard', async () => {
+    const { unmount } = renderLogin();
+
+    fireEvent.change(screen.getByPlaceholderText(/correo@organizacion\.com/i), {
+      target: { value: 'admin@ipdcompliance.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('••••••••'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Bienvenida Route')).toBeInTheDocument();
+    });
+
+    unmount();
+    localStorage.clear();
     renderLogin();
 
     fireEvent.change(screen.getByPlaceholderText(/correo@organizacion\.com/i), {
@@ -81,7 +97,7 @@ describe('LoginPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Bienvenida Route')).toBeInTheDocument();
+      expect(screen.getByText('Dashboard Route')).toBeInTheDocument();
     });
   });
 

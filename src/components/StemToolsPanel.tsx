@@ -1,6 +1,6 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { Pencil, Minus, Eraser, Trash2, Grid, Check, ImagePlus } from 'lucide-react';
-import { optimizeAvatarImage } from '../utils/imageOptimizer';
+import { compressImageFileToDataUrl } from '../utils/media';
 
 const MATH_SYMBOLS = [
   'x²', 'x³', '√(', 'π', 'θ', 'Δ', '±', '×', '÷', '≤', '≥', '≠', '∑', '∫', '∞', '°',
@@ -20,7 +20,7 @@ export const FormulaKeyboard: React.FC<FormulaKeyboardProps> = ({ onInsert }) =>
 
   return (
     <div style={{ padding: '10px 12px', borderRadius: '10px', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
         <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.1em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
           Teclado STEM (1 clic para insertar)
         </span>
@@ -89,136 +89,210 @@ interface StemWhiteboardProps {
   attachedImage?: string;
 }
 
+const CANVAS_W = 620;
+const CANVAS_H = 240;
+
 export const StemWhiteboard: React.FC<StemWhiteboardProps> = ({ onExportImage, attachedImage }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const inkCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [tool, setTool] = useState<'pen' | 'line' | 'eraser'>('pen');
   const [color, setColor] = useState('#38bdf8');
   const [showGrid, setShowGrid] = useState(true);
   const [drawing, setDrawing] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
   const startPosRef = useRef<{ x: number; y: number } | null>(null);
-  const snapshotRef = useRef<ImageData | null>(null);
+  const hasInkRef = useRef<boolean>(false);
 
-  const drawBackground = (ctx: CanvasRenderingContext2D, w: number, h: number, grid: boolean) => {
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, w, h);
-    if (grid) {
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-      ctx.lineWidth = 1;
-      for (let x = 20; x < w; x += 20) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
-        ctx.stroke();
-      }
-      for (let y = 20; y < h; y += 20) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-        ctx.stroke();
-      }
+  const ensureInkCanvas = useCallback((): HTMLCanvasElement => {
+    if (!inkCanvasRef.current) {
+      const offscreen = document.createElement('canvas');
+      offscreen.width = CANVAS_W;
+      offscreen.height = CANVAS_H;
+      inkCanvasRef.current = offscreen;
     }
-  };
+    return inkCanvasRef.current;
+  }, []);
 
+  const renderComposite = useCallback(
+    (gridEnabled: boolean, previewLine?: { from: { x: number; y: number }; to: { x: number; y: number }; strokeColor: string }) => {
+      const display = canvasRef.current;
+      if (!display) return;
+      const ctx = display.getContext('2d');
+      if (!ctx) return;
+
+      // 1. Background + optional cartesian grid
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, display.width, display.height);
+
+      if (gridEnabled) {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.lineWidth = 1;
+        for (let x = 20; x < display.width; x += 20) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, display.height);
+          ctx.stroke();
+        }
+        for (let y = 20; y < display.height; y += 20) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(display.width, y);
+          ctx.stroke();
+        }
+      }
+
+      // 2. Persistent transparent ink layer (never erased when toggling grid!)
+      const ink = ensureInkCanvas();
+      ctx.drawImage(ink, 0, 0);
+
+      // 3. Optional live vector/line preview while dragging
+      if (previewLine) {
+        ctx.strokeStyle = previewLine.strokeColor;
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(previewLine.from.x, previewLine.from.y);
+        ctx.lineTo(previewLine.to.x, previewLine.to.y);
+        ctx.stroke();
+      }
+    },
+    [ensureInkCanvas]
+  );
+
+  // Re-composite when grid visibility changes WITHOUT wiping inkCanvasRef
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    drawBackground(ctx, canvas.width, canvas.height, showGrid);
-  }, [showGrid]);
+    renderComposite(showGrid);
+  }, [showGrid, renderComposite]);
 
   const getCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
     return {
-      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+      x: ((e.clientX - rect.left) / (rect.width || 1)) * canvas.width,
+      y: ((e.clientY - rect.top) / (rect.height || 1)) * canvas.height,
     };
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const ink = ensureInkCanvas();
+    const inkCtx = ink.getContext('2d');
+    if (!inkCtx) return;
+
     const pos = getCoords(e);
     setDrawing(true);
     startPosRef.current = pos;
-    if (tool === 'line') {
-      snapshotRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(pos.x, pos.y);
+
+    if (tool !== 'line') {
+      inkCtx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
+      inkCtx.strokeStyle = tool === 'eraser' ? 'rgba(0,0,0,1)' : color;
+      inkCtx.lineWidth = tool === 'eraser' ? 16 : 2.5;
+      inkCtx.lineCap = 'round';
+      inkCtx.lineJoin = 'round';
+      inkCtx.beginPath();
+      inkCtx.moveTo(pos.x, pos.y);
     }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const ink = ensureInkCanvas();
+    const inkCtx = ink.getContext('2d');
+    if (!inkCtx) return;
     const pos = getCoords(e);
 
-    if (tool === 'line' && startPosRef.current && snapshotRef.current) {
-      ctx.putImageData(snapshotRef.current, 0, 0);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(startPosRef.current.x, startPosRef.current.y);
-      ctx.lineTo(pos.x, pos.y);
-      ctx.stroke();
+    if (tool === 'line' && startPosRef.current) {
+      renderComposite(showGrid, {
+        from: startPosRef.current,
+        to: pos,
+        strokeColor: color,
+      });
     } else {
-      ctx.strokeStyle = tool === 'eraser' ? '#0f172a' : color;
-      ctx.lineWidth = tool === 'eraser' ? 14 : 2.5;
-      ctx.lineCap = 'round';
-      ctx.lineTo(pos.x, pos.y);
-      ctx.stroke();
+      inkCtx.lineTo(pos.x, pos.y);
+      inkCtx.stroke();
+      if (tool !== 'eraser') hasInkRef.current = true;
+      renderComposite(showGrid);
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawing) return;
+    const ink = ensureInkCanvas();
+    const inkCtx = ink.getContext('2d');
+    if (inkCtx && tool === 'line' && startPosRef.current) {
+      const pos = getCoords(e);
+      inkCtx.globalCompositeOperation = 'source-over';
+      inkCtx.strokeStyle = color;
+      inkCtx.lineWidth = 2.5;
+      inkCtx.lineCap = 'round';
+      inkCtx.beginPath();
+      inkCtx.moveTo(startPosRef.current.x, startPosRef.current.y);
+      inkCtx.lineTo(pos.x, pos.y);
+      inkCtx.stroke();
+      hasInkRef.current = true;
+    }
     setDrawing(false);
     startPosRef.current = null;
-    snapshotRef.current = null;
+    renderComposite(showGrid);
+
+    // Auto-sync drawing to parent if the student drew strokes so they never submit empty by accident
+    if (hasInkRef.current && canvasRef.current) {
+      try {
+        const dataUrl = canvasRef.current.toDataURL('image/webp', 0.82);
+        onExportImage(dataUrl);
+      } catch {
+        // ignore in non-canvas test environments
+      }
+    }
   };
 
   const handleClear = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    drawBackground(ctx, canvas.width, canvas.height, showGrid);
+    const ink = ensureInkCanvas();
+    const inkCtx = ink.getContext('2d');
+    if (inkCtx) {
+      inkCtx.clearRect(0, 0, ink.width, ink.height);
+    }
+    hasInkRef.current = false;
+    renderComposite(showGrid);
+    onExportImage('');
   };
 
   const handleAttachDrawing = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dataUrl = canvas.toDataURL('image/webp', 0.8);
+    renderComposite(showGrid);
+    const dataUrl = canvas.toDataURL('image/webp', 0.84);
     onExportImage(dataUrl);
     setSavedFlag(true);
     window.setTimeout(() => setSavedFlag(false), 1800);
   };
 
+  // Preserve original aspect ratio & high legibility for vertical/horizontal notebook pages (NO 1:1 square avatar crop!)
   const handleUploadPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setUploadError('La foto supera los 5 MB. Toma una captura más ligera.');
+      return;
+    }
+    setUploadError(null);
     try {
-      const optimized = await optimizeAvatarImage(file, 640, 0.8);
-      onExportImage(optimized.dataUrl);
+      const dataUrl = await compressImageFileToDataUrl(file, 1280, 1600, 0.84);
+      onExportImage(dataUrl);
     } catch {
-      // ignore
+      setUploadError('No se pudo procesar la foto del cuaderno.');
     }
   };
 
   return (
     <div style={{ padding: '12px', borderRadius: '12px', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
           <button type="button" onClick={() => setTool('pen')} title="Lápiz libre" style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid var(--border-color)', backgroundColor: tool === 'pen' ? 'var(--primary-tint)' : 'transparent', color: tool === 'pen' ? 'var(--primary-text, var(--primary))' : 'var(--text-muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 700 }}>
             <Pencil size={13} /> Lápiz
           </button>
@@ -228,7 +302,7 @@ export const StemWhiteboard: React.FC<StemWhiteboardProps> = ({ onExportImage, a
           <button type="button" onClick={() => setTool('eraser')} title="Borrador" style={{ padding: '6px 10px', borderRadius: '7px', border: '1px solid var(--border-color)', backgroundColor: tool === 'eraser' ? 'var(--primary-tint)' : 'transparent', color: tool === 'eraser' ? 'var(--primary-text, var(--primary))' : 'var(--text-muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: 700 }}>
             <Eraser size={13} /> Borrador
           </button>
-          <button type="button" onClick={() => setShowGrid((g) => !g)} title="Cuadrícula cartesiana" style={{ padding: '6px 8px', borderRadius: '7px', border: '1px solid var(--border-color)', backgroundColor: showGrid ? 'var(--primary-tint)' : 'transparent', color: showGrid ? 'var(--primary-text, var(--primary))' : 'var(--text-muted)', cursor: 'pointer' }}>
+          <button type="button" onClick={() => setShowGrid((g) => !g)} title="Alternar cuadrícula sin borrar dibujo" aria-label="Cuadrícula cartesiana" style={{ padding: '6px 8px', borderRadius: '7px', border: '1px solid var(--border-color)', backgroundColor: showGrid ? 'var(--primary-tint)' : 'transparent', color: showGrid ? 'var(--primary-text, var(--primary))' : 'var(--text-muted)', cursor: 'pointer' }}>
             <Grid size={13} />
           </button>
           <button type="button" onClick={handleClear} title="Limpiar pizarra" style={{ padding: '6px 8px', borderRadius: '7px', border: '1px solid var(--border-color)', backgroundColor: 'transparent', color: '#ef4444', cursor: 'pointer' }}>
@@ -257,8 +331,8 @@ export const StemWhiteboard: React.FC<StemWhiteboardProps> = ({ onExportImage, a
 
       <canvas
         ref={canvasRef}
-        width={620}
-        height={240}
+        width={CANVAS_W}
+        height={CANVAS_H}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -293,7 +367,7 @@ export const StemWhiteboard: React.FC<StemWhiteboardProps> = ({ onExportImage, a
               cursor: 'pointer',
             }}
           >
-            <ImagePlus size={13} /> O subir foto de cuaderno (WebP)
+            <ImagePlus size={13} /> Subir foto de cuaderno (proporción completa)
           </button>
         </div>
         <button
@@ -313,14 +387,18 @@ export const StemWhiteboard: React.FC<StemWhiteboardProps> = ({ onExportImage, a
             cursor: 'pointer',
           }}
         >
-          <Check size={13} /> {savedFlag ? 'Dibujo adjuntado' : 'Adjuntar dibujo de pizarra'}
+          <Check size={13} /> {savedFlag ? 'Dibujo actualizado' : 'Confirmar dibujo de pizarra'}
         </button>
       </div>
 
+      {uploadError && (
+        <div style={{ fontSize: '11px', color: '#ef4444', fontWeight: 600 }}>{uploadError}</div>
+      )}
+
       {attachedImage && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px', borderRadius: '8px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)' }}>
-          <img src={attachedImage} alt="Adjunto STEM" style={{ width: '72px', height: '42px', objectFit: 'cover', borderRadius: '6px' }} />
-          <span style={{ fontSize: '11px', color: '#22c55e', fontWeight: 600 }}>Gráfico/Imagen optimizada lista para enviar</span>
+          <img src={attachedImage} alt="Adjunto STEM" style={{ maxWidth: '88px', maxHeight: '56px', objectFit: 'contain', borderRadius: '6px', backgroundColor: '#0f172a' }} />
+          <span style={{ fontSize: '11px', color: '#22c55e', fontWeight: 600 }}>Resolución gráfica / foto de cuaderno lista para enviar</span>
         </div>
       )}
     </div>

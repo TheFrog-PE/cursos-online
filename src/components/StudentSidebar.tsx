@@ -22,7 +22,6 @@ import { ThemeToggle } from './ThemeToggle';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useBrand } from '../contexts/BrandContext';
-import { CustomSelect } from './CustomSelect';
 import { getMergedCourses, resolveCoursePath } from '../types/courses';
 import { communityService } from '../services/communityService';
 import { moduleConfigService } from '../services/moduleConfigService';
@@ -120,7 +119,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '14px', marginBottom: '12px', borderBottom: '1px solid var(--overlay-light)', gap: '10px', flexShrink: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                 <BrandLogo size={30} />
-                <h2 style={{ fontSize: '14px', color: '#ffffff', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800, textTransform: 'uppercase', lineHeight: 1.15 }}>
+                <h2 style={{ fontSize: '14px', color: 'var(--text-main)', margin: 0, fontFamily: 'var(--font-title)', fontWeight: 800, textTransform: 'uppercase', lineHeight: 1.15 }}>
                   <BrandName />
                 </h2>
               </div>
@@ -180,6 +179,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
               </div>
 
               {/* Calendario Eventos / Evaluaciones desplegable */}
+              {activeModules.events && (
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '8px', backgroundColor: isPathActive('/eventos') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent' }}>
                   <button onClick={() => { go('/eventos'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', flex: 1, background: 'none', border: 'none', color: isPathActive('/eventos') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
@@ -218,6 +218,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                   </div>
                 )}
               </div>
+              )}
 
               {activeModules.benefits && (
                 <button onClick={() => { go('/beneficios'); }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: '8px', backgroundColor: isPathActive('/beneficios') ? 'rgba(var(--primary-rgb), 0.15)' : 'transparent', color: isPathActive('/beneficios') ? 'var(--primary-text)' : 'var(--text-muted)', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer', width: '100%', textAlign: 'left', transition: 'all 0.2s' }}>
@@ -248,19 +249,6 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
 
             <div style={{ paddingTop: '12px', marginTop: '10px', borderTop: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column', gap: '8px', flexShrink: 0 }}>
               <ThemeToggle />
-              <CustomSelect
-                value={localStorage.getItem('ipc_lang') || 'es'}
-                onChange={(val) => {
-                  localStorage.setItem('ipc_lang', val);
-                  window.dispatchEvent(new Event('storage'));
-                  window.location.reload();
-                }}
-                style={{ width: '100%', minWidth: '100%' }}
-                options={[
-                  { value: "es", label: "Español" },
-                  { value: "en", label: "English" }
-                ]}
-              />
               <button onClick={async () => { await logout(); navigate('/login'); }} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', color: '#ef4444', background: 'none', border: 'none', fontSize: '13px', fontWeight: 600, cursor: 'pointer', width: '100%', borderRadius: '8px', textAlign: 'left' }}>
                 <LogOut size={16} /> Cerrar Sesión
               </button>
@@ -294,7 +282,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                 <h1 style={{
                   fontSize: '17px',
                   lineHeight: '1.1',
-                  color: '#ffffff',
+                  color: 'var(--text-main)',
                   fontFamily: 'var(--font-title)',
                   fontWeight: 800,
                   margin: 0,
@@ -414,8 +402,8 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                   };
                 }),
               },
-              {
-                key: 'events',
+              ...(activeModules.events ? [{
+                key: 'events' as const,
                 label: isEducational ? 'Evaluaciones' : 'Calendario Eventos',
                 icon: isEducational ? <ClipboardCheck size={16} /> : <Calendar size={16} />,
                 isActive: isPathActive('/eventos'),
@@ -434,7 +422,7 @@ export const StudentSidebar: React.FC<StudentSidebarProps> = ({
                     onSelect: () => go(targetRoute),
                   };
                 }),
-              },
+              }] : []),
             ]}
           />
 

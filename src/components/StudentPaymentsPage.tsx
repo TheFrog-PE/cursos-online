@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { StudentSidebar } from './StudentSidebar';
 import { StudentHeader } from './StudentHeader';
-import { DollarSign, Clock, BookOpen, ChevronLeft, ChevronRight, LayoutGrid, List, ChevronDown, X, User as UserIcon, Phone, Mail, FileText } from 'lucide-react';
+import { DollarSign, Clock, BookOpen, ChevronLeft, ChevronRight, LayoutGrid, List, ChevronDown, X, User as UserIcon, Phone, Mail, FileText, Info, ExternalLink } from 'lucide-react';
 import { paymentService } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useBrand } from '../contexts/BrandContext';
+import { formatCurrencyAmount } from '../services/brandingService';
 import { StudentPaymentsSkeleton } from './StudentPaymentsSkeleton';
 
 const statusConfig: Record<string, { bg: string; color: string; dot: string; label: string }> = {
@@ -29,6 +31,7 @@ const getInitials = (title: string) => {
 
 export const StudentPaymentsPage: React.FC = () => {
   const { user } = useAuth();
+  const { brand } = useBrand();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<any | null>(null);
 
@@ -55,10 +58,13 @@ export const StudentPaymentsPage: React.FC = () => {
         return {
           id: p.id,
           course: p.courseTitle || 'Curso Adquirido',
-          amount: typeof p.amount === 'number' ? `S/ ${p.amount.toFixed(2)}` : (p.amount ? (p.amount.toString().startsWith('S/') || p.amount.toString().startsWith('$') ? p.amount : `S/ ${p.amount}`) : 'S/ 0.00'),
+          amount: formatCurrencyAmount(p.amount ?? 0, (p.currency as 'PEN' | 'USD') || brand.currency),
+          numericAmount: typeof p.amount === 'number' ? p.amount : parseFloat(String(p.amount ?? 0).replace(/[^0-9.-]+/g, '')) || 0,
           date: formattedDate,
           status: p.status,
-          comprobanteUrl: p.comprobanteUrl || p.voucherUrl
+          comprobanteUrl: p.comprobanteUrl || p.voucherUrl,
+          taxDocumentUrl: p.taxDocumentUrl || null,
+          rejectionReason: p.rejectionReason || null,
         };
       }));
     } catch (err) {
@@ -83,13 +89,42 @@ export const StudentPaymentsPage: React.FC = () => {
   });
 
   const totalPending = paymentsList.filter(p => p.status === 'PENDIENTE').length;
+  const STUDENT_PAYMENTS_PAGE_SIZE = 6;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / STUDENT_PAYMENTS_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = filtered.slice((safePage - 1) * STUDENT_PAYMENTS_PAGE_SIZE, safePage * STUDENT_PAYMENTS_PAGE_SIZE);
   const totalApproved = paymentsList.filter(p => p.status === 'APROBADO').length;
   const totalInvested = paymentsList
     .filter(p => p.status === 'APROBADO')
-    .reduce((s, p) => {
-      const val = parseFloat(p.amount.replace(/[^0-9.]/g, ''));
-      return s + (isNaN(val) ? 0 : val);
-    }, 0);
+    .reduce((s, p) => s + (Number.isFinite(p.numericAmount) ? p.numericAmount : 0), 0);
+
+  const handleDownloadDocument = (payment: any) => {
+    const target = payment.taxDocumentUrl || payment.comprobanteUrl;
+    if (target) {
+      const link = document.createElement('a');
+      link.href = target;
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      link.download = payment.taxDocumentUrl
+        ? `Comprobante_SUNAT_${String(payment.id).split('-')[0]}`
+        : `Constancia_Pago_${String(payment.id).split('-')[0]}`;
+      link.click();
+      return;
+    }
+    // Constancia interna imprimible (no es comprobante tributario SUNAT)
+    const win = window.open('', '_blank', 'width=720,height=640');
+    if (!win) return;
+    const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
+    win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"/><title>Constancia de validación</title>
+      <style>body{font-family:system-ui,sans-serif;padding:32px;color:#111827}h1{font-size:18px}table{width:100%;border-collapse:collapse;margin-top:16px}td{padding:8px;border-bottom:1px solid #e5e7eb;font-size:13px}small{color:#6b7280;display:block;margin-top:24px;line-height:1.5}</style></head>
+      <body onload="window.print()"><h1>${esc(brand.name)} — Constancia interna de validación de pago</h1>
+      <table><tr><td>Alumno</td><td>${esc(user?.name)} (${esc(user?.email)})</td></tr>
+      <tr><td>Programa</td><td>${esc(payment.course)}</td></tr><tr><td>Monto</td><td>${esc(payment.amount)}</td></tr>
+      <tr><td>Fecha</td><td>${esc(payment.date)}</td></tr><tr><td>Estado</td><td>${esc(payment.status)}</td></tr>
+      <tr><td>ID de operación</td><td>${esc(payment.id)}</td></tr></table>
+      <small>Este documento NO es una Boleta de Venta ni Factura Electrónica SUNAT. Los comprobantes tributarios son emitidos por la institución titular.</small></body></html>`);
+    win.document.close();
+  };
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--bg-main)', color: 'var(--text-main)', fontFamily: 'var(--font-body)' }}>
@@ -144,7 +179,7 @@ export const StudentPaymentsPage: React.FC = () => {
               </div>
               <div style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>TOTAL INVERTIDO</div>
               <div style={{ fontSize: '32px', fontWeight: 800, marginBottom: '8px', color: 'var(--text-main)' }}>
-                S/ {totalInvested.toLocaleString('es-PE', { minimumFractionDigits: 2 })}
+                {formatCurrencyAmount(totalInvested, brand.currency)}
               </div>
               <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px' }}>
                 Pagos confirmados
@@ -307,15 +342,23 @@ export const StudentPaymentsPage: React.FC = () => {
 
               {/* View mode toggle */}
               <div style={{ display: 'flex', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '4px', height: '32px', alignItems: 'center' }}>
-                <button onClick={() => setViewMode('list')} style={{ background: viewMode === 'list' ? 'var(--overlay-medium)' : 'transparent', border: 'none', padding: '4px 6px', borderRadius: '4px', color: viewMode === 'list' ? '#fff' : 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', height: '100%' }}>
+                <button onClick={() => setViewMode('list')} style={{ background: viewMode === 'list' ? 'var(--overlay-medium)' : 'transparent', border: 'none', padding: '4px 6px', borderRadius: '4px', color: viewMode === 'list' ? 'var(--text-main)' : 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', height: '100%' }}>
                   <List size={16} />
                 </button>
-                <button onClick={() => setViewMode('grid')} style={{ background: viewMode === 'grid' ? 'var(--overlay-medium)' : 'transparent', border: 'none', padding: '4px 6px', borderRadius: '4px', color: viewMode === 'grid' ? '#fff' : 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', height: '100%' }}>
+                <button onClick={() => setViewMode('grid')} style={{ background: viewMode === 'grid' ? 'var(--overlay-medium)' : 'transparent', border: 'none', padding: '4px 6px', borderRadius: '4px', color: viewMode === 'grid' ? 'var(--text-main)' : 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', height: '100%' }}>
                   <LayoutGrid size={16} />
                 </button>
               </div>
 
             </div>
+          </div>
+
+          {/* Aviso Tributario SUNAT (Fase C.1.2) */}
+          <div className="glass-panel" style={{ marginBottom: '20px', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--border-color)', display: 'flex', alignItems: 'flex-start', gap: '10px', fontSize: '11.5px', color: 'var(--text-muted)', lineHeight: 1.55 }}>
+            <Info size={16} color="var(--primary)" style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span>
+              <strong style={{ color: 'var(--text-main)' }}>Información Tributaria (SUNAT):</strong> Este módulo muestra la validación académica de tus abonos. La plataforma no emite directamente Boletas o Facturas Electrónicas SUNAT; cuando la institución adjunte tu comprobante electrónico oficial en un pago aprobado, podrás descargarlo con el botón de comprobante.
+            </span>
           </div>
 
           {viewMode === 'list' ? (
@@ -331,13 +374,13 @@ export const StudentPaymentsPage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((payment, idx) => {
+                    {paginated.map((payment, idx) => {
                       const sc = statusConfig[payment.status];
                       return (
                         <tr
                           key={payment.id}
                           style={{
-                            borderBottom: idx === filtered.length - 1 ? 'none' : '1px solid var(--overlay-light)',
+                            borderBottom: idx === paginated.length - 1 ? 'none' : '1px solid var(--overlay-light)',
                             transition: 'background 0.15s'
                           }}
                           onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--overlay-light)')}
@@ -403,13 +446,7 @@ export const StudentPaymentsPage: React.FC = () => {
                                 Ver Detalle
                               </button>
                               <button
-                                onClick={() => {
-                                  const link = document.createElement('a');
-                                  link.href = payment.comprobanteUrl || 'https://images.unsplash.com/photo-1543269865-cbf427effbad?q=80&w=1200&auto=format&fit=crop';
-                                  link.target = '_blank';
-                                  link.download = `Comprobante_${payment.id.split('-')[0]}.pdf`;
-                                  link.click();
-                                }}
+                                onClick={() => handleDownloadDocument(payment)}
                                 style={{
                                   background: 'none',
                                   border: 'none',
@@ -441,12 +478,12 @@ export const StudentPaymentsPage: React.FC = () => {
 
               {/* Mobile Card List View (Table Row-based style) */}
               <div className="mobile-list-view" style={{ display: 'none', flexDirection: 'column', borderRadius: '16px', border: '1px solid var(--overlay-light)', overflow: 'hidden', backgroundColor: 'var(--bg-card)', marginBottom: '32px' }}>
-                {filtered.map((payment, idx) => {
+                {paginated.map((payment, idx) => {
                   const sc = statusConfig[payment.status];
                   return (
                     <div key={payment.id} style={{ 
                       padding: '16px', 
-                      borderBottom: idx === filtered.length - 1 ? 'none' : '1px solid var(--overlay-light)', 
+                      borderBottom: idx === paginated.length - 1 ? 'none' : '1px solid var(--overlay-light)', 
                       display: 'flex', 
                       flexDirection: 'column', 
                       gap: '12px' 
@@ -515,13 +552,7 @@ export const StudentPaymentsPage: React.FC = () => {
                             Detalle
                           </button>
                           <button
-                            onClick={() => {
-                              const link = document.createElement('a');
-                              link.href = payment.comprobanteUrl || 'https://images.unsplash.com/photo-1543269865-cbf427effbad?q=80&w=1200&auto=format&fit=crop';
-                              link.target = '_blank';
-                              link.download = `Comprobante_${payment.id.split('-')[0]}.pdf`;
-                              link.click();
-                            }}
+                            onClick={() => handleDownloadDocument(payment)}
                             style={{
                               background: 'var(--primary)',
                               border: 'none',
@@ -549,7 +580,7 @@ export const StudentPaymentsPage: React.FC = () => {
             </>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px', marginBottom: '32px' }}>
-              {filtered.map(payment => {
+              {paginated.map(payment => {
                 const sc = statusConfig[payment.status];
                 return (
                   <div key={payment.id} className="glass-panel" style={{ borderRadius: '16px', padding: '24px', border: '1px solid var(--overlay-light)', display: 'flex', flexDirection: 'column' }}>
@@ -604,13 +635,7 @@ export const StudentPaymentsPage: React.FC = () => {
                         Ver Detalle
                       </button>
                       <button
-                        onClick={() => {
-                          const link = document.createElement('a');
-                          link.href = payment.comprobanteUrl || 'https://images.unsplash.com/photo-1543269865-cbf427effbad?q=80&w=1200&auto=format&fit=crop';
-                          link.target = '_blank';
-                          link.download = `Comprobante_${payment.id.split('-')[0]}.pdf`;
-                          link.click();
-                        }}
+                        onClick={() => handleDownloadDocument(payment)}
                         className="btn-primary"
                         style={{
                           padding: '10px 14px',
@@ -638,30 +663,30 @@ export const StudentPaymentsPage: React.FC = () => {
           )}
 
           {/* Pagination */}
-          <div style={{ padding: '16px 24px', backgroundColor: 'var(--overlay-light)', borderRadius: '16px', border: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+          <div className="app-pagination-bar" style={{ padding: '16px 24px', backgroundColor: 'var(--overlay-light)', borderRadius: '16px', border: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
             <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              Mostrando {filtered.length} de {paymentsList.length} resultados
+              {paginated.length} / {filtered.length}
             </span>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <button 
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))} 
-                disabled={currentPage === 1}
+                onClick={() => setCurrentPage(Math.max(1, safePage - 1))} 
+                disabled={safePage === 1}
                 className="app-pagination-btn"
               >
                 <ChevronLeft size={14} />
               </button>
-              {[1].map(p => (
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
                 <button 
                   key={p} 
                   onClick={() => setCurrentPage(p)} 
-                  className={`app-pagination-btn ${p === currentPage ? 'active' : ''}`}
+                  className={`app-pagination-btn ${p === safePage ? 'active' : ''}`}
                 >
                   {p}
                 </button>
               ))}
               <button 
-                onClick={() => setCurrentPage(p => Math.min(1, p + 1))} 
-                disabled={currentPage === 1}
+                onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))} 
+                disabled={safePage === totalPages}
                 className="app-pagination-btn"
               >
                 <ChevronRight size={14} />
@@ -800,7 +825,7 @@ export const StudentPaymentsPage: React.FC = () => {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
                         <Phone size={14} color="var(--primary)" />
-                        <span style={{ color: 'var(--text-muted)' }}>+51 913 330 912</span>
+                        <span style={{ color: 'var(--text-muted)' }}>{brand.supportWhatsapp ? `Soporte: +${brand.supportWhatsapp.replace(/[^0-9]/g, '')}` : (brand.supportEmail || 'Canal de soporte institucional')}</span>
                       </div>
                     </div>
                   </div>
@@ -827,61 +852,93 @@ export const StudentPaymentsPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Right Side: Receipt Capture */}
+                {/* Right Side: Receipt Capture & SUNAT Tax Document */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {selectedPayment.taxDocumentUrl && (
+                    <a
+                      href={selectedPayment.taxDocumentUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        backgroundColor: 'rgba(34, 197, 94, 0.14)',
+                        border: '1px solid rgba(74, 222, 128, 0.45)',
+                        color: '#22c55e',
+                        fontSize: '12px',
+                        fontWeight: 800,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <FileText size={15} /> Descargar Boleta / Factura SUNAT <ExternalLink size={13} />
+                    </a>
+                  )}
                   <h4 style={{ fontSize: '11px', color: 'var(--text-dim)', letterSpacing: '0.05em', textTransform: 'uppercase', margin: 0 }}>
-                    Captura de la Transferencia
+                    Constancia de Abono Enviada
                   </h4>
                   <div style={{
                     border: '1px solid var(--border-color)',
                     borderRadius: '12px',
                     overflow: 'hidden',
-                    backgroundColor: 'rgba(0, 0, 0, 0.2)',
+                    backgroundColor: 'var(--bg-main)',
                     position: 'relative',
                     aspectRatio: '3/4',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center'
                   }}>
-                    <img 
-                      src={selectedPayment.comprobanteUrl || 'https://images.unsplash.com/photo-1543269865-cbf427effbad?q=80&w=1200&auto=format&fit=crop'} 
-                      alt="Captura de Transferencia" 
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'contain',
-                        display: 'block'
-                      }}
-                    />
-                    <div style={{
-                      position: 'absolute',
-                      bottom: 0,
-                      insetInline: 0,
-                      background: 'linear-gradient(to top, rgba(0,0,0,0.8), transparent)',
-                      padding: '12px',
-                      display: 'flex',
-                      justifyContent: 'center'
-                    }}>
-                      <a 
-                        href={selectedPayment.comprobanteUrl || 'https://images.unsplash.com/photo-1543269865-cbf427effbad?q=80&w=1200&auto=format&fit=crop'} 
-                        target="_blank" 
-                        rel="noreferrer"
-                        style={{
-                          backgroundColor: 'var(--primary)',
-                          color: 'var(--primary-foreground, #ffffff)',
-                          border: 'none',
-                          borderRadius: '6px',
-                          padding: '6px 12px',
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          textDecoration: 'none',
-                          cursor: 'pointer',
-                          boxShadow: '0 4px 12px rgba(var(--primary-rgb), 0.3)'
-                        }}
-                      >
-                        Ver Pantalla Completa
-                      </a>
-                    </div>
+                    {selectedPayment.comprobanteUrl ? (
+                      <>
+                        <img 
+                          src={selectedPayment.comprobanteUrl} 
+                          alt="Captura de Transferencia" 
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'contain',
+                            display: 'block'
+                          }}
+                        />
+                        <div style={{
+                          position: 'absolute',
+                          bottom: 0,
+                          insetInline: 0,
+                          background: 'linear-gradient(to top, rgba(0,0,0,0.8), transparent)',
+                          padding: '12px',
+                          display: 'flex',
+                          justifyContent: 'center'
+                        }}>
+                          <a 
+                            href={selectedPayment.comprobanteUrl} 
+                            target="_blank" 
+                            rel="noreferrer"
+                            style={{
+                              backgroundColor: 'var(--primary)',
+                              color: 'var(--primary-foreground, #ffffff)',
+                              border: 'none',
+                              borderRadius: '6px',
+                              padding: '6px 12px',
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              textDecoration: 'none',
+                              cursor: 'pointer',
+                              boxShadow: '0 4px 12px rgba(var(--primary-rgb), 0.3)'
+                            }}
+                          >
+                            Ver Pantalla Completa
+                          </a>
+                        </div>
+                      </>
+                    ) : (
+                      <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '12px' }}>
+                        <FileText size={32} color="var(--primary)" style={{ margin: '0 auto 8px' }} />
+                        <div>Constancia registrada en el sistema</div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

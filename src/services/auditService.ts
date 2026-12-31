@@ -1,8 +1,8 @@
 /**
  * auditService.ts
- * Lightweight audit trail (ISO 27001) with local persistence + async Supabase sync.
+ * Lightweight audit trail (ISO 27001) with bidirectional Supabase sync + local cache.
  */
-import { syncRowToSupabase } from './supabaseSyncService';
+import { fetchRowsFromSupabase, syncRowToSupabase } from './supabaseSyncService';
 
 export interface AuditLogEntry {
   id: string;
@@ -25,6 +25,31 @@ export const auditService = {
     } catch {
       return [];
     }
+  },
+
+  async syncFromSupabase(): Promise<AuditLogEntry[]> {
+    const rows = await fetchRowsFromSupabase<Record<string, any>>('audit_logs', {
+      column: 'created_at',
+      ascending: false,
+    });
+    if (rows && rows.length > 0) {
+      const mapped: AuditLogEntry[] = rows.slice(0, MAX_LOCAL_LOGS).map((r) => ({
+        id: String(r.id),
+        actorEmail: String(r.actor_email || ''),
+        actorRole: String(r.actor_role || ''),
+        action: String(r.action || ''),
+        entity: String(r.entity || ''),
+        details: r.details || '',
+        createdAt: String(r.created_at || new Date().toISOString()),
+      }));
+      try {
+        localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(mapped));
+      } catch {
+        // ignore
+      }
+      return mapped;
+    }
+    return this.getLogs();
   },
 
   record(input: Omit<AuditLogEntry, 'id' | 'createdAt'>): AuditLogEntry {

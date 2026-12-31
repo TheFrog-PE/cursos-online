@@ -15,19 +15,29 @@ import {
   Sliders,
   ShieldCheck,
   ChevronDown,
+  Landmark,
+  BookMarked,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { communityService } from '../services/communityService';
 import {
   brandingService,
   type BrandSettings,
+  type BankAccountConfig,
+  type CurrencyCode,
   DEFAULT_BRAND,
   ALLOWED_LOGO_TYPES,
 } from '../services/brandingService';
 import { useBrand } from '../contexts/BrandContext';
+import { useOptionalAuth } from '../contexts/AuthContext';
+import { authService } from '../services/api';
+import { supabase } from '../services/supabase';
+import { isSupabaseConfigured } from '../services/supabaseSyncService';
 import { moduleConfigService, type PlatformModulesConfig } from '../services/moduleConfigService';
 import { auditService } from '../services/auditService';
 import { optimizeAvatarImage } from '../utils/imageOptimizer';
-import { uploadMediaToStorage, syncRowToSupabase } from '../services/supabaseSyncService';
+import { uploadMediaToStorage } from '../services/supabaseSyncService';
 import {
   BRAND_COLOR_PALETTES,
   normalizeHexColor,
@@ -35,16 +45,47 @@ import {
 } from '../utils/brandColor';
 
 export const AdminSettingsPage: React.FC = () => {
+  const auth = useOptionalAuth();
+  const user = auth?.user ?? null;
   const { brand, setBrand, previewBrand, resetBrand, applyPrimaryColor } = useBrand();
   const [modulesConfig, setModulesConfig] = useState<PlatformModulesConfig>(() =>
     moduleConfigService.getModules(),
   );
   const [auditLogs, setAuditLogs] = useState(() => auditService.getLogs());
   const [auditExpanded, setAuditExpanded] = useState(false);
+
+  useEffect(() => {
+    void auditService.syncFromSupabase().then(setAuditLogs);
+  }, []);
   const [theme, setTheme] = useState(
     () => document.documentElement.getAttribute('data-theme') || 'dark',
   );
-  const [lexeduUrl, setLexeduUrl] = useState(() => communityService.getLexeduUrl());
+  const [externalCampusUrl, setExternalCampusUrl] = useState(
+    () => brand.externalCampusUrl ?? communityService.getLexeduUrl(),
+  );
+  const [currencyDraft, setCurrencyDraft] = useState<CurrencyCode>(brand.currency || 'PEN');
+  const [bankAccountsDraft, setBankAccountsDraft] = useState<BankAccountConfig[]>(
+    () => (Array.isArray(brand.bankAccounts) ? brand.bankAccounts : []),
+  );
+  const [newBankName, setNewBankName] = useState('');
+  const [newAccountLabel, setNewAccountLabel] = useState('Cuenta Soles');
+  const [newHolderName, setNewHolderName] = useState('');
+  const [newAccountNumber, setNewAccountNumber] = useState('');
+  const [newAccountCci, setNewAccountCci] = useState('');
+
+  const [supportEmailDraft, setSupportEmailDraft] = useState(brand.supportEmail ?? '');
+  const [supportWhatsappDraft, setSupportWhatsappDraft] = useState(brand.supportWhatsapp ?? '');
+  const [complaintsBookUrlDraft, setComplaintsBookUrlDraft] = useState(brand.complaintsBookUrl ?? '');
+  const [privacyPolicyUrlDraft, setPrivacyPolicyUrlDraft] = useState(brand.privacyPolicyUrl ?? '');
+  const [termsUrlDraft, setTermsUrlDraft] = useState(brand.termsUrl ?? '');
+  const [certDisclaimerDraft, setCertDisclaimerDraft] = useState(brand.certificateDisclaimer ?? '');
+
+  const [adminNameDraft, setAdminNameDraft] = useState(user?.name || 'Administrador');
+  const [adminEmailDraft, setAdminEmailDraft] = useState(user?.email || 'contacto@organizacion.com');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [confirmAdminPassword, setConfirmAdminPassword] = useState('');
+  const [securityFeedback, setSecurityFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
   const [savedNotice, setSavedNotice] = useState(false);
 
   const initialColor = normalizeHexColor(brand.primaryColor) ?? DEFAULT_BRAND.primaryColor;
@@ -126,12 +167,8 @@ export const AdminSettingsPage: React.FC = () => {
       } catch {
         // ignore quota errors
       }
-      // Persist to Supabase platform_settings when configured
-      void syncRowToSupabase('platform_settings', {
-        key: 'admin_avatar_url',
-        value: finalUrl,
-        updated_at: new Date().toISOString(),
-      });
+      // Persist to Supabase brand_settings.admin_avatar_url
+      setBrand({ adminAvatarUrl: finalUrl });
     } catch {
       setAvatarError('No se pudo optimizar o leer la imagen seleccionada.');
     }
@@ -146,11 +183,7 @@ export const AdminSettingsPage: React.FC = () => {
     } catch {
       // ignore
     }
-    void syncRowToSupabase('platform_settings', {
-      key: 'admin_avatar_url',
-      value: '',
-      updated_at: new Date().toISOString(),
-    });
+    setBrand({ adminAvatarUrl: null });
   };
 
   // Live full-window preview: applies draft edits immediately across the entire window
@@ -266,6 +299,49 @@ export const AdminSettingsPage: React.FC = () => {
     setColorError(null);
   };
 
+  const handleAddBankAccount = () => {
+    if (!newBankName.trim() || !newAccountNumber.trim()) return;
+    const item: BankAccountConfig = {
+      id: `acc-${Date.now()}`,
+      bankName: newBankName.trim(),
+      accountLabel: newAccountLabel.trim() || 'Cuenta',
+      holderName: newHolderName.trim() || brandName.trim(),
+      accountNumber: newAccountNumber.trim(),
+      cci: newAccountCci.trim() || undefined,
+    };
+    setBankAccountsDraft((prev) => [...prev, item]);
+    setNewBankName('');
+    setNewAccountNumber('');
+    setNewAccountCci('');
+  };
+
+  const handleRemoveBankAccount = (id: string) => {
+    setBankAccountsDraft((prev) => prev.filter((a) => a.id !== id));
+  };
+
+  const handleUpdatePassword = async () => {
+    setSecurityFeedback(null);
+    if (!newAdminPassword) return;
+    if (newAdminPassword.length < 6) {
+      setSecurityFeedback({ type: 'err', text: 'La nueva contraseña debe tener al menos 6 caracteres.' });
+      return;
+    }
+    if (newAdminPassword !== confirmAdminPassword) {
+      setSecurityFeedback({ type: 'err', text: 'La confirmación de contraseña no coincide.' });
+      return;
+    }
+    if (isSupabaseConfigured()) {
+      const { error } = await supabase.auth.updateUser({ password: newAdminPassword });
+      if (error) {
+        setSecurityFeedback({ type: 'err', text: error.message });
+        return;
+      }
+    }
+    setNewAdminPassword('');
+    setConfirmAdminPassword('');
+    setSecurityFeedback({ type: 'ok', text: 'Contraseña actualizada correctamente.' });
+  };
+
   const handleSaveSettings = () => {
     const validatedColor = normalizeHexColor(hexInput);
     if (!validatedColor) {
@@ -274,7 +350,17 @@ export const AdminSettingsPage: React.FC = () => {
       return;
     }
 
-    communityService.setLexeduUrl(lexeduUrl);
+    communityService.setLexeduUrl(externalCampusUrl.trim());
+
+    if (user?.id && (adminNameDraft.trim() !== user.name || adminEmailDraft.trim() !== user.email)) {
+      void authService.updateUser(user.id, {
+        name: adminNameDraft.trim() || user.name,
+        email: adminEmailDraft.trim() || user.email,
+      });
+    }
+    if (newAdminPassword.trim()) {
+      void handleUpdatePassword();
+    }
 
     const nextBrand: Partial<BrandSettings> = {
       name: brandName.trim() || DEFAULT_BRAND.name,
@@ -282,6 +368,15 @@ export const AdminSettingsPage: React.FC = () => {
       primaryColor: validatedColor,
       backgroundColor: bgColorDraft.trim() ? normalizeHexColor(bgColorDraft) : null,
       surfaceColor: surfaceColorDraft.trim() ? normalizeHexColor(surfaceColorDraft) : null,
+      currency: currencyDraft,
+      bankAccounts: bankAccountsDraft,
+      supportEmail: supportEmailDraft.trim() || null,
+      supportWhatsapp: supportWhatsappDraft.trim() || null,
+      externalCampusUrl: externalCampusUrl.trim() || null,
+      complaintsBookUrl: complaintsBookUrlDraft.trim() || null,
+      privacyPolicyUrl: privacyPolicyUrlDraft.trim() || null,
+      termsUrl: termsUrlDraft.trim() || null,
+      certificateDisclaimer: certDisclaimerDraft.trim() || null,
     };
     setBrand(nextBrand);
     applyPrimaryColor(validatedColor);
@@ -446,7 +541,8 @@ export const AdminSettingsPage: React.FC = () => {
                 </label>
                 <input
                   type="text"
-                  defaultValue="Administrador"
+                  value={adminNameDraft}
+                  onChange={(e) => setAdminNameDraft(e.target.value)}
                   style={{
                     width: '100%',
                     backgroundColor: 'var(--overlay-light)',
@@ -475,7 +571,8 @@ export const AdminSettingsPage: React.FC = () => {
                 </label>
                 <input
                   type="email"
-                  defaultValue="contacto@organizacion.com"
+                  value={adminEmailDraft}
+                  onChange={(e) => setAdminEmailDraft(e.target.value)}
                   style={{
                     width: '100%',
                     backgroundColor: 'var(--overlay-light)',
@@ -675,6 +772,7 @@ export const AdminSettingsPage: React.FC = () => {
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>Fondo principal</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <input
+                        id="brand-bg-picker"
                         type="color"
                         aria-label="Color de fondo principal"
                         value={normalizeHexColor(bgColorDraft) || (theme === 'light' ? '#F8FAFC' : '#0A0D14')}
@@ -682,6 +780,7 @@ export const AdminSettingsPage: React.FC = () => {
                         style={{ width: '38px', height: '38px', padding: '2px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)', cursor: 'pointer' }}
                       />
                       <input
+                        id="brand-bg-hex-input"
                         type="text"
                         placeholder="#0A0D14"
                         value={bgColorDraft}
@@ -695,6 +794,7 @@ export const AdminSettingsPage: React.FC = () => {
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>Tarjetas y Overlays</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <input
+                        id="brand-surface-picker"
                         type="color"
                         aria-label="Color de tarjetas y overlays"
                         value={normalizeHexColor(surfaceColorDraft) || (theme === 'light' ? '#FFFFFF' : '#111622')}
@@ -702,6 +802,7 @@ export const AdminSettingsPage: React.FC = () => {
                         style={{ width: '38px', height: '38px', padding: '2px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)', cursor: 'pointer' }}
                       />
                       <input
+                        id="brand-surface-hex-input"
                         type="text"
                         placeholder="#111622"
                         value={surfaceColorDraft}
@@ -903,7 +1004,9 @@ export const AdminSettingsPage: React.FC = () => {
                 </label>
                 <input
                   type="password"
-                  placeholder="Mínimo 8 caracteres"
+                  value={newAdminPassword}
+                  onChange={(e) => setNewAdminPassword(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
                   style={{
                     width: '100%',
                     backgroundColor: 'var(--overlay-light)',
@@ -932,6 +1035,8 @@ export const AdminSettingsPage: React.FC = () => {
                 </label>
                 <input
                   type="password"
+                  value={confirmAdminPassword}
+                  onChange={(e) => setConfirmAdminPassword(e.target.value)}
                   placeholder="Repetir nueva contraseña"
                   style={{
                     width: '100%',
@@ -946,6 +1051,11 @@ export const AdminSettingsPage: React.FC = () => {
                 />
               </div>
             </div>
+            {securityFeedback && (
+              <div style={{ fontSize: '12px', fontWeight: 600, color: securityFeedback.type === 'ok' ? '#22c55e' : '#ef4444' }}>
+                {securityFeedback.text}
+              </div>
+            )}
           </div>
         </section>
 
@@ -1040,7 +1150,7 @@ export const AdminSettingsPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Campus LEXEDU External Link Section */}
+        {/* Parámetros Comerciales, Moneda, Cuentas Bancarias y Soporte (White-Label Fase C.2) */}
         <section
           className="settings-section"
           style={{
@@ -1050,47 +1160,219 @@ export const AdminSettingsPage: React.FC = () => {
             padding: '32px 40px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-            <ExternalLink size={20} color="var(--primary)" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+            <Landmark size={20} color="var(--primary)" />
             <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
-              Enlace al Campus Externo (LEXEDU)
+              Pagos, Moneda y Canales de Soporte
             </h2>
           </div>
-          <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: 'var(--text-muted)' }}>
-            Los miembros verán un acceso directo desde su intranet hacia este campus para visualizar
-            sus clases en video.
+          <p style={{ margin: '0 0 24px 0', fontSize: '13px', color: 'var(--text-muted)' }}>
+            Configura la moneda global de tus cursos, las cuentas bancarias o billeteras digitales que se mostrarán en el Checkout y tus canales oficiales de atención.
           </p>
-          <div>
-            <label
-              style={{
-                display: 'block',
-                fontSize: '10px',
-                color: 'var(--text-muted)',
-                letterSpacing: '0.15em',
-                fontWeight: 700,
-                marginBottom: '8px',
-                textTransform: 'uppercase',
-              }}
-            >
-              URL DEL CAMPUS LEXEDU
-            </label>
-            <input
-              type="url"
-              value={lexeduUrl}
-              onChange={(e) => setLexeduUrl(e.target.value)}
-              placeholder="https://lexedu.pe"
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                backgroundColor: 'var(--bg-main)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '8px',
-                padding: '14px 16px',
-                color: 'var(--text-main)',
-                fontSize: '14px',
-                outline: 'none',
-              }}
-            />
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
+                  MONEDA GLOBAL DE LA PLATAFORMA
+                </label>
+                <select
+                  value={currencyDraft}
+                  onChange={(e) => setCurrencyDraft(e.target.value as CurrencyCode)}
+                  style={{ width: '100%', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '13px 14px', color: 'var(--text-main)', fontSize: '13.5px', outline: 'none' }}
+                >
+                  <option value="PEN" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-main)' }}>Soles Peruanos (S/ PEN)</option>
+                  <option value="USD" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-main)' }}>Dólares Americanos ($ USD)</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
+                  CORREO DE SOPORTE
+                </label>
+                <input
+                  type="email"
+                  value={supportEmailDraft}
+                  onChange={(e) => setSupportEmailDraft(e.target.value)}
+                  placeholder="soporte@tu-organizacion.com"
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '13px 14px', color: 'var(--text-main)', fontSize: '13.5px', outline: 'none' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
+                  WHATSAPP DE SOPORTE (CON CÓDIGO PAÍS)
+                </label>
+                <input
+                  type="tel"
+                  value={supportWhatsappDraft}
+                  onChange={(e) => setSupportWhatsappDraft(e.target.value)}
+                  placeholder="51999888777"
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '13px 14px', color: 'var(--text-main)', fontSize: '13.5px', outline: 'none' }}
+                />
+              </div>
+            </div>
+
+            {/* Cuentas Bancarias / Yape / Plin */}
+            <div style={{ paddingTop: '16px', borderTop: '1px solid var(--border-color)' }}>
+              <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '12px', textTransform: 'uppercase' }}>
+                CUENTAS BANCARIAS Y BILLETERAS DIGITALES (CHECKOUT)
+              </label>
+
+              {bankAccountsDraft.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px' }}>
+                  {bankAccountsDraft.map((acc) => (
+                    <div key={acc.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', padding: '10px 14px', borderRadius: '10px', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', fontSize: '12.5px' }}>
+                      <div>
+                        <strong style={{ color: 'var(--text-main)' }}>{acc.bankName}</strong> ({acc.accountLabel}) — <code style={{ color: 'var(--primary)' }}>{acc.accountNumber}</code>
+                        {acc.cci ? ` • CCI: ${acc.cci}` : ''}
+                        {acc.holderName ? ` • Titular: ${acc.holderName}` : ''}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveBankAccount(acc.id)}
+                        style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: 700 }}
+                      >
+                        <Trash2 size={14} /> Quitar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', alignItems: 'end' }}>
+                <input
+                  type="text"
+                  placeholder="Banco o Yape / Plin"
+                  value={newBankName}
+                  onChange={(e) => setNewBankName(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '11px 12px', color: 'var(--text-main)', fontSize: '12.5px', outline: 'none' }}
+                />
+                <input
+                  type="text"
+                  placeholder="Etiqueta (Ej. Cuenta Soles)"
+                  value={newAccountLabel}
+                  onChange={(e) => setNewAccountLabel(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '11px 12px', color: 'var(--text-main)', fontSize: '12.5px', outline: 'none' }}
+                />
+                <input
+                  type="text"
+                  placeholder="Titular de la cuenta"
+                  value={newHolderName}
+                  onChange={(e) => setNewHolderName(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '11px 12px', color: 'var(--text-main)', fontSize: '12.5px', outline: 'none' }}
+                />
+                <input
+                  type="text"
+                  placeholder="N° de Cuenta o Celular"
+                  value={newAccountNumber}
+                  onChange={(e) => setNewAccountNumber(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '11px 12px', color: 'var(--text-main)', fontSize: '12.5px', outline: 'none' }}
+                />
+                <input
+                  type="text"
+                  placeholder="CCI (Opcional)"
+                  value={newAccountCci}
+                  onChange={(e) => setNewAccountCci(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '11px 12px', color: 'var(--text-main)', fontSize: '12.5px', outline: 'none' }}
+                />
+                <button
+                  type="button"
+                  onClick={handleAddBankAccount}
+                  disabled={!newBankName.trim() || !newAccountNumber.trim()}
+                  style={{ padding: '11px 14px', borderRadius: '8px', border: '1px solid var(--primary)', backgroundColor: 'rgba(var(--primary-rgb), 0.12)', color: 'var(--primary)', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                >
+                  <Plus size={14} /> Agregar Cuenta
+                </button>
+              </div>
+            </div>
+
+            {/* Portal o Sitio Web Externo Opcional */}
+            <div style={{ paddingTop: '16px', borderTop: '1px solid var(--border-color)' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
+                <ExternalLink size={12} color="var(--primary)" /> SITIO WEB O PORTAL EXTERNO DE LA ORGANIZACIÓN (OPCIONAL)
+              </label>
+              <input
+                type="url"
+                value={externalCampusUrl}
+                onChange={(e) => setExternalCampusUrl(e.target.value)}
+                placeholder="https://tu-organizacion.com"
+                style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '13px 14px', color: 'var(--text-main)', fontSize: '13.5px', outline: 'none' }}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Cumplimiento Legal Perú: INDECOPI & Ley N.° 29733 (Fase C.1) */}
+        <section
+          className="settings-section"
+          style={{
+            backgroundColor: 'var(--overlay-light)',
+            border: '1px solid var(--overlay-light)',
+            borderRadius: '16px',
+            padding: '32px 40px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+            <BookMarked size={20} color="var(--primary)" />
+            <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+              Cumplimiento Legal y Transparencia (Perú)
+            </h2>
+          </div>
+          <p style={{ margin: '0 0 20px 0', fontSize: '13px', color: 'var(--text-muted)' }}>
+            Personaliza los enlaces oficiales exigidos por INDECOPI y la Ley de Protección de Datos Personales (Ley N.° 29733), así como la leyenda de alcance en certificados.
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
+                  URL LIBRO DE RECLAMACIONES VIRTUAL (INDECOPI)
+                </label>
+                <input
+                  type="url"
+                  value={complaintsBookUrlDraft}
+                  onChange={(e) => setComplaintsBookUrlDraft(e.target.value)}
+                  placeholder="https://tu-organizacion.com/libro-de-reclamaciones"
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
+                  URL POLÍTICA DE PRIVACIDAD (LEY N.° 29733)
+                </label>
+                <input
+                  type="url"
+                  value={privacyPolicyUrlDraft}
+                  onChange={(e) => setPrivacyPolicyUrlDraft(e.target.value)}
+                  placeholder="https://tu-organizacion.com/privacidad"
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
+                  URL TÉRMINOS Y CONDICIONES
+                </label>
+                <input
+                  type="url"
+                  value={termsUrlDraft}
+                  onChange={(e) => setTermsUrlDraft(e.target.value)}
+                  placeholder="https://tu-organizacion.com/terminos"
+                  style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
+                LEYENDA DE ALCANCE EN CERTIFICADOS (CAPACITACIÓN PRIVADA VS RECONOCIMIENTO OFICIAL)
+              </label>
+              <textarea
+                rows={2}
+                value={certDisclaimerDraft}
+                onChange={(e) => setCertDisclaimerDraft(e.target.value)}
+                placeholder="Certificado de capacitación privada emitido por la institución organizadora. No equivale a grado académico ni título profesional a nombre de la Nación (SUNEDU / MINEDU), salvo indicación expresa."
+                style={{ width: '100%', boxSizing: 'border-box', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px 14px', color: 'var(--text-main)', fontSize: '12.5px', outline: 'none', resize: 'vertical', lineHeight: 1.5 }}
+              />
+            </div>
           </div>
         </section>
 

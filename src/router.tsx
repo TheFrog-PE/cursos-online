@@ -87,7 +87,7 @@ export const router = createBrowserRouter([
   {
     path: '/mi-salon',
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute requireEducationalMode>
         {withSuspense(StudentClassroomPage)}
       </ProtectedRoute>
     ),
@@ -95,7 +95,7 @@ export const router = createBrowserRouter([
   {
     path: '/beneficios',
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute requiredModule="benefits">
         {withSuspense(StudentBenefitsPage)}
       </ProtectedRoute>
     ),
@@ -103,7 +103,7 @@ export const router = createBrowserRouter([
   {
     path: '/eventos',
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute requiredModule="events">
         {withSuspense(StudentEventsCalendarPage)}
       </ProtectedRoute>
     ),
@@ -111,7 +111,7 @@ export const router = createBrowserRouter([
   {
     path: '/eventos/:courseId',
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute requiredModule="events">
         {withSuspense(EspecialistaCompliancePage)}
       </ProtectedRoute>
     ),
@@ -152,7 +152,7 @@ export const router = createBrowserRouter([
   {
     path: '/mecanografia',
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute requiredModule="typing">
         {withSuspense(TypingPracticePage)}
       </ProtectedRoute>
     ),
@@ -168,7 +168,7 @@ export const router = createBrowserRouter([
   {
     path: '/pagos',
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute requiredModule="payments">
         {withSuspense(StudentPaymentsPage)}
       </ProtectedRoute>
     ),

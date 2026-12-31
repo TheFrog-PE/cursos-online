@@ -11,11 +11,16 @@ import {
   BookOpen,
   Building2,
   Quote,
+  CheckCircle2,
+  BookMarked,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useBrand } from '../contexts/BrandContext';
 import { isEnabledDomainEmail } from '../services/domainAuthService';
+import { supabase } from '../services/supabase';
+import { isSupabaseConfigured } from '../services/supabaseSyncService';
+import { openSafeExternalUrl } from '../utils/security';
 import { BrandName } from './BrandName';
 import { CustomSelect } from './CustomSelect';
 import { ThemeToggle } from './ThemeToggle';
@@ -56,40 +61,61 @@ const BLANK_PLATFORM_SLIDES: ShowcaseSlide[] = [
 
 const IPC_ENTERPRISE_SLIDES: ShowcaseSlide[] = [
   {
-    text: 'Participar en el Programa de Especialización en Compliance ha sido una experiencia muy valiosa, que me está permitiendo fortalecer la visión estratégica del Modelo de Cumplimiento de mi organización. Desde mi rol en control interno, compliance, protección de datos y ciberseguridad, considero que esta especialización es relevante para entender y seguir promoviendo culturas organizacionales basadas en la integridad, la transparencia y el cumplimiento de estándares, leyes y regulaciones aplicables.',
+    text: 'Participar en el Programa de Especialización en Compliance ha sido una experiencia muy valiosa, que me está permitiendo fortalecer la visión estratégica del Modelo de Cumplimiento de mi organización.',
     author: 'Diana Aponte',
-    role: 'Jefe de Control Interno en Toyota del Peru S.A',
+    role: 'Jefe de Control Interno',
     icon: <GraduationCap size={18} />,
   },
   {
-    text: 'Me alegra compartir un nuevo logro en mi camino profesional. He culminado con éxito el Programa de Especialización en Compliance, dictado el IPC – Instituto Peruano de Compliance. Este aprendizaje fortalece mi propósito de seguir contribuyendo a la construcción de entornos empresariales más íntegros, responsables y alineados con las mejores prácticas internacionales.',
+    text: 'He culminado con éxito el Programa de Especialización en Compliance. Este aprendizaje fortalece mi propósito de seguir contribuyendo a entornos empresariales íntegros y responsables.',
     author: 'Jackeline Acuña',
-    role: 'Lead de Compliance Manager en Betsson Group',
+    role: 'Compliance Manager',
     icon: <GraduationCap size={18} />,
   },
   {
-    text: 'El programa más completo que he encontrado sobre compliance en el Perú. Los módulos de ISO 37301 y normativa local son invaluables. En tres meses implementé el sistema de gestión de compliance en mi empresa y superamos la auditoría de la SMV sin observaciones.',
+    text: 'Los módulos de estándares internacionales y normativa local permiten estructurar sistemas de gestión sólidos con aplicación práctica inmediata en la organización.',
     author: 'Carlos Mendoza',
-    role: 'Gerente Legal en empresa del sector financiero',
+    role: 'Gerente Legal Corporativo',
     icon: <GraduationCap size={18} />,
   },
   {
-    text: 'Aprobé la evaluación OCPD a la primera. El programa prepara muy bien para el examen y, sobre todo, para la práctica real. Hoy soy Oficial de Datos Personales certificado en OCPD y aplico estos conocimientos diariamente en mi organización.',
+    text: 'El programa prepara muy bien para la evaluación y para la práctica diaria en protección de datos personales y gobierno corporativo.',
     author: 'Andrea Torres',
-    role: 'DPO en empresa de telecomunicaciones',
+    role: 'Oficial de Protección de Datos',
     icon: <GraduationCap size={18} />,
+  },
+];
+
+const GENERIC_ENTERPRISE_SLIDES: ShowcaseSlide[] = [
+  {
+    text: 'Capacita a tus equipos y clientes con rutas formativas estructuradas, seguimiento de avance en tiempo real y certificados con verificación QR.',
+    author: 'Formación Corporativa',
+    role: 'Campus empresarial marca blanca',
+    icon: <Building2 size={18} />,
+  },
+  {
+    text: 'Integra cursos asíncronos, sesiones magistrales en vivo y convenios institucionales bajo la identidad visual propia de tu organización.',
+    author: 'Comunidad Profesional',
+    role: 'Ecosistema de aprendizaje continuo',
+    icon: <Users size={18} />,
+  },
+  {
+    text: 'Gestiona inscripciones, validaciones de abonos y emisión automática de constancias desde un panel administrativo centralizado.',
+    author: 'Control Operativo',
+    role: 'Administración simple y segura',
+    icon: <Layers size={18} />,
   },
 ];
 
 const EDUCATIONAL_SLIDES: ShowcaseSlide[] = [
   {
-    text: 'Organiza facultades, cohortes académicas y rutas de aprendizaje con seguimiento de avance estudiantil y emisión ordenada de certificaciones.',
+    text: 'Organiza grados, salones académicos y rutas de aprendizaje con seguimiento de asistencia, agenda estudiantil y emisión ordenada de certificaciones.',
     author: 'Gestión Académica Integral',
     role: 'Campus para instituciones educativas',
     icon: <GraduationCap size={18} />,
   },
   {
-    text: 'Facilita la interacción entre docentes y estudiantes mediante aulas digitales, recursos descargables y calendarios de actividades académicas.',
+    text: 'Facilita la interacción entre docentes y estudiantes mediante aulas digitales, evaluaciones STEM con pizarra interactiva y recursos descargables.',
     author: 'Comunidad Estudiantil',
     role: 'Acompañamiento docente continuo',
     icon: <Users size={18} />,
@@ -131,6 +157,7 @@ export const LoginPage: React.FC = () => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [recoverEmail, setRecoverEmail] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showRegPassword, setShowRegPassword] = useState(false);
 
@@ -143,15 +170,24 @@ export const LoginPage: React.FC = () => {
   const [regBirthdate, setRegBirthdate] = useState('');
   const [regGender, setRegGender] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [guardianConsent, setGuardianConsent] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [legalNoticeModal, setLegalNoticeModal] = useState<'terms' | 'privacy' | null>(null);
+
+  const isIpcBrand = brand.name.toLowerCase().includes('compliance');
 
   const showcaseSubtitle = useMemo(() => {
     if (!brand.isConfigured) {
       return 'PLATAFORMA WHITE-LABEL DE FORMACIÓN Y COMUNIDAD';
     }
     if (brand.category === 'empresas') {
-      return 'CORPORATE GOVERNANCE & RISK MANAGEMENT';
+      return isIpcBrand
+        ? 'CORPORATE GOVERNANCE & RISK MANAGEMENT'
+        : 'FORMACIÓN CORPORATIVA Y ESPECIALIZACIÓN PROFESIONAL';
     }
     if (brand.category === 'educativas') {
       return 'ENTORNO ACADÉMICO Y GESTIÓN ESTUDIANTIL';
@@ -160,14 +196,14 @@ export const LoginPage: React.FC = () => {
       return 'ESPACIO DE APRENDIZAJE INDEPENDIENTE';
     }
     return 'CAMPUS VIRTUAL Y FORMACIÓN PROFESIONAL';
-  }, [brand.isConfigured, brand.category]);
+  }, [brand.isConfigured, brand.category, isIpcBrand]);
 
   const slides = useMemo(() => {
     if (!brand.isConfigured) {
       return BLANK_PLATFORM_SLIDES;
     }
     if (brand.category === 'empresas') {
-      return IPC_ENTERPRISE_SLIDES;
+      return isIpcBrand ? IPC_ENTERPRISE_SLIDES : GENERIC_ENTERPRISE_SLIDES;
     }
     if (brand.category === 'educativas') {
       return EDUCATIONAL_SLIDES;
@@ -176,7 +212,7 @@ export const LoginPage: React.FC = () => {
       return PERSONAL_SLIDES;
     }
     return BLANK_PLATFORM_SLIDES;
-  }, [brand.isConfigured, brand.category]);
+  }, [brand.isConfigured, brand.category, isIpcBrand]);
 
   const [testiIndex, setTestiIndex] = useState(0);
   const [visible, setVisible] = useState(true);
@@ -234,14 +270,21 @@ export const LoginPage: React.FC = () => {
     return strength;
   };
 
+  const switchMode = (nextMode: 'login' | 'register' | 'recover') => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setAuthMode(nextMode);
+  };
+
   const handleAction = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSuccessMsg(null);
     setLoading(true);
     try {
       if (authMode === 'login') {
         const loggedUser = await login(email, password);
-        if (isEnabledDomainEmail(loggedUser.email) && !brand.isConfigured) {
+        if (loggedUser.role === 'ADMIN' && isEnabledDomainEmail(loggedUser.email) && !brand.isConfigured) {
           navigate('/bienvenida');
         } else if (loggedUser.role === 'ADMIN' || loggedUser.role === 'EDITOR') {
           navigate('/admin');
@@ -249,23 +292,54 @@ export const LoginPage: React.FC = () => {
           navigate('/dashboard');
         }
       } else if (authMode === 'register') {
+        if (regPassword.length < 6) {
+          throw new Error('La contraseña debe tener al menos 6 caracteres.');
+        }
         if (regPassword !== regConfirmPassword) {
           throw new Error('Las contraseñas no coinciden.');
         }
+        if (!privacyAccepted) {
+          throw new Error('Debes aceptar los Términos y la Política de Privacidad (Ley N.° 29733) para continuar.');
+        }
+        if (brand.category === 'educativas' && !guardianConsent) {
+          throw new Error('En instituciones educativas es obligatorio confirmar el consentimiento del padre, madre o apoderado.');
+        }
+
         const createdUser = await register({
           name: regName,
           email: regEmail,
           password: regPassword,
           role: 'STUDENT',
+          phone: regPhone.trim() || undefined,
+          country: regCountry.trim() || undefined,
+          dni: regDni.trim() || undefined,
+          birthday: regBirthdate || undefined,
+          gender: regGender || undefined,
+          privacyAccepted,
+          guardianConsent: brand.category === 'educativas' ? guardianConsent : undefined,
         });
-        if (isEnabledDomainEmail(createdUser.email) && !brand.isConfigured) {
+        if (createdUser.role === 'ADMIN' && isEnabledDomainEmail(createdUser.email) && !brand.isConfigured) {
           navigate('/bienvenida');
         } else {
           navigate('/dashboard');
         }
       } else {
-        alert('Enlace de recuperación enviado al correo.');
-        setAuthMode('login');
+        const targetEmail = recoverEmail.trim().toLowerCase();
+        if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+          throw new Error('Ingresa un correo electrónico válido para recuperar tu contraseña.');
+        }
+        if (isSupabaseConfigured()) {
+          const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, {
+            redirectTo: `${window.location.origin}/login`,
+          });
+          if (error) {
+            throw new Error(error.message);
+          }
+        }
+        setSuccessMsg(
+          `Si existe una cuenta asociada a ${targetEmail}, recibirás un enlace de restablecimiento en tu bandeja de entrada.`
+        );
+        setRecoverEmail('');
       }
     } catch (err: any) {
       setErrorMsg(err.response?.data?.error || err.message || 'Error de conexión');
@@ -276,7 +350,7 @@ export const LoginPage: React.FC = () => {
 
   const inputStyle: React.CSSProperties = {
     width: '100%',
-    padding: '14px 20px',
+    padding: '13px 20px',
     fontSize: '13px',
     textAlign: 'center',
     backgroundColor: 'transparent',
@@ -287,13 +361,11 @@ export const LoginPage: React.FC = () => {
   };
 
   const emailPlaceholder =
-    brand.isConfigured && brand.category === 'empresas'
-      ? 'usuario@ipc.edu.pe'
-      : 'correo@organizacion.com';
+    brand.isConfigured && isIpcBrand ? 'usuario@ipc.edu.pe' : 'correo@organizacion.com';
 
   return (
     <div className="login-layout">
-      {/* PANEL IZQUIERDO (Información de Plataforma o Marca Configurada) */}
+      {/* PANEL IZQUIERDO */}
       <div className="login-showcase-panel">
         <div className="login-showcase-glow" />
 
@@ -338,7 +410,6 @@ export const LoginPage: React.FC = () => {
             {showcaseSubtitle}
           </p>
 
-          {/* Carrusel de tarjeta única */}
           <div style={{ width: '100%' }}>
             <div
               className="glass-panel login-showcase-card"
@@ -399,7 +470,6 @@ export const LoginPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Indicadores de punto */}
             <div
               style={{
                 display: 'flex',
@@ -424,7 +494,6 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Footer info izquierda */}
         <div
           style={{
             position: 'absolute',
@@ -445,11 +514,11 @@ export const LoginPage: React.FC = () => {
               marginRight: '4px',
             }}
           />{' '}
-          SYSTEMS. ALL RIGHTS RESERVED.
+          • TODOS LOS DERECHOS RESERVADOS.
         </div>
       </div>
 
-      {/* PANEL DERECHO (Formulario de Login) */}
+      {/* PANEL DERECHO */}
       <div className="login-form-panel">
         <div className="login-theme-toggle">
           <ThemeToggle />
@@ -470,14 +539,14 @@ export const LoginPage: React.FC = () => {
                 fontSize: '28px',
                 color: 'var(--text-main)',
                 textAlign: 'center',
-                marginBottom: '32px',
+                marginBottom: '28px',
                 fontFamily: 'var(--font-body)',
                 fontWeight: 700,
                 letterSpacing: '0',
               }}
             >
               {authMode === 'login' && 'Acceso Seguro'}
-              {authMode === 'register' && 'Registro'}
+              {authMode === 'register' && 'Registro de Estudiante'}
               {authMode === 'recover' && (
                 <>
                   Recuperar
@@ -489,9 +558,28 @@ export const LoginPage: React.FC = () => {
 
             <form
               onSubmit={handleAction}
-              style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}
+              style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}
             >
               {errorMsg && <div className="login-error-alert">{errorMsg}</div>}
+              {successMsg && (
+                <div
+                  style={{
+                    padding: '12px 16px',
+                    borderRadius: '10px',
+                    backgroundColor: 'rgba(34, 197, 94, 0.12)',
+                    border: '1px solid rgba(74, 222, 128, 0.45)',
+                    color: '#22c55e',
+                    fontSize: '12.5px',
+                    lineHeight: 1.5,
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '8px',
+                  }}
+                >
+                  <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
+                  <span>{successMsg}</span>
+                </div>
+              )}
 
               {authMode === 'login' && (
                 <>
@@ -530,7 +618,10 @@ export const LoginPage: React.FC = () => {
                       </label>
                       <button
                         type="button"
-                        onClick={() => setAuthMode('recover')}
+                        onClick={() => {
+                          setRecoverEmail(email);
+                          switchMode('recover');
+                        }}
                         className="login-recover-link"
                       >
                         ¿Olvidaste tu contraseña?
@@ -578,7 +669,7 @@ export const LoginPage: React.FC = () => {
                       justifyContent: 'center',
                       padding: '14px',
                       borderRadius: '8px',
-                      marginTop: '12px',
+                      marginTop: '10px',
                       fontSize: '13px',
                       opacity: loading ? 0.7 : 1,
                     }}
@@ -590,14 +681,19 @@ export const LoginPage: React.FC = () => {
 
               {authMode === 'recover' && (
                 <>
+                  <p style={{ margin: '0 0 4px 0', fontSize: '12.5px', color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5 }}>
+                    Ingresa tu correo registrado para enviarte un enlace seguro de restablecimiento de contraseña.
+                  </p>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <input
                       type="email"
                       required
                       placeholder="Correo electrónico"
+                      value={recoverEmail}
+                      onChange={(e) => setRecoverEmail(e.target.value)}
                       style={{
                         width: '100%',
-                        padding: '16px 24px',
+                        padding: '15px 24px',
                         fontSize: '14px',
                         textAlign: 'center',
                         backgroundColor: 'transparent',
@@ -616,20 +712,20 @@ export const LoginPage: React.FC = () => {
                     style={{
                       width: '100%',
                       justifyContent: 'center',
-                      padding: '16px',
+                      padding: '15px',
                       borderRadius: '9999px',
-                      marginTop: '16px',
-                      fontSize: '14px',
+                      marginTop: '8px',
+                      fontSize: '13.5px',
                       fontWeight: 700,
                       opacity: loading ? 0.7 : 1,
                     }}
                   >
-                    {loading ? 'CARGANDO...' : 'INICIAR'}
+                    {loading ? 'ENVIANDO...' : 'ENVIAR ENLACE DE RECUPERACIÓN'}
                   </button>
 
-                  <div style={{ textAlign: 'center', marginTop: '16px' }}>
+                  <div style={{ textAlign: 'center', marginTop: '8px' }}>
                     <span
-                      onClick={() => setAuthMode('login')}
+                      onClick={() => switchMode('login')}
                       style={{
                         fontSize: '13px',
                         color: 'var(--text-main)',
@@ -637,7 +733,7 @@ export const LoginPage: React.FC = () => {
                         fontWeight: 600,
                       }}
                     >
-                      Volver
+                      Volver al inicio de sesión
                     </span>
                   </div>
                 </>
@@ -645,11 +741,11 @@ export const LoginPage: React.FC = () => {
 
               {authMode === 'register' && (
                 <>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                     <input
                       type="text"
                       required
-                      placeholder="Nombres y Apellidos"
+                      placeholder="Nombres y Apellidos *"
                       style={inputStyle}
                       value={regName}
                       onChange={(e) => setRegName(e.target.value)}
@@ -657,36 +753,27 @@ export const LoginPage: React.FC = () => {
                     <input
                       type="email"
                       required
-                      placeholder="Correo electrónico"
+                      placeholder="Correo electrónico *"
                       style={inputStyle}
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
                     />
-                    <input
-                      type="text"
-                      required
-                      placeholder="Teléfono"
-                      style={inputStyle}
-                      value={regPhone}
-                      onChange={(e) => setRegPhone(e.target.value)}
-                    />
 
+                    {/* Campos opcionales — Principio de Proporcionalidad Ley N.° 29733 */}
                     <div
                       className="resp-grid-2"
-                      style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}
+                      style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}
                     >
                       <input
-                        type="text"
-                        required
-                        placeholder="País"
+                        type="tel"
+                        placeholder="Teléfono (Opcional)"
                         style={inputStyle}
-                        value={regCountry}
-                        onChange={(e) => setRegCountry(e.target.value)}
+                        value={regPhone}
+                        onChange={(e) => setRegPhone(e.target.value)}
                       />
                       <input
                         type="text"
-                        required
-                        placeholder="Documento de Identidad"
+                        placeholder="DNI / Documento (Opcional)"
                         style={inputStyle}
                         value={regDni}
                         onChange={(e) => setRegDni(e.target.value)}
@@ -695,33 +782,41 @@ export const LoginPage: React.FC = () => {
 
                     <div
                       className="resp-grid-2"
-                      style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}
+                      style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}
                     >
                       <input
-                        type="date"
-                        required
-                        style={{ ...inputStyle, color: 'var(--text-muted)' }}
-                        value={regBirthdate}
-                        onChange={(e) => setRegBirthdate(e.target.value)}
+                        type="text"
+                        placeholder="País (Opcional)"
+                        style={inputStyle}
+                        value={regCountry}
+                        onChange={(e) => setRegCountry(e.target.value)}
                       />
                       <CustomSelect
                         value={regGender}
                         onChange={setRegGender}
-                        placeholder="Género"
-                        style={{ width: '100%', minWidth: '100%', height: '52px' }}
+                        placeholder="Género (Opcional)"
+                        style={{ width: '100%', minWidth: '100%', height: '46px' }}
                         options={[
                           { value: 'm', label: 'Masculino' },
                           { value: 'f', label: 'Femenino' },
-                          { value: 'o', label: 'Otro' },
+                          { value: 'o', label: 'Prefiero no especificar' },
                         ]}
                       />
                     </div>
+
+                    <input
+                      type="date"
+                      aria-label="Fecha de nacimiento (Opcional)"
+                      style={{ ...inputStyle, color: regBirthdate ? 'var(--text-main)' : 'var(--text-muted)' }}
+                      value={regBirthdate}
+                      onChange={(e) => setRegBirthdate(e.target.value)}
+                    />
 
                     <div style={{ position: 'relative' }}>
                       <input
                         type={showRegPassword ? 'text' : 'password'}
                         required
-                        placeholder="Contraseña"
+                        placeholder="Contraseña (mín. 6 caracteres) *"
                         style={inputStyle}
                         value={regPassword}
                         onChange={(e) => setRegPassword(e.target.value)}
@@ -753,8 +848,8 @@ export const LoginPage: React.FC = () => {
                           display: 'flex',
                           gap: '6px',
                           height: '4px',
-                          marginTop: '-8px',
-                          marginBottom: '8px',
+                          marginTop: '-6px',
+                          marginBottom: '4px',
                           padding: '0 16px',
                         }}
                       >
@@ -785,11 +880,74 @@ export const LoginPage: React.FC = () => {
                       <input
                         type={showRegPassword ? 'text' : 'password'}
                         required
-                        placeholder="Repetir Contraseña"
+                        placeholder="Repetir Contraseña *"
                         style={inputStyle}
                         value={regConfirmPassword}
                         onChange={(e) => setRegConfirmPassword(e.target.value)}
                       />
+                    </div>
+
+                    {/* Consentimiento Ley N.° 29733 — Protección de Datos Personales Perú */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                        padding: '12px 14px',
+                        borderRadius: '12px',
+                        backgroundColor: 'var(--overlay-light)',
+                        border: '1px solid var(--border-color)',
+                        fontSize: '11.5px',
+                        color: 'var(--text-muted)',
+                        lineHeight: 1.5,
+                        textAlign: 'left',
+                      }}
+                    >
+                      <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={privacyAccepted}
+                          onChange={(e) => setPrivacyAccepted(e.target.checked)}
+                          style={{ marginTop: '3px', accentColor: 'var(--primary)', flexShrink: 0 }}
+                        />
+                        <span>
+                          Acepto los{' '}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              brand.termsUrl ? openSafeExternalUrl(brand.termsUrl) : setLegalNoticeModal('terms')
+                            }
+                            style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', fontWeight: 700, cursor: 'pointer', fontSize: '11.5px' }}
+                          >
+                            Términos y Condiciones
+                          </button>{' '}
+                          y la{' '}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              brand.privacyPolicyUrl ? openSafeExternalUrl(brand.privacyPolicyUrl) : setLegalNoticeModal('privacy')
+                            }
+                            style={{ background: 'none', border: 'none', padding: 0, color: 'var(--primary)', fontWeight: 700, cursor: 'pointer', fontSize: '11.5px' }}
+                          >
+                            Política de Privacidad (Ley N.° 29733)
+                          </button>
+                          , autorizando el tratamiento académico de mis datos y su alojamiento seguro en infraestructura cloud internacional (Supabase / Vercel). *
+                        </span>
+                      </label>
+
+                      {brand.category === 'educativas' && (
+                        <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer', paddingTop: '8px', borderTop: '1px solid var(--overlay-light)' }}>
+                          <input
+                            type="checkbox"
+                            checked={guardianConsent}
+                            onChange={(e) => setGuardianConsent(e.target.checked)}
+                            style={{ marginTop: '3px', accentColor: 'var(--primary)', flexShrink: 0 }}
+                          />
+                          <span>
+                            <strong style={{ color: 'var(--text-main)' }}>Consentimiento de Padre / Apoderado:</strong> En caso de estudiante menor de edad, declaro contar con el consentimiento expreso del padre, madre o tutor legal para el registro académico conforme a la Ley N.° 29733. *
+                          </span>
+                        </label>
+                      )}
                     </div>
                   </div>
 
@@ -800,9 +958,9 @@ export const LoginPage: React.FC = () => {
                     style={{
                       width: '100%',
                       justifyContent: 'center',
-                      padding: '16px',
+                      padding: '15px',
                       borderRadius: '9999px',
-                      marginTop: '24px',
+                      marginTop: '12px',
                       fontSize: '14px',
                       fontWeight: 700,
                       opacity: loading ? 0.7 : 1,
@@ -816,11 +974,11 @@ export const LoginPage: React.FC = () => {
           </div>
 
           {authMode !== 'recover' && (
-            <div style={{ marginTop: '28px', textAlign: 'center' }}>
+            <div style={{ marginTop: '24px', textAlign: 'center' }}>
               <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                 {authMode === 'login' ? '¿No tienes cuenta? ' : '¿Ya tienes una cuenta? '}
                 <span
-                  onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
+                  onClick={() => switchMode(authMode === 'login' ? 'register' : 'login')}
                   style={{ color: 'var(--primary)', cursor: 'pointer', fontWeight: 600 }}
                 >
                   {authMode === 'login' ? 'Regístrate aquí' : 'Inicia Sesión aquí'}
@@ -829,30 +987,113 @@ export const LoginPage: React.FC = () => {
             </div>
           )}
 
+          {/* Enlaces legales configurables (Fase C.1.3 INDECOPI / Ley 29733) */}
           <div
             style={{
-              marginTop: '48px',
+              marginTop: '36px',
               display: 'flex',
-              gap: '20px',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: '18px',
               fontSize: '10px',
               color: 'var(--text-dim)',
-              letterSpacing: '0.15em',
+              letterSpacing: '0.14em',
               textTransform: 'uppercase',
               fontWeight: 700,
             }}
           >
-            <a href="#" style={{ color: 'inherit', textDecoration: 'none' }}>
+            <button
+              type="button"
+              onClick={() => (brand.termsUrl ? openSafeExternalUrl(brand.termsUrl) : setLegalNoticeModal('terms'))}
+              style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '10px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase' }}
+            >
               Términos
-            </a>
-            <a href="#" style={{ color: 'inherit', textDecoration: 'none' }}>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                brand.privacyPolicyUrl ? openSafeExternalUrl(brand.privacyPolicyUrl) : setLegalNoticeModal('privacy')
+              }
+              style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '10px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase' }}
+            >
               Privacidad
-            </a>
-            <a href="#" style={{ color: 'inherit', textDecoration: 'none' }}>
-              Soporte
-            </a>
+            </button>
+            {brand.complaintsBookUrl && (
+              <button
+                type="button"
+                onClick={() => openSafeExternalUrl(brand.complaintsBookUrl!)}
+                style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontSize: '10px', fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              >
+                <BookMarked size={12} /> Libro de Reclamaciones
+              </button>
+            )}
+            {(brand.supportEmail || brand.supportWhatsapp) && (
+              <a
+                href={
+                  brand.supportWhatsapp
+                    ? `https://wa.me/${brand.supportWhatsapp.replace(/[^0-9]/g, '')}`
+                    : `mailto:${brand.supportEmail}`
+                }
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: 'inherit', textDecoration: 'none' }}
+              >
+                Soporte
+              </a>
+            )}
           </div>
         </div>
       </div>
+
+      {/* Modal informativo de Términos / Privacidad cuando la institución no configuró URL externa */}
+      {legalNoticeModal && (
+        <div
+          onClick={() => setLegalNoticeModal(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0,0,0,0.75)',
+            backdropFilter: 'blur(6px)',
+            zIndex: 500,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="glass-panel"
+            style={{
+              maxWidth: '540px',
+              width: '100%',
+              padding: '28px',
+              borderRadius: '18px',
+              backgroundColor: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+            }}
+          >
+            <h3 style={{ margin: '0 0 12px 0', fontSize: '17px', fontWeight: 800, color: 'var(--text-main)' }}>
+              {legalNoticeModal === 'privacy'
+                ? 'Política de Protección de Datos Personales (Ley N.° 29733)'
+                : 'Términos y Condiciones de Uso del Campus'}
+            </h3>
+            <p style={{ margin: '0 0 16px 0', fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.65 }}>
+              {legalNoticeModal === 'privacy'
+                ? `${brand.name} recopila únicamente los datos estrictamente necesarios para gestionar tu cuenta académica, progreso formativo, validaciones de inscripción y emisión de certificados. La información se almacena cifrada en tránsito (HTTPS/TLS) utilizando servicios cloud internacionales (Supabase y Vercel). Puedes ejercer tus derechos ARCO (Acceso, Rectificación, Cancelación y Oposición) desde tu perfil o mediante los canales de soporte de la institución.`
+                : `El acceso a ${brand.name} es personal e intransferible. Los materiales audiovisuales, evaluaciones y documentos descargables son para uso exclusivamente educativo. La validación de constancias de pago en la plataforma habilita el acceso académico y no sustituye los comprobantes electrónicos tributarios (SUNAT), los cuales son emitidos directamente por la institución organizadora.`}
+            </p>
+            <button
+              type="button"
+              onClick={() => setLegalNoticeModal(null)}
+              className="btn-primary"
+              style={{ width: '100%', justifyContent: 'center', padding: '11px', borderRadius: '10px', fontSize: '12.5px', fontWeight: 700 }}
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,7 +1,10 @@
-import React, { useMemo, useState } from 'react';
-import { Award, CheckCircle2, RotateCcw, AlertCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Award, CheckCircle2, RotateCcw, AlertCircle, ExternalLink } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useBrand } from '../contexts/BrandContext';
 import { PASSING_SCORE, quizService, type QuizAttempt } from '../services/quizService';
+import { certificateService, type VerifiableCertificate } from '../services/certificateService';
+import { getMergedCourses } from '../types/courses';
 
 interface CourseQuizPanelProps {
   courseId: number;
@@ -9,12 +12,20 @@ interface CourseQuizPanelProps {
 
 export const CourseQuizPanel: React.FC<CourseQuizPanelProps> = ({ courseId }) => {
   const { user } = useAuth();
+  const { brand } = useBrand();
   const questions = useMemo(() => quizService.getQuestions(courseId), [courseId]);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [latestAttempt, setLatestAttempt] = useState<QuizAttempt | null>(() =>
     quizService.getLatestAttempt(courseId, user?.id)
   );
+  const [issuedCert, setIssuedCert] = useState<VerifiableCertificate | null>(null);
   const [retaking, setRetaking] = useState(false);
+
+  useEffect(() => {
+    void quizService.syncFromSupabase(user?.id).then(() => {
+      setLatestAttempt(quizService.getLatestAttempt(courseId, user?.id));
+    });
+  }, [courseId, user?.id]);
 
   const allAnswered = questions.every(q => answers[q.id] !== undefined);
 
@@ -24,9 +35,26 @@ export const CourseQuizPanel: React.FC<CourseQuizPanelProps> = ({ courseId }) =>
     const attempt = quizService.submitAttempt(courseId, user.id, answers);
     setLatestAttempt(attempt);
     setRetaking(false);
+    if (attempt.passed) {
+      const course = getMergedCourses().find(c => Number(c.id) === Number(courseId));
+      const cert = certificateService.issueCertificate({
+        userId: user.id,
+        studentEmail: user.email,
+        studentName: user.name,
+        courseId,
+        courseTitle: course?.title || `Programa #${courseId}`,
+        institutionName: brand.name,
+        score: attempt.score,
+      });
+      setIssuedCert(cert);
+    }
   };
 
   if (latestAttempt && !retaking) {
+    const existingCert = issuedCert || certificateService
+      .getUserCertificates(user?.id, user?.name)
+      .find(c => Number(c.courseId) === Number(courseId));
+
     return (
       <div style={{ padding: '24px', borderRadius: '14px', border: latestAttempt.passed ? '1px solid rgba(74, 222, 128, 0.45)' : '1px solid rgba(245, 158, 11, 0.45)', backgroundColor: 'var(--overlay-light)', textAlign: 'center' }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '52px', height: '52px', borderRadius: '50%', backgroundColor: latestAttempt.passed ? 'rgba(34, 197, 94, 0.16)' : 'rgba(245, 158, 11, 0.16)', color: latestAttempt.passed ? '#4ade80' : '#f59e0b', marginBottom: '12px' }}>
@@ -38,16 +66,29 @@ export const CourseQuizPanel: React.FC<CourseQuizPanelProps> = ({ courseId }) =>
         <p style={{ margin: '0 0 18px 0', fontSize: '13.5px', color: 'var(--text-muted)' }}>
           Tu calificación: <strong style={{ color: latestAttempt.passed ? '#4ade80' : '#f59e0b', fontSize: '16px' }}>{latestAttempt.score}%</strong> (mínimo aprobatorio: {PASSING_SCORE}%)
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            setAnswers({});
-            setRetaking(true);
-          }}
-          style={{ padding: '10px 18px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '7px' }}
-        >
-          <RotateCcw size={14} /> Volver a intentar
-        </button>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {latestAttempt.passed && existingCert && (
+            <a
+              href={`/verificar/${encodeURIComponent(existingCert.verificationCode)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary"
+              style={{ padding: '10px 18px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '7px' }}
+            >
+              <ExternalLink size={14} /> Ver Certificado QR ({existingCert.verificationCode})
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setAnswers({});
+              setRetaking(true);
+            }}
+            style={{ padding: '10px 18px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-card)', color: 'var(--text-main)', fontSize: '12px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '7px' }}
+          >
+            <RotateCcw size={14} /> Volver a intentar
+          </button>
+        </div>
       </div>
     );
   }

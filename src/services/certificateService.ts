@@ -1,13 +1,21 @@
 /**
  * certificateService.ts
  * Issues and verifies authentic certificates with unique verification codes (Supabase + local fallback).
+ * Never invents fake certificates for students with 0% progress.
  */
 import { supabase } from './supabase';
-import { isSupabaseConfigured, syncRowToSupabase } from './supabaseSyncService';
+import {
+  isSupabaseConfigured,
+  isDemoModeEnabled,
+  fetchRowsFromSupabase,
+  syncRowToSupabase,
+} from './supabaseSyncService';
+import { emailNotificationService } from './emailNotificationService';
 
 export interface VerifiableCertificate {
   verificationCode: string;
   userId?: string;
+  studentEmail?: string;
   studentName: string;
   courseId: number;
   courseTitle: string;
@@ -17,25 +25,20 @@ export interface VerifiableCertificate {
 }
 
 const CERTS_STORAGE_KEY = 'ipc_verifiable_certificates';
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const INITIAL_CERTIFICATES: VerifiableCertificate[] = [
+// Kept ONLY for public QR demo verification link (/verificar/IPC-2026-OCPD01) in demo mode;
+// never attributed to random students on /certificados unless userId matches.
+const DEMO_VERIFY_FIXTURES: VerifiableCertificate[] = [
   {
     verificationCode: 'IPC-2026-OCPD01',
-    studentName: 'Estudiante Prueba',
+    userId: 'demo-fixture-public',
+    studentName: 'Participante de Demostración',
     courseId: 1,
-    courseTitle: 'Certificación Oficial en OCPD: Protección de Datos Personales',
-    institutionName: 'Instituto Peruano de Compliance',
+    courseTitle: 'Programa de Especialización en Protección de Datos',
+    institutionName: 'Campus Institucional',
     issuedAt: '2026-12-01T15:00:00.000Z',
     score: 96,
-  },
-  {
-    verificationCode: 'IPC-2026-COMP02',
-    studentName: 'Estudiante Prueba',
-    courseId: 2,
-    courseTitle: 'Especialista en Compliance',
-    institutionName: 'Instituto Peruano de Compliance',
-    issuedAt: '2026-12-08T18:30:00.000Z',
-    score: 94,
   },
 ];
 
@@ -43,12 +46,11 @@ function readLocalCerts(): VerifiableCertificate[] {
   try {
     const raw = localStorage.getItem(CERTS_STORAGE_KEY);
     if (!raw) {
-      localStorage.setItem(CERTS_STORAGE_KEY, JSON.stringify(INITIAL_CERTIFICATES));
-      return INITIAL_CERTIFICATES;
+      return isDemoModeEnabled() ? [...DEMO_VERIFY_FIXTURES] : [];
     }
     return JSON.parse(raw) as VerifiableCertificate[];
   } catch {
-    return INITIAL_CERTIFICATES;
+    return [];
   }
 }
 
@@ -57,8 +59,51 @@ export const certificateService = {
     return readLocalCerts();
   },
 
+  getUserCertificates(userId?: string, studentName?: string): VerifiableCertificate[] {
+    if (!userId && !studentName) return [];
+    return readLocalCerts().filter((c) => {
+      if (c.userId === 'demo-fixture-public') return false;
+      if (userId && c.userId) return c.userId === userId;
+      if (studentName) return c.studentName.toLowerCase().trim() === studentName.toLowerCase().trim();
+      return false;
+    });
+  },
+
+  async syncUserCertificatesFromSupabase(userId?: string): Promise<VerifiableCertificate[]> {
+    if (!isSupabaseConfigured() || !userId || !UUID_REGEX.test(userId)) {
+      return this.getUserCertificates(userId);
+    }
+    const rows = await fetchRowsFromSupabase<Record<string, any>>('certificates', {
+      column: 'issued_at',
+      ascending: false,
+    });
+    if (rows) {
+      const userCerts: VerifiableCertificate[] = rows
+        .filter((r) => r.user_id === userId)
+        .map((data) => ({
+          verificationCode: String(data.verification_code),
+          userId: data.user_id ?? undefined,
+          studentName: String(data.student_name),
+          courseId: Number(data.course_id),
+          courseTitle: String(data.course_title),
+          institutionName: String(data.institution_name),
+          issuedAt: String(data.issued_at),
+          score: data.score !== null && data.score !== undefined ? Number(data.score) : undefined,
+        }));
+      try {
+        const others = readLocalCerts().filter((c) => c.userId !== userId);
+        localStorage.setItem(CERTS_STORAGE_KEY, JSON.stringify([...userCerts, ...others]));
+      } catch {
+        // ignore
+      }
+      return userCerts;
+    }
+    return this.getUserCertificates(userId);
+  },
+
   issueCertificate(input: {
     userId?: string;
+    studentEmail?: string;
     studentName: string;
     courseId: number;
     courseTitle: string;
@@ -67,9 +112,11 @@ export const certificateService = {
   }): VerifiableCertificate {
     const all = readLocalCerts();
     const existing = all.find(
-      c =>
+      (c) =>
+        c.userId !== 'demo-fixture-public' &&
         Number(c.courseId) === Number(input.courseId) &&
-        c.studentName.toLowerCase() === input.studentName.toLowerCase()
+        ((input.userId && c.userId === input.userId) ||
+          c.studentName.toLowerCase() === input.studentName.toLowerCase())
     );
     if (existing) return existing;
 
@@ -77,8 +124,9 @@ export const certificateService = {
     const cert: VerifiableCertificate = {
       verificationCode: code,
       userId: input.userId,
+      studentEmail: input.studentEmail,
       studentName: input.studentName,
-      courseId: input.courseId,
+      courseId: Number(input.courseId),
       courseTitle: input.courseTitle,
       institutionName: input.institutionName,
       issuedAt: new Date().toISOString(),
@@ -87,13 +135,14 @@ export const certificateService = {
 
     try {
       localStorage.setItem(CERTS_STORAGE_KEY, JSON.stringify([cert, ...all]));
+      window.dispatchEvent(new Event('storage'));
     } catch {
       // ignore
     }
 
     void syncRowToSupabase('certificates', {
       verification_code: cert.verificationCode,
-      user_id: cert.userId || null,
+      user_id: cert.userId && UUID_REGEX.test(cert.userId) ? cert.userId : null,
       student_name: cert.studentName,
       course_id: cert.courseId,
       course_title: cert.courseTitle,
@@ -101,6 +150,15 @@ export const certificateService = {
       issued_at: cert.issuedAt,
       score: cert.score ?? null,
     });
+
+    if (input.studentEmail) {
+      void emailNotificationService.notifyCertificateIssued(
+        input.studentEmail,
+        cert.studentName,
+        cert.courseTitle,
+        cert.verificationCode
+      );
+    }
 
     return cert;
   },
@@ -125,7 +183,7 @@ export const certificateService = {
             courseTitle: data.course_title,
             institutionName: data.institution_name,
             issuedAt: data.issued_at,
-            score: data.score ? Number(data.score) : undefined,
+            score: data.score !== null && data.score !== undefined ? Number(data.score) : undefined,
           };
         }
       } catch {
@@ -134,7 +192,9 @@ export const certificateService = {
     }
 
     return (
-      readLocalCerts().find(c => c.verificationCode.toUpperCase() === normalized) || null
+      readLocalCerts().find((c) => c.verificationCode.toUpperCase() === normalized) ||
+      DEMO_VERIFY_FIXTURES.find((c) => c.verificationCode.toUpperCase() === normalized) ||
+      null
     );
   },
 

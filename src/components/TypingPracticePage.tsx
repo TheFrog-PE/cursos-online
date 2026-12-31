@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { StudentSidebar } from './StudentSidebar';
 import { StudentHeader } from './StudentHeader';
 import { StudentFooter } from './StudentFooter';
+import { useBrand } from '../contexts/BrandContext';
 
 import { 
   TrendingUp,
@@ -11,19 +12,30 @@ import {
 
 export const TypingPracticePage: React.FC = () => {
   const navigate = useNavigate();
+  const { brand } = useBrand();
+  const isIpcBrand = brand.name.toLowerCase().includes('compliance');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   
   const [level, setLevel] = useState<'beginner' | 'intermediate' | 'elite'>('beginner');
   const [gameStatus, setGameStatus] = useState<'idle' | 'playing' | 'finished'>('idle');
   const [timeLeft, setTimeLeft] = useState(60);
   
+  const getWordBank = (lvl: 'beginner' | 'intermediate' | 'elite') => {
+    if (isIpcBrand) {
+      const beginnerWords = ['ley', 'dpo', 'odpc', 'smv', 'anpd', 'sbs', 'uif', 'data', 'etica', 'norma', 'canal', 'multa', 'riesgo', 'pago', 'caja', 'tasa'];
+      const intermediateWords = ['empresa', 'delito', 'fraude', 'sistema', 'sancion', 'oficial', 'proceso', 'control', 'lavado', 'activos', 'derecho', 'privado', 'valores', 'vigente', 'reporte'];
+      const eliteWords = ['compliance', 'auditoria', 'regulador', 'prevencion', 'integridad', 'reglamento', 'privacidad', 'juridico', 'legalidad', 'seguridad', 'evaluacion', 'acreditacion', 'informacion', 'transparencia'];
+      return lvl === 'beginner' ? beginnerWords : lvl === 'intermediate' ? intermediateWords : eliteWords;
+    }
+    const beginnerWords = ['aula', 'meta', 'dato', 'idea', 'plan', 'tema', 'guia', 'nota', 'reto', 'red', 'flujo', 'clave', 'logro', 'curso', 'grupo', 'foco'];
+    const intermediateWords = ['proyecto', 'analisis', 'objetivo', 'practica', 'criterio', 'metodo', 'informe', 'lectura', 'proceso', 'estudio', 'gestion', 'recurso', 'sistema', 'calidad'];
+    const eliteWords = ['aprendizaje', 'investigacion', 'conocimiento', 'productividad', 'comunicacion', 'planificacion', 'colaboracion', 'organizacion', 'competencia', 'desempeno', 'estrategia', 'evaluacion'];
+    return lvl === 'beginner' ? beginnerWords : lvl === 'intermediate' ? intermediateWords : eliteWords;
+  };
+
   // Helper to generate initial sequence
   const getInitialSequence = (lvl: 'beginner' | 'intermediate' | 'elite') => {
-    const beginnerWords = ['ley', 'dpo', 'odpc', 'smv', 'anpd', 'bcp', 'sepa', 'sbs', 'uif', 'data', 'etica', 'norma', 'canal', 'multa', 'riesgo', 'pago', 'caja', 'tasa'];
-    const intermediateWords = ['empresa', 'delito', 'fraude', 'sistema', 'sancion', 'oficial', 'proceso', 'control', 'lavado', 'activos', 'derecho', 'privado', 'valores', 'vigente', 'reporte'];
-    const eliteWords = ['compliance', 'auditoria', 'regulador', 'prevencion', 'integridad', 'reglamento', 'privacidad', 'juridico', 'legalidad', 'seguridad', 'evaluacion', 'acreditacion', 'informacion', 'transparencia'];
-
-    const wordBank = lvl === 'beginner' ? beginnerWords : lvl === 'intermediate' ? intermediateWords : eliteWords;
+    const wordBank = getWordBank(lvl);
     return Array.from({ length: 20 }, () => {
       return wordBank[Math.floor(Math.random() * wordBank.length)];
     });
@@ -40,11 +52,7 @@ export const TypingPracticePage: React.FC = () => {
 
   // Generate sequence based on level
   const generateSequence = (lvl: 'beginner' | 'intermediate' | 'elite') => {
-    const beginnerWords = ['ley', 'dpo', 'odpc', 'smv', 'anpd', 'bcp', 'sepa', 'sbs', 'uif', 'data', 'etica', 'norma', 'canal', 'multa', 'riesgo', 'pago', 'caja', 'tasa'];
-    const intermediateWords = ['empresa', 'delito', 'fraude', 'sistema', 'sancion', 'oficial', 'proceso', 'control', 'lavado', 'activos', 'derecho', 'privado', 'valores', 'vigente', 'reporte'];
-    const eliteWords = ['compliance', 'auditoria', 'regulador', 'prevencion', 'integridad', 'reglamento', 'privacidad', 'juridico', 'legalidad', 'seguridad', 'evaluacion', 'acreditacion', 'informacion', 'transparencia'];
-
-    const wordBank = lvl === 'beginner' ? beginnerWords : lvl === 'intermediate' ? intermediateWords : eliteWords;
+    const wordBank = getWordBank(lvl);
     const newSeq = Array.from({ length: 20 }, () => {
       return wordBank[Math.floor(Math.random() * wordBank.length)];
     });
@@ -305,8 +313,9 @@ export const TypingPracticePage: React.FC = () => {
                   const isCurrent = idx === 0;
                   return (
                     <div key={currentBlockIndex + idx} style={{ 
-                      color: isCurrent ? '#fff' : 'transparent',
-                      WebkitTextStroke: isCurrent ? 'none' : '2px var(--overlay-heavy)',
+                      color: isCurrent ? 'var(--text-main)' : 'transparent',
+                      WebkitTextStroke: isCurrent ? 'none' : '1.5px var(--text-dim)',
+                      opacity: isCurrent ? 1 : 0.45,
                       position: 'relative',
                       display: 'inline-block'
                     }}>
@@ -387,7 +396,7 @@ export const TypingPracticePage: React.FC = () => {
               <div className="glass-panel" style={{ padding: 'clamp(20px, 5vw, 32px)', borderRadius: '20px' }}>
                 <h4 style={{ fontSize: '16px', fontWeight: 600, margin: '0 0 16px 0' }}>Relevancia Estratégica</h4>
                 <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '24px' }}>
-                  La velocidad de mecanografía es vital para procesar y documentar actas de compliance y auditorías de forma fluida y sin errores.
+                  La velocidad y precisión de escritura digital son fundamentales para redactar informes, proyectos y documentación profesional de forma fluida y sin errores.
                 </p>
                 <div style={{ backgroundColor: 'var(--bg-card)', padding: '16px', borderRadius: '12px', border: '1px solid var(--overlay-light)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', fontWeight: 700, color: 'var(--text-dim)', marginBottom: '8px', letterSpacing: '0.1em' }}>
@@ -445,8 +454,8 @@ export const TypingPracticePage: React.FC = () => {
 
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '28px' }}>
               {passed 
-                ? 'Tu velocidad cumple con los estándares de mecanografía. Estás listo para redactar informes de compliance y documentos legales de manera ágil.'
-                : 'Tu velocidad actual no cumple con los estándares de mecanografía. Sigue practicando para mejorar tu agilidad y precisión en la redacción jurídica.'}
+                ? 'Tu velocidad cumple con los estándares del entrenamiento. Estás listo para redactar informes y documentos profesionales de manera ágil.'
+                : 'Tu velocidad actual aún está por debajo de la meta del nivel elegido. Sigue practicando para mejorar tu agilidad y precisión en la redacción.'}
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

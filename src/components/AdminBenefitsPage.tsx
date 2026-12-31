@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Tag,
   Plus,
@@ -11,6 +11,7 @@ import {
   Calendar,
   Power,
   X,
+  CheckCircle2,
 } from 'lucide-react';
 import { communityService } from '../services/communityService';
 import {
@@ -30,7 +31,7 @@ const emptyForm = {
   description: '',
   terms: '',
   validUntil: '2026-12-31',
-  redeemUrl: 'https://lexedu.pe',
+  redeemUrl: '',
   status: 'Activo' as 'Activo' | 'Pausado',
   featured: false,
 };
@@ -45,6 +46,12 @@ export const AdminBenefitsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    void communityService.syncFromSupabase().then(() => {
+      setBenefits(communityService.getBenefits());
+    });
+  }, []);
 
   const filtered = benefits.filter(b => {
     const matchCat = filterCat === 'Todos' || b.category === filterCat;
@@ -73,7 +80,7 @@ export const AdminBenefitsPage: React.FC = () => {
       description: form.description.trim() || 'Beneficio exclusivo para miembros activos del club.',
       terms: form.terms.trim() || 'Aplica presentando el código vigente.',
       validUntil: form.validUntil || '2026-12-31',
-      redeemUrl: form.redeemUrl.trim() || 'https://lexedu.pe',
+      redeemUrl: form.redeemUrl.trim(),
       status: form.status,
       featured: form.featured,
       createdAt: new Date().toISOString(),
@@ -205,8 +212,8 @@ export const AdminBenefitsPage: React.FC = () => {
       </div>
 
       {feedback && !showFormModal && (
-        <div style={{ padding: '10px 14px', borderRadius: '10px', backgroundColor: 'rgba(34,197,94,0.12)', border: '1px solid rgba(74,222,128,0.4)', color: '#4ade80', fontSize: '12px', fontWeight: 600, marginBottom: '16px' }}>
-          ✓ {feedback}
+        <div style={{ padding: '10px 14px', borderRadius: '10px', backgroundColor: 'rgba(34,197,94,0.12)', border: '1px solid rgba(74,222,128,0.4)', color: '#4ade80', fontSize: '12px', fontWeight: 600, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <CheckCircle2 size={14} /> {feedback}
         </div>
       )}
 
@@ -482,13 +489,13 @@ export const AdminBenefitsPage: React.FC = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={labelStyle}>Título del Beneficio</label>
-                <input type="text" placeholder="Ej. 25% OFF en Diplomados LEXEDU" value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} style={inputStyle} />
+                <input type="text" placeholder="Ej. 25% OFF en Programas de Especialización" value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} style={inputStyle} />
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={labelStyle}>Marca / Convenio</label>
-                  <input type="text" placeholder="Ej. Campus LEXEDU" value={form.partner} onChange={e => setForm(p => ({ ...p, partner: e.target.value }))} style={inputStyle} />
+                  <input type="text" placeholder="Ej. Alianza Institucional" value={form.partner} onChange={e => setForm(p => ({ ...p, partner: e.target.value }))} style={inputStyle} />
                 </div>
                 <div>
                   <label style={labelStyle}>Etiqueta Descuento</label>
@@ -499,12 +506,12 @@ export const AdminBenefitsPage: React.FC = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={labelStyle}>Código de Cupón</label>
-                  <input type="text" placeholder="Ej. IPCLEX25" value={form.couponCode} onChange={e => setForm(p => ({ ...p, couponCode: e.target.value.toUpperCase() }))} style={{ ...inputStyle, fontFamily: 'monospace', fontWeight: 700 }} />
+                  <input type="text" placeholder="Ej. BENEFICIO25" value={form.couponCode} onChange={e => setForm(p => ({ ...p, couponCode: e.target.value.toUpperCase() }))} style={{ ...inputStyle, fontFamily: 'monospace', fontWeight: 700 }} />
                 </div>
                 <div>
                   <label style={labelStyle}>Categoría</label>
                   <select value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value as BenefitCategory }))} style={inputStyle}>
-                    {BENEFIT_CATEGORIES.map(c => <option key={c} value={c} style={{ backgroundColor: '#111827' }}>{c}</option>)}
+                    {BENEFIT_CATEGORIES.map(c => <option key={c} value={c} style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-main)' }}>{c}</option>)}
                   </select>
                 </div>
               </div>
@@ -517,15 +524,15 @@ export const AdminBenefitsPage: React.FC = () => {
                 <div>
                   <label style={labelStyle}>Estado</label>
                   <select value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value as 'Activo' | 'Pausado' }))} style={inputStyle}>
-                    <option value="Activo" style={{ backgroundColor: '#111827' }}>Activo</option>
-                    <option value="Pausado" style={{ backgroundColor: '#111827' }}>Pausado</option>
+                    <option value="Activo" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-main)' }}>Activo</option>
+                    <option value="Pausado" style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-main)' }}>Pausado</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label style={labelStyle}>Enlace de Canje (URL)</label>
-                <input type="url" placeholder="https://lexedu.pe" value={form.redeemUrl} onChange={e => setForm(p => ({ ...p, redeemUrl: e.target.value }))} style={inputStyle} />
+                <label style={labelStyle}>Enlace de Canje (URL Opcional)</label>
+                <input type="url" placeholder="https://convenio-aliado.com" value={form.redeemUrl} onChange={e => setForm(p => ({ ...p, redeemUrl: e.target.value }))} style={inputStyle} />
               </div>
 
               <div>

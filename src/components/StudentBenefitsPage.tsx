@@ -28,6 +28,7 @@ export const StudentBenefitsPage: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
+    void communityService.syncFromSupabase();
     const sync = () => {
       setBenefits(communityService.getBenefits());
     };

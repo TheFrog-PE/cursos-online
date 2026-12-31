@@ -2,7 +2,7 @@
  * quizService.ts
  * Multi-Edu graded multiple-choice assessments per course (Supabase + local fallback).
  */
-import { syncRowToSupabase } from './supabaseSyncService';
+import { fetchRowsFromSupabase, syncRowToSupabase, isSupabaseConfigured } from './supabaseSyncService';
 
 export interface QuizQuestion {
   id: string;
@@ -23,6 +23,7 @@ export interface QuizAttempt {
 
 const ATTEMPTS_STORAGE_KEY = 'ipc_quiz_attempts';
 export const PASSING_SCORE = 70;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const QUIZZES_BY_COURSE: Record<number, QuizQuestion[]> = {
   1: [
@@ -45,7 +46,7 @@ const QUIZZES_BY_COURSE: Record<number, QuizQuestion[]> = {
     },
     {
       id: 'q1-3',
-      prompt: '¿Cuál es el rol principal del Oficial de Datos Personales (OCPD/DPO)?',
+      prompt: '¿Cuál es el rol principal del Oficial de Datos Personales (DPO)?',
       options: [
         'Vender bases de datos comerciales',
         'Supervisar el cumplimiento normativo y gestionar riesgos de privacidad',
@@ -58,7 +59,7 @@ const QUIZZES_BY_COURSE: Record<number, QuizQuestion[]> = {
   2: [
     {
       id: 'q2-1',
-      prompt: '¿Qué norma ISO establece los requisitos para un Sistema de Gestión de Compliance?',
+      prompt: '¿Qué norma ISO establece los requisitos para un Sistema de Gestión de Cumplimiento?',
       options: ['ISO 9001', 'ISO 37301', 'ISO 14001', 'ISO 45001'],
       correctIndex: 1,
     },
@@ -78,7 +79,7 @@ const QUIZZES_BY_COURSE: Record<number, QuizQuestion[]> = {
       prompt: '¿Qué principio garantiza la confidencialidad y no represalia al denunciante?',
       options: [
         'Principio de publicidad obligatoria',
-        'Protección del denunciante (whistleblowing seguro)',
+        'Protección del denunciante (canal ético confidencial)',
         'Silencio administrativo',
         'Rotación mensual de cargos',
       ],
@@ -117,6 +118,30 @@ function readAttempts(): QuizAttempt[] {
 }
 
 export const quizService = {
+  async syncFromSupabase(userId?: string): Promise<void> {
+    if (!isSupabaseConfigured() || !userId || !UUID_REGEX.test(userId)) return;
+    const rows = await fetchRowsFromSupabase<Record<string, any>>('quiz_attempts', {
+      column: 'submitted_at',
+      ascending: false,
+    });
+    if (rows) {
+      const mapped: QuizAttempt[] = rows.map((r) => ({
+        id: String(r.id),
+        courseId: Number(r.course_id),
+        userId: String(r.user_id),
+        score: Number(r.score || 0),
+        passed: Boolean(r.passed),
+        answers: (r.answers as Record<string, number>) || {},
+        submittedAt: String(r.submitted_at || new Date().toISOString()),
+      }));
+      try {
+        localStorage.setItem(ATTEMPTS_STORAGE_KEY, JSON.stringify(mapped));
+      } catch {
+        // ignore
+      }
+    }
+  },
+
   getQuestions(courseId: number): QuizQuestion[] {
     return QUIZZES_BY_COURSE[Number(courseId)] || DEFAULT_QUIZ;
   },
@@ -124,7 +149,7 @@ export const quizService = {
   getLatestAttempt(courseId: number, userId?: string): QuizAttempt | null {
     if (!userId) return null;
     const all = readAttempts()
-      .filter(a => Number(a.courseId) === Number(courseId) && a.userId === userId)
+      .filter((a) => Number(a.courseId) === Number(courseId) && a.userId === userId)
       .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
     return all[0] || null;
   },
@@ -132,7 +157,7 @@ export const quizService = {
   submitAttempt(courseId: number, userId: string, answers: Record<string, number>): QuizAttempt {
     const questions = this.getQuestions(courseId);
     let correct = 0;
-    questions.forEach(q => {
+    questions.forEach((q) => {
       if (answers[q.id] === q.correctIndex) correct += 1;
     });
     const score = questions.length > 0 ? Math.round((correct / questions.length) * 100) : 100;
@@ -153,15 +178,17 @@ export const quizService = {
       // ignore
     }
 
-    void syncRowToSupabase('quiz_attempts', {
-      id: attempt.id,
-      course_id: attempt.courseId,
-      user_id: attempt.userId,
-      score: attempt.score,
-      passed: attempt.passed,
-      answers: attempt.answers,
-      submitted_at: attempt.submittedAt,
-    });
+    if (UUID_REGEX.test(userId)) {
+      void syncRowToSupabase('quiz_attempts', {
+        id: attempt.id,
+        course_id: attempt.courseId,
+        user_id: attempt.userId,
+        score: attempt.score,
+        passed: attempt.passed,
+        answers: attempt.answers,
+        submitted_at: attempt.submittedAt,
+      });
+    }
 
     return attempt;
   },

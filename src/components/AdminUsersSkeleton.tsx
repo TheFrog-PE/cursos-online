@@ -13,7 +13,7 @@ export const AdminUsersSkeleton: React.FC<AdminUsersSkeletonProps> = ({ viewType
           100% { background-position: 200% 0; }
         }
         .users-sk-shimmer {
-          background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 75%);
+          background: linear-gradient(90deg, var(--overlay-light) 25%, var(--overlay-medium) 50%, var(--overlay-light) 75%);
           background-size: 200% 100%;
           animation: usersShimmer 1.6s infinite ease-in-out;
           border-radius: 6px;
@@ -101,7 +101,7 @@ export const AdminUsersSkeleton: React.FC<AdminUsersSkeletonProps> = ({ viewType
             <div
               key={card}
               style={{
-                background: 'rgba(255, 255, 255, 0.02)',
+                background: 'var(--overlay-light)',
                 border: '1px solid var(--border-color)',
                 borderRadius: 14,
                 padding: '20px',

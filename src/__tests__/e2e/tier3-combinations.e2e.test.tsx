@@ -11,7 +11,6 @@ import {
   getIdentityControls,
   getRootCssVar,
   getRootCssVarUpper,
-  hasColorInSubtree,
   loginViaUI,
   logoutViaUI,
   openAdminSettings,
@@ -40,13 +39,12 @@ function setupConfiguredAdmin(primaryColor = '#004EBB', name = 'Instituto Peruan
 }
 
 describe('Tier 3 — Cross-Feature Pairwise Combinations (12 Tests)', () => {
-  it('T3-01 (F1+F3): palette click updates live preview immediately without mutating saved state', async () => {
+  it('T3-01 (F1+F3): palette click updates full-window live preview immediately without mutating saved state', async () => {
     setupConfiguredAdmin('#004EBB');
     await waitForAuthSettled();
     const section = await openAdminSettings();
-    const { paletteButtons, previewContainer } = getIdentityControls(section);
+    const { paletteButtons } = getIdentityControls(section);
 
-    expect(previewContainer).not.toBeNull();
     const nonBlue = paletteButtons.find((b) => {
       const h = extractButtonHex(b);
       return h !== null && h !== '#004EBB';
@@ -55,23 +53,21 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (12 Tests)', () => {
 
     fireEvent.click(nonBlue);
 
-    expect(hasColorInSubtree(previewContainer!, draftHex)).toBe(true);
-    expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
+    expect(getRootCssVarUpper('--primary')).toBe(draftHex);
     expect(readStoredString('ipc_brand_primary_color')?.toUpperCase()).toBe('#004EBB');
   });
 
-  it('T3-02 (F2+F3+F4): visual picker / hex input -> live preview -> GUARDAR CAMBIOS -> global CSS & reload', async () => {
+  it('T3-02 (F2+F3+F4): visual picker / hex input -> full-window live preview -> GUARDAR CAMBIOS -> global CSS & reload', async () => {
     const app = setupConfiguredAdmin('#004EBB');
     await waitForAuthSettled();
     const section = await openAdminSettings();
-    const { colorPicker, hexInput, previewContainer, saveButton } = getIdentityControls(section);
+    const { colorPicker, hexInput, saveButton } = getIdentityControls(section);
 
     expect(hexInput).not.toBeNull();
-    expect(previewContainer).not.toBeNull();
 
     fireEvent.change(colorPicker, { target: { value: '#10b981' } });
     expect(hexInput!.value.toUpperCase()).toBe('#10B981');
-    expect(hasColorInSubtree(previewContainer!, '#10B981')).toBe(true);
+    expect(getRootCssVarUpper('--primary')).toBe('#10B981');
     expect(readStoredString('ipc_brand_primary_color')?.toUpperCase()).toBe('#004EBB');
 
     fireEvent.click(saveButton);
@@ -92,10 +88,9 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (12 Tests)', () => {
     setupConfiguredAdmin('#059669', 'Verde Corp');
     await waitForAuthSettled();
     const section = await openAdminSettings();
-    const { hexInput, previewContainer, saveButton } = getIdentityControls(section);
+    const { hexInput, saveButton } = getIdentityControls(section);
 
     expect(hexInput).not.toBeNull();
-    expect(previewContainer).not.toBeNull();
 
     fireEvent.change(hexInput!, { target: { value: '#ZZZZZZ' } });
     fireEvent.click(saveButton);
@@ -105,10 +100,9 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (12 Tests)', () => {
     });
     expect(getRootCssVarUpper('--primary')).toBe('#059669');
     expect(readStoredString('ipc_brand_primary_color')?.toUpperCase()).toBe('#059669');
-    expect(hasColorInSubtree(previewContainer!, '#059669')).toBe(true);
   });
 
-  it('T3-04 (F5+F6): blank neutral login transitions cleanly on @ipc.edu.pe login to /bienvenida', async () => {
+  it('T3-04 (F5+F6): blank neutral login transitions cleanly on enabled-domain ADMIN login to /bienvenida', async () => {
     const app = renderApp({ initialPath: '/login' });
     await screen.findByRole('button', { name: /iniciar sesión/i });
 
@@ -116,7 +110,7 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (12 Tests)', () => {
     expect(document.body.textContent).toMatch(/plataforma|comunidad|herramienta|aprendizaje/i);
     expect(document.body.textContent).not.toMatch(/Diana Aponte|Jackeline Acuña/i);
 
-    await loginViaUI('usuario@ipc.edu.pe', '123456');
+    await loginViaUI('admin@ipdcompliance.com', '123456');
     await waitFor(() => {
       expect(app.router.state.location.pathname).toBe('/bienvenida');
     });
@@ -125,11 +119,11 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (12 Tests)', () => {
     ).toBeInTheDocument();
   });
 
-  it('T3-05 (F6+F7): enabled-domain role gating directs ADMIN, EDITOR, and STUDENT to /bienvenida when unconfigured', async () => {
-    const accounts: Array<{ email: string; pass: string }> = [
-      { email: 'admin@ipdcompliance.com', pass: '123456' },
-      { email: 'editor@ipdcompliance.com', pass: '123456' },
-      { email: 'student@demo.ipdcompliance', pass: 'demo123' },
+  it('T3-05 (F6+F7): enabled-domain role gating directs ADMIN to /bienvenida while protecting /bienvenida from EDITOR and STUDENT', async () => {
+    const accounts: Array<{ email: string; pass: string; expectedPath: string }> = [
+      { email: 'admin@ipdcompliance.com', pass: '123456', expectedPath: '/bienvenida' },
+      { email: 'editor@ipdcompliance.com', pass: '123456', expectedPath: '/admin' },
+      { email: 'student@demo.ipdcompliance', pass: 'demo123', expectedPath: '/dashboard' },
     ];
 
     for (const acc of accounts) {
@@ -137,13 +131,13 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (12 Tests)', () => {
       const app = renderApp({ initialPath: '/login' });
       await loginViaUI(acc.email, acc.pass);
       await waitFor(() => {
-        expect(app.router.state.location.pathname).toBe('/bienvenida');
+        expect(app.router.state.location.pathname).toBe(acc.expectedPath);
       });
       app.unmount();
     }
   });
 
-  it('T3-06 (F7+F8): selecting "Empresas e Instituciones Privadas" sets IPC preset and lands on role home', async () => {
+  it('T3-06 (F7+F8): selecting "Empresas e Instituciones Privadas" as ADMIN sets IPC preset and propagates to STUDENT /dashboard', async () => {
     // ADMIN -> /admin
     seedBrandStorage({ name: 'The Frog', primaryColor: '#52525b', isConfigured: false, category: null });
     seedSession({ id: 'ipc-admin', name: 'Admin', email: 'admin@ipc.edu.pe', role: 'ADMIN' });
@@ -153,17 +147,12 @@ describe('Tier 3 — Cross-Feature Pairwise Combinations (12 Tests)', () => {
     await waitFor(() => expect(appAdmin.router.state.location.pathname).toBe('/admin'));
     expect(readStoredString('ipc_brand_name')).toBe('Instituto Peruano de Compliance');
     expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
-    appAdmin.unmount();
 
-    resetDomAndStorage();
-
-    // STUDENT -> /dashboard
-    seedBrandStorage({ name: 'The Frog', primaryColor: '#52525b', isConfigured: false, category: null });
+    // STUDENT -> /dashboard inherits configured IPC brand
     seedSession({ id: 'ipc-student', name: 'Student', email: 'student@ipc.edu.pe', role: 'STUDENT' });
-    const appStudent = renderApp({ initialPath: '/bienvenida' });
+    const studentApp = appAdmin.reload('/dashboard');
     await waitForAuthSettled();
-    await selectWelcomeOption(/Empresas e Instituciones Privadas/i);
-    await waitFor(() => expect(appStudent.router.state.location.pathname).toBe('/dashboard'));
+    await waitFor(() => expect(studentApp.router.state.location.pathname).toBe('/dashboard'));
     expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
   });
 

@@ -4,7 +4,12 @@ import { StudentSidebar } from './StudentSidebar';
 import { StudentHeader } from './StudentHeader';
 import { StudentFooter } from './StudentFooter';
 import { useAuth } from '../contexts/AuthContext';
+import { useBrand } from '../contexts/BrandContext';
 import { paymentService, progressService } from '../services/api';
+import { certificateService } from '../services/certificateService';
+import { moduleConfigService } from '../services/moduleConfigService';
+import { getYouTubeEmbedUrl } from '../utils/media';
+import { openSafeExternalUrl } from '../utils/security';
 import { renderFormattedDescription } from '../utils/markdownRenderer';
 
 import {
@@ -20,7 +25,10 @@ import { CourseEngagementPanel } from './CourseEngagementPanel';
 
 export const ODPCPage: React.FC = () => {
   const { user } = useAuth();
+  const { brand } = useBrand();
   const navigate = useNavigate();
+  const [activeModules, setActiveModules] = useState(() => moduleConfigService.getModules());
+  const [showResourcesDrawer, setShowResourcesDrawer] = useState(false);
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [openModule, setOpenModule] = useState<number | null>(0);
   const [isPurchased, setIsPurchased] = useState(false);
@@ -131,12 +139,17 @@ export const ODPCPage: React.FC = () => {
 
       const checkAccess = async () => {
         try {
+          setActiveModules(moduleConfigService.getModules());
+          const targetIdStr = String(effectiveCourseId);
+          const targetTitle = (courseData?.title || 'Certificación Oficial en OCPD: Protección de Datos Personales').toLowerCase().trim();
           // Verificar pagos aprobados en la base de datos para este curso
           const res = await paymentService.getUserPayments();
           
           const hasApprovedPayment = res.payments?.some(
             (p: any) => p.status === 'APROBADO' && 
-                       ((p.courseTitle || '').toLowerCase() === 'oficial de datos personales' ||
+                       ((p.courseId && String(p.courseId) === targetIdStr) ||
+                        (p.courseTitle || '').toLowerCase().trim() === targetTitle ||
+                        (p.courseTitle || '').toLowerCase() === 'oficial de datos personales' ||
                         (p.courseTitle || '').toLowerCase() === 'certificación oficial en ocpd: protección de datos personales')
           );
           if (hasApprovedPayment) {
@@ -632,21 +645,23 @@ export const ODPCPage: React.FC = () => {
               </div>
 
               {/* Comentarios, Preguntas y Valoraciones Interactivas */}
-              <div style={{ marginBottom: '64px' }}>
-                <CourseEngagementPanel
-                  courseId={effectiveCourseId}
-                  defaultTab="reviews"
-                  onStatsChange={setRatingStats}
-                />
-              </div>
+              {activeModules.engagement && (
+                <div style={{ marginBottom: '64px' }}>
+                  <CourseEngagementPanel
+                    courseId={effectiveCourseId}
+                    defaultTab="reviews"
+                    onStatsChange={setRatingStats}
+                  />
+                </div>
+              )}
 
               {/* CTA Banner */}
-              <div style={{ padding: '64px 48px', borderRadius: '24px', textAlign: 'center', border: '1px solid var(--overlay-light)', backgroundColor: 'var(--overlay-light)', margin: '0 auto', maxWidth: '800px' }}>
+              <div style={{ padding: 'clamp(32px, 5vw, 64px) clamp(20px, 4vw, 48px)', borderRadius: '24px', textAlign: 'center', border: '1px solid var(--overlay-light)', backgroundColor: 'var(--overlay-light)', margin: '0 auto', maxWidth: '800px' }}>
                 <h2 style={{ fontSize: '24px', fontWeight: 800, marginBottom: '16px', fontFamily: 'var(--font-title)', textTransform: 'uppercase' }}>
-                  ¿LISTO PARA CONVERTIRTE EN <br/><span style={{ color: 'var(--primary)' }}>OFICIAL DE DATOS PERSONALES?</span>
+                  ¿LISTO PARA INICIAR <br/><span style={{ color: 'var(--primary)' }}>{courseData?.title || 'TU CERTIFICACIÓN'}?</span>
                 </h2>
                 <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '32px', maxWidth: '600px', margin: '0 auto 32px auto', lineHeight: '1.6' }}>
-                  Únete a más de 800 profesionales certificados que ya protegen los datos personales en sus organizaciones.
+                  Accede a todas las lecciones en video, evaluaciones interactivas y certificado verificable con código QR.
                 </p>
                  {isPending ? (
                    <div style={{ maxWidth: '360px', margin: '0 auto' }}>
@@ -655,7 +670,18 @@ export const ODPCPage: React.FC = () => {
                  ) : (
                    <div className="course-cta-buttons">
                      <button onClick={() => setShowPaymentModal(true)} className="btn-primary" style={{ padding: '14px 32px', fontSize: '13px', borderRadius: '9999px', fontWeight: 700 }}>EMPEZAR AHORA</button>
-                     <button style={{ padding: '14px 32px', fontSize: '13px', borderRadius: '9999px', backgroundColor: 'transparent', border: '1px solid var(--overlay-medium)', color: 'var(--text-main)', cursor: 'pointer', fontWeight: 700 }}>
+                     <button
+                       type="button"
+                       onClick={() => {
+                         if (brand.supportWhatsapp) {
+                           const digits = brand.supportWhatsapp.replace(/\D/g, '');
+                           openSafeExternalUrl(`https://wa.me/${digits}`);
+                         } else {
+                           navigate('/soporte');
+                         }
+                       }}
+                       style={{ padding: '14px 32px', fontSize: '13px', borderRadius: '9999px', backgroundColor: 'transparent', border: '1px solid var(--overlay-medium)', color: 'var(--text-main)', cursor: 'pointer', fontWeight: 700 }}
+                     >
                        Hablar con un Asesor
                      </button>
                    </div>
@@ -679,31 +705,59 @@ export const ODPCPage: React.FC = () => {
               </div>
 
               <div className="player-main-grid">
-                {/* Video Player & Info */}
+                {/* Video Player & Info — Real YouTube Unlisted per lesson */}
                 <div>
-                  <div style={{ width: '100%', aspectRatio: '16/9', backgroundColor: '#0a0a0a', borderRadius: '16px', border: '1px solid var(--overlay-light)', marginBottom: '24px', position: 'relative', overflow: 'hidden' }}>
-                    <div className="img-placeholder" style={{ width: '100%', height: '100%', opacity: 0.6 }}></div>
-                    <button style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'var(--primary)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-foreground, #ffffff)', cursor: 'pointer', boxShadow: '0 8px 24px rgba(var(--primary-rgb), 0.4)' }}>
-                      <Play size={24} fill="currentColor" />
-                    </button>
-                    {/* Fake progress bar */}
-                    <div style={{ position: 'absolute', bottom: '16px', left: '24px', right: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <div style={{ fontSize: '12px', fontWeight: 600 }}>06:20 / {currentLesson?.duration || '15:20'}</div>
-                      <div style={{ flexGrow: 1, height: '4px', backgroundColor: 'var(--overlay-heavy)', borderRadius: '2px' }}>
-                        <div style={{ width: '40%', height: '100%', backgroundColor: 'var(--primary)', borderRadius: '2px' }} />
+                  {(() => {
+                    const currentMod = activeMods[currentModuleIdx] as any;
+                    const lessonRawUrl = (currentLesson as any)?.videoUrl || (currentMod?.mediaType !== 'image' ? currentMod?.videoUrl : '');
+                    const lessonYt = getYouTubeEmbedUrl(lessonRawUrl, { autoplay: false, mute: false });
+                    const modImg = !lessonYt && currentMod?.mediaType === 'image' && currentMod?.imageUrl ? currentMod.imageUrl : null;
+
+                    return (
+                      <div style={{ width: '100%', aspectRatio: '16/9', backgroundColor: '#0a0a0a', borderRadius: '16px', border: '1px solid var(--overlay-light)', marginBottom: '24px', position: 'relative', overflow: 'hidden' }}>
+                        {lessonYt ? (
+                          <iframe
+                            key={`${currentModuleIdx}_${currentLessonIdx}_${lessonYt}`}
+                            src={lessonYt}
+                            title={currentLesson?.title || currentMod?.title || 'Video de lección'}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            style={{ width: '100%', height: '100%', border: 'none' }}
+                          />
+                        ) : modImg ? (
+                          <img
+                            src={modImg}
+                            alt={currentLesson?.title || currentMod?.title || 'Presentación'}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
+                        ) : (
+                          <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px', padding: '24px', textAlign: 'center', background: courseData?.thumbnail ? `linear-gradient(rgba(10,13,20,0.78), rgba(10,13,20,0.88)), url("${courseData.thumbnail}") center/cover` : '#0f172a', color: '#f8fafc' }}>
+                            <MonitorPlay size={40} color="var(--primary)" />
+                            <div style={{ fontSize: '14px', fontWeight: 700 }}>
+                              {currentLesson?.title || 'Contenido multimedia de la lección'}
+                            </div>
+                            <div style={{ fontSize: '12px', color: '#cbd5e1', maxWidth: '380px' }}>
+                              El instructor aún no ha vinculado un enlace de YouTube No Listado para esta lección específica.
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   <h3 style={{ fontSize: '24px', fontWeight: 800, marginBottom: '16px' }}>
                     {currentModuleIdx + 1}.{currentLessonIdx + 1} {currentLesson?.title || "Lección"}
                   </h3>
                   <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: '1.6', marginBottom: '32px' }}>
-                    {currentLesson?.description || "En esta lección estudiaremos a profundidad los temas planteados en el temario de protección de datos personales y cumplimiento regulatorio."}
+                    {currentLesson?.description || "En esta lección estudiaremos a profundidad los temas planteados en el temario del programa."}
                   </p>
 
                   <div className="player-actions-row">
-                    <button style={{ padding: '14px 24px', borderRadius: '8px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--overlay-medium)', color: 'var(--text-main)', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowResourcesDrawer(prev => !prev)}
+                      style={{ padding: '14px 24px', borderRadius: '8px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--overlay-medium)', color: 'var(--text-main)', fontSize: '13px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+                    >
                       <Download size={16} /> Material de Apoyo
                     </button>
                     <button 
@@ -743,14 +797,64 @@ export const ODPCPage: React.FC = () => {
                     </button>
                   </div>
 
+                  {showResourcesDrawer && (
+                    <div className="glass-panel" style={{ marginTop: '16px', marginBottom: '24px', padding: '18px 20px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--primary)', marginBottom: '10px' }}>
+                        Recursos y Materiales del Programa
+                      </div>
+                      {(() => {
+                        let resList: Array<{ name: string; size?: string; url?: string }> = [];
+                        try {
+                          resList = courseData?.resourcesJson ? JSON.parse(courseData.resourcesJson) : [];
+                        } catch {
+                          resList = [];
+                        }
+                        if (!Array.isArray(resList) || resList.length === 0) {
+                          return (
+                            <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                              No hay archivos complementarios adjuntos para este programa todavía.
+                            </div>
+                          );
+                        }
+                        return (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            {resList.map((r, rIdx) => (
+                              <div key={rIdx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--overlay-light)' }}>
+                                <div>
+                                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>{r.name}</div>
+                                  {r.size && <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{r.size}</div>}
+                                </div>
+                                {r.url ? (
+                                  <a
+                                    href={r.url}
+                                    download={r.url.startsWith('data:') ? r.name : undefined}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ fontSize: '12px', fontWeight: 700, color: 'var(--primary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                                  >
+                                    <Download size={13} /> Abrir
+                                  </a>
+                                ) : (
+                                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Referencia en clase</span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
+
                   {/* Preguntas de la lección y Reseñas del curso */}
-                  <CourseEngagementPanel
-                    courseId={effectiveCourseId}
-                    lessonKey={`${currentModuleIdx}_${currentLessonIdx}`}
-                    lessonLabel={`${currentModuleIdx + 1}.${currentLessonIdx + 1} ${currentLesson?.title || 'Lección'}`}
-                    defaultTab="comments"
-                    onStatsChange={setRatingStats}
-                  />
+                  {activeModules.engagement && (
+                    <CourseEngagementPanel
+                      courseId={effectiveCourseId}
+                      lessonKey={`${currentModuleIdx}_${currentLessonIdx}`}
+                      lessonLabel={`${currentModuleIdx + 1}.${currentLessonIdx + 1} ${currentLesson?.title || 'Lección'}`}
+                      defaultTab="comments"
+                      onStatsChange={setRatingStats}
+                    />
+                  )}
 
                   {/* CERTIFICATE DOWNLOAD SECTION */}
                   <div style={{
@@ -787,15 +891,22 @@ export const ODPCPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '16px', marginTop: '8px' }}>
+                    <div style={{ display: 'flex', gap: '16px', marginTop: '8px', flexWrap: 'wrap' }}>
                       <button
+                        type="button"
                         disabled={progressPercent < 100}
                         onClick={() => {
-                          const link = document.createElement('a');
-                          link.href = 'https://images.unsplash.com/photo-1543269865-cbf427effbad?q=80&w=1200&auto=format&fit=crop';
-                          link.download = `Certificado_OCPD_${user?.name?.replace(/\s+/g, '_') || 'Estudiante'}.jpg`;
-                          link.target = '_blank';
-                          link.click();
+                          if (!user) return;
+                          const cert = certificateService.issueCertificate({
+                            userId: user.id,
+                            studentEmail: user.email,
+                            studentName: user.name,
+                            courseId: effectiveCourseId,
+                            courseTitle: courseData?.title || 'Certificación en Protección de Datos Personales',
+                            institutionName: brand.name,
+                            score: 100,
+                          });
+                          window.open(`/verificar/${encodeURIComponent(cert.verificationCode)}`, '_blank', 'noopener,noreferrer');
                         }}
                         className="btn-primary"
                         style={{
@@ -803,17 +914,16 @@ export const ODPCPage: React.FC = () => {
                           borderRadius: '8px',
                           fontSize: '13px',
                           fontWeight: 700,
-                          backgroundColor: progressPercent === 100 ? '#4caf50' : 'var(--overlay-medium)',
-                          color: progressPercent === 100 ? '#ffffff' : 'var(--text-dim)',
+                          backgroundColor: progressPercent === 100 ? '#22c55e' : 'var(--overlay-medium)',
+                          color: progressPercent === 100 ? '#052e16' : 'var(--text-dim)',
                           border: 'none',
                           cursor: progressPercent === 100 ? 'pointer' : 'not-allowed',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '8px',
-                          boxShadow: progressPercent === 100 ? '0 4px 16px rgba(76, 175, 80, 0.2)' : 'none'
                         }}
                       >
-                        <Download size={16} /> Descargar Certificado (PDF/JPG)
+                        <Award size={16} /> Emitir y Verificar Certificado QR
                       </button>
                     </div>
                   </div>
@@ -1054,7 +1164,9 @@ export const ODPCPage: React.FC = () => {
           isModal={true}
           onClose={() => setShowPaymentModal(false)}
           onSuccess={handlePurchaseSuccess}
-          courseTitle="Certificación Oficial en OCPD: Protección de Datos Personales"
+          courseId={String(effectiveCourseId)}
+          courseTitle={courseData?.title || 'Certificación en Protección de Datos Personales'}
+          coursePrice={courseData?.price}
         />
       )}
     </div>

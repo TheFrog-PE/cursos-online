@@ -8,11 +8,13 @@ import {
   Calendar, Video, Radio, Link2, Eye, Save
 } from 'lucide-react';
 import { initialCourses } from '../types/courses';
-import { demoService } from '../services/api';
+import { demoService, courseService } from '../services/api';
+import { uploadMediaToStorage } from '../services/supabaseSyncService';
 import { compressImageFileToDataUrl, getYouTubeEmbedUrl } from '../utils/media';
 interface UploadedFile {
   name: string;
   size: string;
+  url?: string;
 }
 
 const handleToolbarAction = (
@@ -147,6 +149,7 @@ interface SubModule {
   title: string;
   status: 'EDITANDO' | 'BORRADOR';
   description?: string;
+  videoUrl?: string;
 }
 
 interface Module {
@@ -186,10 +189,12 @@ interface CourseListItem {
   icon: string;
   thumbnail: string;
   price?: string;
+  duration?: string;
   descriptionTop?: string;
   descriptionBottom?: string;
   topicsJson?: string;
   modulesJson?: string;
+  resourcesJson?: string;
   isComingSoon?: boolean;
   itemType?: 'course' | 'event';
   eventDate?: string;
@@ -481,6 +486,7 @@ const normalizeModules = (raw: unknown, fallbackTitle: string): Module[] => {
           title: typeof s?.title === 'string' ? s.title : `Lección ${idx + 1}.${sIdx + 1}`,
           status: s?.status === 'EDITANDO' ? 'EDITANDO' : 'BORRADOR',
           description: typeof s?.description === 'string' ? s.description : '',
+          videoUrl: typeof s?.videoUrl === 'string' ? s.videoUrl : '',
         }))
       : [],
   }));
@@ -505,6 +511,8 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
   const [generalConfigExpanded, setGeneralConfigExpanded] = useState(true);
   const [modulesExpanded, setModulesExpanded] = useState(true);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [externalResourceName, setExternalResourceName] = useState('');
+  const [externalResourceUrl, setExternalResourceUrl] = useState('');
   const [isPublished, setIsPublished] = useState<boolean>(() => {
     const saved = localStorage.getItem('ipc_courses');
     if (saved) {
@@ -566,22 +574,49 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
-    const newFiles: UploadedFile[] = Array.from(files).map(f => ({
-      name: f.name,
-      size: f.size > 1024 * 1024
+    const processed: UploadedFile[] = [];
+    for (const f of Array.from(files)) {
+      const sizeStr = f.size > 1024 * 1024
         ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
-        : `${(f.size / 1024).toFixed(0)} KB`
-    }));
-    setUploadedFiles(prev => [...prev, ...newFiles]);
-    // Reset input so the same file can be re-uploaded if needed
+        : `${Math.max(1, Math.round(f.size / 1024))} KB`;
+      let resourceUrl: string | undefined;
+      if (f.type.startsWith('image/')) {
+        const cloud = await uploadMediaToStorage(f, 'thumbnails');
+        resourceUrl = cloud || (await compressImageFileToDataUrl(f, 1280, 720, 0.8));
+      } else if (f.size <= 700 * 1024) {
+        resourceUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(f);
+        });
+      }
+      processed.push({ name: f.name, size: sizeStr, url: resourceUrl || undefined });
+    }
+    setUploadedFiles(prev => [...prev, ...processed]);
+    setHasUnsavedChanges(true);
     e.target.value = '';
+  };
+
+  const handleAddExternalResource = () => {
+    const trimmedUrl = externalResourceUrl.trim();
+    if (!trimmedUrl || (!trimmedUrl.startsWith('https://') && !trimmedUrl.startsWith('http://'))) {
+      showToastMsg('Ingresa un enlace válido que inicie con https://', 'warning');
+      return;
+    }
+    const label = externalResourceName.trim() || 'Recurso externo (PDF / Drive)';
+    setUploadedFiles(prev => [...prev, { name: label, size: 'Enlace externo', url: trimmedUrl }]);
+    setExternalResourceName('');
+    setExternalResourceUrl('');
+    setHasUnsavedChanges(true);
   };
 
   const handleDeleteFile = (index: number) => {
     setUploadedFiles(prev => prev.filter((_, i) => i !== index));
+    setHasUnsavedChanges(true);
   };
 
   const [coursesList, setCoursesList] = useState<CourseListItem[]>(() => {
@@ -650,11 +685,13 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
       name: c.title,
       icon: c.icon || ((c.itemType === 'event' || c.title?.toLowerCase().includes('masterclass')) ? 'Video' : 'BookOpen'),
       thumbnail: c.thumbnail || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=400&q=60',
-      price: c.price || '$150',
+      price: c.price || '150.00',
+      duration: c.duration || '12h 00m',
       descriptionTop: c.descriptionTop || '',
       descriptionBottom: c.descriptionBottom || '',
       topicsJson: c.topicsJson || '',
       modulesJson: c.modulesJson || '',
+      resourcesJson: c.resourcesJson || '[]',
       isComingSoon: !!c.isComingSoon,
       itemType: (c.itemType === 'event' || c.title?.toLowerCase().includes('masterclass') || c.title?.toLowerCase().includes('evento')) ? 'event' : 'course',
       eventDate: c.eventDate || ((c.itemType === 'event' || c.title?.toLowerCase().includes('masterclass')) ? '28 de Octubre, 2026 - 19:00 hrs' : ''),
@@ -705,6 +742,13 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
       const found = list.find((c: any) => c.id === activeCourseId);
       if (found) {
         setIsPublished(found.status === 'Publicado');
+        setCourseDuration(found.duration || '12h 00m');
+        try {
+          const parsedRes = found.resourcesJson ? JSON.parse(found.resourcesJson) : [];
+          setUploadedFiles(Array.isArray(parsedRes) ? parsedRes : []);
+        } catch {
+          setUploadedFiles([]);
+        }
         let loaded: Module[];
         if (found.modulesJson) {
           try {
@@ -739,37 +783,41 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
         : (cl.modulesJson || (index !== -1 ? updatedList[index].modulesJson : '') || '');
       if (index !== -1) {
         const statusToSave = cl.id === activeCourseId ? targetStatus : (cl.status || updatedList[index].status || 'Borrador');
+        const durationToSave = cl.id === activeCourseId ? (courseDuration.trim() || updatedList[index].duration || '12h 00m') : (cl.duration || updatedList[index].duration || '12h 00m');
+        const resourcesToSave = cl.id === activeCourseId ? JSON.stringify(uploadedFiles) : (cl.resourcesJson || updatedList[index].resourcesJson || '[]');
         updatedList[index] = {
           ...updatedList[index],
           title: cl.name,
           icon: cl.icon,
           thumbnail: cl.thumbnail || updatedList[index].thumbnail,
-          price: cl.price || updatedList[index].price || '$150',
+          price: cl.price || updatedList[index].price || '150.00',
+          duration: durationToSave,
           status: statusToSave,
           isComingSoon: !!cl.isComingSoon,
           descriptionTop: cl.descriptionTop || '',
           descriptionBottom: cl.descriptionBottom || '',
           topicsJson: cl.topicsJson || '',
           modulesJson: serializedModules,
+          resourcesJson: resourcesToSave,
           modules: courseModulesDraft ? courseModulesDraft.length : updatedList[index].modules,
           itemType: cl.itemType || 'course',
           eventDate: cl.eventDate || '',
           eventLink: cl.eventLink || '',
           location: cl.location || '',
-          instructor: cl.instructor || updatedList[index].instructor || 'Instituto Peruano de Compliance',
-          category: cl.category || updatedList[index].category || 'Compliance'
+          instructor: cl.instructor || updatedList[index].instructor || 'Equipo Académico',
+          category: cl.category || updatedList[index].category || 'General'
         };
       } else {
         updatedList.push({
           id: cl.id,
           title: cl.name,
-          category: cl.category || 'Finanzas',
-          instructor: cl.instructor || 'Instituto Peruano de Compliance',
-          price: cl.price || '$150',
+          category: cl.category || 'General',
+          instructor: cl.instructor || 'Equipo Académico',
+          price: cl.price || '150.00',
           rating: 5,
           students: 0,
           modules: courseModulesDraft ? courseModulesDraft.length : modules.length,
-          duration: cl.itemType === 'event' ? '2h 00m' : '12h 00m',
+          duration: cl.id === activeCourseId ? (courseDuration.trim() || '12h 00m') : (cl.itemType === 'event' ? '2h 00m' : '12h 00m'),
           icon: cl.icon || (cl.itemType === 'event' ? 'Video' : 'BookOpen'),
           thumbnail: cl.thumbnail || 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=400&q=60',
           status: cl.id === activeCourseId ? targetStatus : 'Borrador',
@@ -778,6 +826,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
           descriptionBottom: cl.descriptionBottom || '',
           topicsJson: cl.topicsJson || '',
           modulesJson: serializedModules,
+          resourcesJson: cl.id === activeCourseId ? JSON.stringify(uploadedFiles) : '[]',
           itemType: cl.itemType || 'course',
           eventDate: cl.eventDate || '',
           eventLink: cl.eventLink || '',
@@ -786,8 +835,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
       }
     });
 
-    localStorage.setItem('ipc_courses', JSON.stringify(updatedList));
-    window.dispatchEvent(new Event('storage'));
+    void courseService.upsertCoursesList(updatedList);
     setHasUnsavedChanges(false);
 
     // Also, trigger connection/sync with the backend
@@ -841,6 +889,13 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
     updateModulesDraft(prev => prev.map(m => ({
       ...m,
       subModules: m.subModules.map(s => s.id === subId ? { ...s, description: newDesc } : s)
+    })));
+  };
+
+  const updateSubModuleVideoUrl = (subId: number, newVideoUrl: string) => {
+    updateModulesDraft(prev => prev.map(m => ({
+      ...m,
+      subModules: m.subModules.map(s => s.id === subId ? { ...s, videoUrl: newVideoUrl } : s)
     })));
   };
 
@@ -1612,7 +1667,7 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                           <span style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '0.12em', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                            TIPO DE PUBLICACIÓN IPC
+                            TIPO DE PUBLICACIÓN
                           </span>
                           <span style={{
                             fontSize: '9.5px',
@@ -2371,29 +2426,35 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>VIDEO DEL SUB-MÓDULO</label>
-                          
-                          <div style={{
-                            width: '100%',
-                            height: '112px',
-                            backgroundColor: '#0a0a0c',
-                            borderRadius: '12px',
-                            border: '1px dashed var(--overlay-medium)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer'
-                          }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-                              <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: 'var(--overlay-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <UploadCloud size={18} color="var(--text-muted)" />
-                              </div>
-                              <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                                SUBIR VIDEO DE SUB-MÓDULO
-                              </div>
+                          <label style={{ display: 'block', fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
+                            VIDEO DE LA LECCIÓN (YOUTUBE NO LISTADO)
+                          </label>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            <div style={{ position: 'relative' }}>
+                              <input
+                                type="url"
+                                value={sub.videoUrl || ''}
+                                onChange={(e) => updateSubModuleVideoUrl(sub.id, e.target.value)}
+                                placeholder="https://youtu.be/... o https://www.youtube.com/watch?v=... (No listado)"
+                                style={{ width: '100%', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '10px', padding: '13px 16px', color: 'var(--text-main)', fontSize: '13px', outline: 'none' }}
+                              />
                             </div>
+                            {sub.videoUrl && getYouTubeEmbedUrl(sub.videoUrl) ? (
+                              <div style={{ width: '100%', maxWidth: '420px', aspectRatio: '16/9', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-color)', backgroundColor: '#000' }}>
+                                <iframe
+                                  src={getYouTubeEmbedUrl(sub.videoUrl) || ''}
+                                  title={`Vista previa ${sub.title}`}
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen
+                                  style={{ width: '100%', height: '100%', border: 'none' }}
+                                />
+                              </div>
+                            ) : (
+                              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                                Si se deja vacío, esta lección usará el video general del módulo.
+                              </div>
+                            )}
                           </div>
-                          
                         </div>
                       </div>
                     )}
@@ -2439,6 +2500,30 @@ export const AdminCourseEditorPage: React.FC<AdminCourseEditorProps> = ({ course
                     onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.backgroundColor = 'transparent'; }}
                   >
                     <UploadCloud size={14} /> SUBIR
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+                  <input
+                    type="text"
+                    value={externalResourceName}
+                    onChange={(e) => setExternalResourceName(e.target.value)}
+                    placeholder="Nombre del material (ej. Diapositivas PDF)"
+                    style={{ flex: '1 1 180px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 12px', color: 'var(--text-main)', fontSize: '12px', outline: 'none' }}
+                  />
+                  <input
+                    type="url"
+                    value={externalResourceUrl}
+                    onChange={(e) => setExternalResourceUrl(e.target.value)}
+                    placeholder="https://drive.google.com/... o enlace PDF/ZIP"
+                    style={{ flex: '1.5 1 220px', backgroundColor: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '10px 12px', color: 'var(--text-main)', fontSize: '12px', outline: 'none' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddExternalResource}
+                    style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: 'var(--primary-tint)', border: '1px solid var(--primary-border)', color: 'var(--primary-text)', fontSize: '11px', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <Link2 size={13} /> AGREGAR ENLACE
                   </button>
                 </div>
 

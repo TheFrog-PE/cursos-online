@@ -172,4 +172,38 @@ describe('AuthContext', () => {
 
     expect(screen.getByTestId('user-email')).toHaveTextContent('user@ipc.edu.pe');
   });
+
+  it('purges forged localStorage user_session and blocks demo accounts when VITE_DEMO_MODE is false', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
+    localStorage.setItem(
+      'user_session',
+      JSON.stringify({
+        id: 'forged-admin',
+        name: 'Forged Admin',
+        email: 'hacker@ipc.edu.pe',
+        role: 'ADMIN',
+      }),
+    );
+
+    const errors: string[] = [];
+    render(
+      <AuthProvider>
+        <AuthHarness onError={(msg) => errors.push(msg)} />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('loading')).toHaveTextContent('false');
+    });
+
+    expect(screen.getByTestId('user-email')).toHaveTextContent('none');
+    expect(localStorage.getItem('user_session')).toBeNull();
+
+    await act(async () => {
+      screen.getByText('Login IPC').click();
+    });
+    expect(errors.length).toBeGreaterThan(0);
+    expect(screen.getByTestId('user-email')).toHaveTextContent('none');
+    vi.unstubAllEnvs();
+  });
 });

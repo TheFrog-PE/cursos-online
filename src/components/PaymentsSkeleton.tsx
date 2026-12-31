@@ -13,7 +13,7 @@ export const PaymentsSkeleton: React.FC<PaymentsSkeletonProps> = ({ isAdmin = fa
           100% { background-position: 200% 0; }
         }
         .skeleton-shimmer {
-          background: linear-gradient(90deg, rgba(255, 255, 255, 0.03) 25%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.03) 75%);
+          background: linear-gradient(90deg, var(--overlay-light) 25%, var(--overlay-medium) 50%, var(--overlay-light) 75%);
           background-size: 200% 100%;
           animation: shimmerSkeleton 1.8s infinite linear;
           border-radius: 8px;
@@ -21,7 +21,7 @@ export const PaymentsSkeleton: React.FC<PaymentsSkeletonProps> = ({ isAdmin = fa
       `}</style>
 
       {/* KPI Cards Skeleton */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '32px' }}>
+      <div className="kpi-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '32px' }}>
         {[1, 2, 3].map((i) => (
           <div
             key={i}

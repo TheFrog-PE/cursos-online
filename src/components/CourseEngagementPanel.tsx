@@ -82,6 +82,7 @@ export const CourseEngagementPanel: React.FC<CourseEngagementPanelProps> = ({
   const isModerator = user?.role === 'ADMIN' || user?.role === 'EDITOR';
 
   useEffect(() => {
+    void courseEngagementService.syncFromSupabase();
     const sync = () => setVersion(v => v + 1);
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);

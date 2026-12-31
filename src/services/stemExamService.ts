@@ -1,9 +1,14 @@
 /**
  * stemExamService.ts
  * Gestión de Evaluaciones y Prácticas Calificadas STEM (Matemática, Física, Química)
- * por Salón. Persistencia en localStorage + sincronización asíncrona a Supabase ($0).
+ * por Salón. Persistencia bidireccional en Supabase ($0) + caché localStorage.
  */
-import { syncRowToSupabase } from './supabaseSyncService';
+import {
+  fetchRowsFromSupabase,
+  syncRowToSupabase,
+  isDemoModeEnabled,
+  isSupabaseConfigured,
+} from './supabaseSyncService';
 
 export interface ClassroomAssessment {
   id: string;
@@ -13,7 +18,7 @@ export interface ClassroomAssessment {
   instructions: string;
   dueDate: string; // YYYY-MM-DD
   pdfUrl?: string;
-  attachmentImage?: string; // Optimized WebP or Whiteboard sketch
+  attachmentImage?: string;
   authorName: string;
   createdAt: string;
 }
@@ -25,7 +30,7 @@ export interface ClassroomSubmission {
   studentEmail: string;
   studentName: string;
   answerText: string;
-  sketchImage?: string; // Whiteboard drawing or photo of notebook
+  sketchImage?: string;
   grade?: number; // 0 - 20
   feedback?: string;
   submittedAt: string;
@@ -77,11 +82,14 @@ const SEED_SUBMISSIONS: ClassroomSubmission[] = [
   },
 ];
 
-function readList<T>(key: string, fallback: T[]): T[] {
+function readList<T>(key: string, demoFallback: T[]): T[] {
+  const fallback = isDemoModeEnabled() || !isSupabaseConfigured() ? demoFallback : [];
   try {
     const raw = localStorage.getItem(key);
     if (!raw) {
-      localStorage.setItem(key, JSON.stringify(fallback));
+      if (fallback.length > 0) {
+        localStorage.setItem(key, JSON.stringify(fallback));
+      }
       return fallback;
     }
     return JSON.parse(raw) as T[];
@@ -100,10 +108,60 @@ function writeList<T>(key: string, list: T[]): void {
 }
 
 export const stemExamService = {
+  async syncFromSupabase(): Promise<void> {
+    if (!isSupabaseConfigured()) return;
+    const [assessmentRows, submissionRows] = await Promise.all([
+      fetchRowsFromSupabase<Record<string, any>>('classroom_assessments', {
+        column: 'created_at',
+        ascending: false,
+      }),
+      fetchRowsFromSupabase<Record<string, any>>('classroom_submissions', {
+        column: 'submitted_at',
+        ascending: false,
+      }),
+    ]);
+
+    if (assessmentRows && assessmentRows.length > 0) {
+      writeList<ClassroomAssessment>(
+        KEYS.assessments,
+        assessmentRows.map((r) => ({
+          id: String(r.id),
+          classroomId: String(r.classroom_id),
+          subject: String(r.subject || ''),
+          title: String(r.title || ''),
+          instructions: String(r.instructions || ''),
+          dueDate: String(r.due_date || ''),
+          pdfUrl: r.pdf_url || undefined,
+          attachmentImage: r.attachment_image || undefined,
+          authorName: String(r.author_name || ''),
+          createdAt: String(r.created_at || new Date().toISOString()),
+        }))
+      );
+    }
+
+    if (submissionRows) {
+      writeList<ClassroomSubmission>(
+        KEYS.submissions,
+        submissionRows.map((r) => ({
+          id: String(r.id),
+          assessmentId: String(r.assessment_id),
+          classroomId: String(r.classroom_id),
+          studentEmail: String(r.student_email || '').toLowerCase().trim(),
+          studentName: String(r.student_name || ''),
+          answerText: String(r.answer_text || ''),
+          sketchImage: r.sketch_image || undefined,
+          grade: r.grade !== null && r.grade !== undefined ? Number(r.grade) : undefined,
+          feedback: r.feedback || undefined,
+          submittedAt: String(r.submitted_at || new Date().toISOString()),
+        }))
+      );
+    }
+  },
+
   getAssessments(classroomId?: string): ClassroomAssessment[] {
     const all = readList<ClassroomAssessment>(KEYS.assessments, SEED_ASSESSMENTS);
     return (classroomId ? all.filter((a) => a.classroomId === classroomId) : all).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
   },
 
@@ -133,14 +191,16 @@ export const stemExamService = {
   getSubmissions(assessmentId?: string): ClassroomSubmission[] {
     const all = readList<ClassroomSubmission>(KEYS.submissions, SEED_SUBMISSIONS);
     return (assessmentId ? all.filter((s) => s.assessmentId === assessmentId) : all).sort(
-      (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime(),
+      (a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
     );
   },
 
   submitAnswer(input: Omit<ClassroomSubmission, 'id' | 'submittedAt'>): ClassroomSubmission {
     const all = readList<ClassroomSubmission>(KEYS.submissions, SEED_SUBMISSIONS);
+    const cleanEmail = input.studentEmail.toLowerCase().trim();
     const created: ClassroomSubmission = {
       ...input,
+      studentEmail: cleanEmail,
       id: `sub-${Date.now()}`,
       submittedAt: new Date().toISOString(),
     };
@@ -163,7 +223,7 @@ export const stemExamService = {
   gradeSubmission(submissionId: string, grade: number, feedback: string): void {
     const all = readList<ClassroomSubmission>(KEYS.submissions, SEED_SUBMISSIONS);
     const updated = all.map((s) =>
-      s.id === submissionId ? { ...s, grade, feedback } : s,
+      s.id === submissionId ? { ...s, grade, feedback } : s
     );
     writeList(KEYS.submissions, updated);
     const target = updated.find((s) => s.id === submissionId);

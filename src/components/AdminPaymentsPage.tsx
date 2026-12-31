@@ -6,6 +6,9 @@ import {
 import { AdminPaymentModal } from './AdminPaymentModal';
 import { paymentService } from '../services/api';
 import { AdminPaymentsSkeleton } from './AdminPaymentsSkeleton';
+import { useBrand } from '../contexts/BrandContext';
+import { formatCurrencyAmount } from '../services/brandingService';
+import { emailNotificationService } from '../services/emailNotificationService';
 
 export interface Payment {
   id: string;
@@ -32,7 +35,10 @@ interface AdminPaymentsPageProps {
   initialOpenPaymentId?: string | null;
 }
 
+const PAYMENTS_PAGE_SIZE = 9;
+
 export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpenPaymentId }) => {
+  const { brand } = useBrand();
   const [activeTab, setActiveTab] = useState('Pendientes');
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
@@ -69,9 +75,10 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
           userEmail: p.user?.email || 'email@email.com',
           initials: (p.user?.name || 'A').split(' ').map((n: any) => n[0]).join('').substring(0, 2).toUpperCase(),
           avatarColor: '#3b82f6',
-          course: p.courseTitle || 'Curso IPC',
+          course: p.courseTitle || 'Curso',
           numericAmount,
-          amount: `S/ ${numericAmount.toFixed(2)}`,
+          amount: formatCurrencyAmount(numericAmount, (p.currency as 'PEN' | 'USD') || brand.currency),
+          taxDocumentUrl: p.taxDocumentUrl || null,
           rawDate: rawDate || new Date().toISOString(),
           date: formattedDate,
           status: p.status,
@@ -93,11 +100,24 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
     return () => window.removeEventListener('storage', loadPayments);
   }, []);
 
-  const handleActivate = () => {
+  const handleActivate = async (payment: any) => {
+    if (!payment) return;
     setIsActivating(true);
-    setTimeout(() => {
-      setIsActivating(false);
-    }, 2500);
+    try {
+      await paymentService.updatePaymentStatus(payment.id, 'APROBADO');
+      if (payment.userEmail) {
+        void emailNotificationService.notifyPaymentApproved(
+          payment.userEmail,
+          payment.userName || 'Estudiante',
+          payment.course || 'Curso'
+        );
+      }
+      await loadPayments();
+    } catch (err) {
+      console.error('Error approving payment:', err);
+    } finally {
+      window.setTimeout(() => setIsActivating(false), 1400);
+    }
   };
 
   const filtered = paymentsList.filter(p => {
@@ -108,7 +128,16 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
     return true;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAYMENTS_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = filtered.slice((safePage - 1) * PAYMENTS_PAGE_SIZE, safePage * PAYMENTS_PAGE_SIZE);
+
   const totalPending = paymentsList.filter(p => p.status === 'PENDIENTE').length;
+  const pendingToday = paymentsList.filter(p => {
+    if (p.status !== 'PENDIENTE' || !p.rawDate) return false;
+    const d = new Date(p.rawDate);
+    return !isNaN(d.getTime()) && d.toDateString() === new Date().toDateString();
+  }).length;
   const nowDate = new Date();
   const approvedThisMonth = paymentsList.filter(p => {
     if (p.status !== 'APROBADO') return false;
@@ -149,7 +178,7 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
           <div style={{ fontSize: '36px', fontWeight: 800, marginBottom: '8px' }}>{totalPending}</div>
           <div style={{ fontSize: '11px', color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#f59e0b', display: 'inline-block' }} />
-            +2 desde ayer
+            {pendingToday > 0 ? `${pendingToday} recibido(s) hoy` : 'Esperando revisión'}
           </div>
         </div>
 
@@ -160,10 +189,10 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
           </div>
           <div style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: '16px', textTransform: 'uppercase' }}>TOTAL RECAUDADO (MES)</div>
           <div style={{ fontSize: '32px', fontWeight: 800, marginBottom: '8px', color: 'var(--text-main)' }}>
-            S/ {totalCollectedMonth.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {formatCurrencyAmount(totalCollectedMonth, brand.currency)}
           </div>
           <div style={{ fontSize: '11px', color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px', textTransform: 'capitalize' }}>
-            <span>✓</span> {approvedThisMonth.length} {approvedThisMonth.length === 1 ? 'pago aprobado' : 'pagos aprobados'} • {currentMonthLabel}
+            <CheckCircle2 size={12} /> {approvedThisMonth.length} {approvedThisMonth.length === 1 ? 'pago aprobado' : 'pagos aprobados'} • {currentMonthLabel}
           </div>
         </div>
 
@@ -357,13 +386,13 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((payment, idx) => {
+                {paginated.map((payment, idx) => {
                   const sc = statusConfig[payment.status];
                   return (
                     <tr
                       key={payment.id}
                       style={{
-                        borderBottom: idx === filtered.length - 1 ? 'none' : '1px solid var(--overlay-light)',
+                        borderBottom: idx === paginated.length - 1 ? 'none' : '1px solid var(--overlay-light)',
                         transition: 'background 0.15s'
                       }}
                       onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'var(--overlay-light)')}
@@ -428,8 +457,8 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
                           }}>
                             <ExternalLink size={11} /> VER DETALLE
                           </button>
-                          {payment.status === 'Pendiente' && (
-                            <button onClick={handleActivate} className="btn-primary" style={{
+                          {payment.status === 'PENDIENTE' && (
+                            <button onClick={() => void handleActivate(payment)} className="btn-primary" style={{
                               display: 'flex', alignItems: 'center', gap: '5px',
                               padding: '6px 12px', borderRadius: '6px',
                               fontSize: '11px', fontWeight: 700, cursor: 'pointer', justifyContent: 'center'
@@ -454,12 +483,12 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
 
           {/* Mobile Card List View (Table Row-based style) */}
           <div className="mobile-list-view" style={{ display: 'none', flexDirection: 'column', borderRadius: '16px', border: '1px solid var(--overlay-light)', overflow: 'hidden', backgroundColor: 'var(--bg-card)', marginBottom: '32px' }}>
-            {filtered.map((payment, idx) => {
+            {paginated.map((payment, idx) => {
               const sc = statusConfig[payment.status];
               return (
                 <div key={payment.id} style={{ 
                   padding: '16px', 
-                  borderBottom: idx === filtered.length - 1 ? 'none' : '1px solid var(--overlay-light)', 
+                  borderBottom: idx === paginated.length - 1 ? 'none' : '1px solid var(--overlay-light)', 
                   display: 'flex', 
                   flexDirection: 'column', 
                   gap: '12px' 
@@ -553,7 +582,7 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
         </>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px', marginBottom: '32px' }}>
-          {filtered.map(payment => {
+          {paginated.map(payment => {
             const sc = statusConfig[payment.status];
             return (
               <div key={payment.id} className="glass-panel" style={{ borderRadius: '16px', padding: '24px', border: '1px solid var(--overlay-light)' }}>
@@ -618,28 +647,28 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
       {/* Pagination */}
       <div className="app-pagination-bar" style={{ padding: '14px 20px', backgroundColor: 'var(--overlay-light)', borderRadius: '14px', border: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
         <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-          {filtered.length} / {paymentsList.length}
+          {paginated.length} / {filtered.length}
         </span>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           <button 
-            onClick={() => setCurrentPage(p => Math.max(1, p - 1))} 
-            disabled={currentPage === 1}
+            onClick={() => setCurrentPage(Math.max(1, safePage - 1))} 
+            disabled={safePage === 1}
             className="app-pagination-btn"
           >
             <ChevronLeft size={14} />
           </button>
-          {[1, 2, 3].map(p => (
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
             <button 
               key={p} 
               onClick={() => setCurrentPage(p)} 
-              className={`app-pagination-btn ${p === currentPage ? 'active' : ''}`}
+              className={`app-pagination-btn ${p === safePage ? 'active' : ''}`}
             >
               {p}
             </button>
           ))}
           <button 
-            onClick={() => setCurrentPage(p => Math.min(3, p + 1))} 
-            disabled={currentPage === 3}
+            onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))} 
+            disabled={safePage === totalPages}
             className="app-pagination-btn"
           >
             <ChevronRight size={14} />
@@ -697,7 +726,7 @@ export const AdminPaymentsPage: React.FC<AdminPaymentsPageProps> = ({ initialOpe
             <CheckCircle2 size={60} color="#22c55e" style={{ position: 'relative', zIndex: 10, animation: 'bounceIn 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55) both' }} />
           </div>
           <h3 style={{ marginTop: '32px', fontSize: 'clamp(20px, 6vw, 32px)', fontWeight: 800, color: 'var(--text-main)', letterSpacing: '0.02em', textTransform: 'uppercase', fontFamily: 'var(--font-title)', animation: 'slideUpFade 0.6s ease-out 0.2s both', lineHeight: 1.3, maxWidth: '100%' }}>
-            Usuario Activado
+            Pago Aprobado
           </h3>
           <p style={{ color: '#22c55e', fontSize: 'clamp(13px, 4vw, 15px)', fontWeight: 500, marginTop: '12px', animation: 'slideUpFade 0.6s ease-out 0.4s both', lineHeight: 1.4, maxWidth: '90%' }}>
             Acceso institucional concedido exitosamente.

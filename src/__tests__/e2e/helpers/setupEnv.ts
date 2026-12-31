@@ -20,6 +20,16 @@ const ROOT_CSS_VARS = [
   '--accent-hover',
   '--accent-tint',
   '--accent-border',
+  '--bg-main',
+  '--bg-card',
+  '--bg-card-alt',
+  '--border-color',
+  '--overlay-light',
+  '--overlay-medium',
+  '--overlay-strong',
+  '--text-main',
+  '--text-muted',
+  '--text-dim',
 ] as const;
 
 let originalFetch: typeof globalThis.fetch | undefined;

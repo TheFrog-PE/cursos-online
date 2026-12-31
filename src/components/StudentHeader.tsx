@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { configService } from '../services/api';
 import { getMergedCourses, resolveCoursePath } from '../types/courses';
 import { communityService } from '../services/communityService';
+import { moduleConfigService } from '../services/moduleConfigService';
 import { BrandName } from './BrandName';
 
 interface StudentHeaderProps {
@@ -19,25 +20,41 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
   const [searchValue, setSearchValue] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const [isSearchingMobile, setIsSearchingMobile] = useState(false);
-  const [avatar, setAvatar] = useState<string | null>(localStorage.getItem('user_avatar') || null);
+  const resolveUserAvatar = () => {
+    if (user?.avatarUrl) return user.avatarUrl;
+    if (!user?.id) return null;
+    try {
+      return localStorage.getItem(`user_avatar_${user.id}`);
+    } catch {
+      return null;
+    }
+  };
+  const [avatar, setAvatar] = useState<string | null>(resolveUserAvatar);
 
   const [catalogVersion, setCatalogVersion] = useState(0);
 
   useEffect(() => {
+    setAvatar(resolveUserAvatar());
+  }, [user?.id, user?.avatarUrl]);
+
+  useEffect(() => {
     const handleStorageChange = () => {
-      setAvatar(localStorage.getItem('user_avatar') || null);
+      setAvatar(resolveUserAvatar());
       setCatalogVersion(v => v + 1);
     };
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, []);
+  }, [user?.id, user?.avatarUrl]);
 
   const searchItems = useMemo(() => {
     void catalogVersion;
+    const activeModules = moduleConfigService.getModules();
     const allPublished = getMergedCourses().filter(c => c.status === 'Publicado');
     const publishedCourses = allPublished.filter(c => c.itemType !== 'event');
-    const publishedEvents = allPublished.filter(c => c.itemType === 'event');
-    const activeBenefits = communityService.getBenefits().filter(b => b.status === 'Activo');
+    const publishedEvents = activeModules.events ? allPublished.filter(c => c.itemType === 'event') : [];
+    const activeBenefits = activeModules.benefits
+      ? communityService.getBenefits().filter(b => b.status === 'Activo')
+      : [];
 
     const courseEntries = publishedCourses.map(course => ({
       label: course.title,
@@ -61,18 +78,26 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
     }));
 
     return [
-      { label: 'Inicio - Campus E-Learning & Club', action: () => navigate('/dashboard'), type: 'sección', icon: <Home size={14} /> },
+      { label: 'Inicio - Campus Virtual', action: () => navigate('/dashboard'), type: 'sección', icon: <Home size={14} /> },
       { label: 'Catálogo de Cursos Asíncronos', action: () => navigate('/dashboard?vista=cursos'), type: 'sección', icon: <BookOpen size={14} /> },
-      { label: 'Beneficios y Cupones de Descuento', action: () => navigate('/beneficios'), type: 'sección', icon: <Tag size={14} /> },
-      { label: 'Calendario de Próximos Eventos', action: () => navigate('/eventos'), type: 'sección', icon: <Calendar size={14} /> },
-      { label: 'Práctica de Mecanografía', action: () => navigate('/mecanografia'), type: 'sección', icon: <Keyboard size={14} /> },
+      ...(activeModules.benefits
+        ? [{ label: 'Beneficios y Cupones de Descuento', action: () => navigate('/beneficios'), type: 'sección', icon: <Tag size={14} /> }]
+        : []),
+      ...(activeModules.events
+        ? [{ label: 'Calendario de Próximos Eventos', action: () => navigate('/eventos'), type: 'sección', icon: <Calendar size={14} /> }]
+        : []),
+      ...(activeModules.typing
+        ? [{ label: 'Práctica de Mecanografía', action: () => navigate('/mecanografia'), type: 'sección', icon: <Keyboard size={14} /> }]
+        : []),
       ...courseEntries,
       ...benefitEntries,
       ...eventEntries,
       { label: 'Mis Certificados', action: () => navigate('/certificados'), type: 'sección', icon: <Award size={14} /> },
       { label: 'Mi Perfil de Usuario', action: () => navigate('/perfil'), type: 'sección', icon: <User size={14} /> },
       { label: 'Soporte Técnico y Ayuda', action: () => navigate('/soporte'), type: 'sección', icon: <HelpCircle size={14} /> },
-      { label: 'Mis Pagos - Historial', action: () => navigate('/pagos'), type: 'sección', icon: <DollarSign size={14} /> },
+      ...(activeModules.payments
+        ? [{ label: 'Mis Pagos - Historial', action: () => navigate('/pagos'), type: 'sección', icon: <DollarSign size={14} /> }]
+        : []),
     ];
   }, [catalogVersion, navigate]);
 
@@ -357,7 +382,7 @@ export const StudentHeader: React.FC<StudentHeaderProps> = ({
           }}
         >
           <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#1a1a1a' }}></span>
-          🟡 Click para reiniciar demo
+          Reiniciar datos demo
         </div>
       )}
     </>

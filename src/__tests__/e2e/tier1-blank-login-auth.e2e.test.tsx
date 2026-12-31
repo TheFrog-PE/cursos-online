@@ -119,12 +119,12 @@ describe('Tier 1 — Blank Login & Domain Authentication (F5–F6)', () => {
   });
 
   describe('F6: Enabled Domain Login (@ipc.edu.pe & Configured Domains)', () => {
-    it('T1-F6-01: sign in with @ipc.edu.pe succeeds when unconfigured and navigates to /bienvenida', async () => {
+    it('T1-F6-01: sign in with @ipc.edu.pe STUDENT succeeds when unconfigured and navigates to /dashboard (protected from /bienvenida)', async () => {
       const app = renderApp({ initialPath: '/login' });
       await loginViaUI('usuario@ipc.edu.pe', '123456');
 
       await waitFor(() => {
-        expect(app.router.state.location.pathname).toBe('/bienvenida');
+        expect(app.router.state.location.pathname).toBe('/dashboard');
       });
       const session = readStoredJson<{ email: string }>('user_session');
       expect(session?.email.toLowerCase()).toBe('usuario@ipc.edu.pe');
@@ -142,12 +142,12 @@ describe('Tier 1 — Blank Login & Domain Authentication (F5–F6)', () => {
       expect(session?.role).toBe('ADMIN');
     });
 
-    it('T1-F6-03: sign in with @demo.ipdcompliance demo student succeeds and gates to /bienvenida when unconfigured', async () => {
+    it('T1-F6-03: sign in with @demo.ipdcompliance demo student succeeds and lands on /dashboard when unconfigured', async () => {
       const app = renderApp({ initialPath: '/login' });
       await loginViaUI('student@demo.ipdcompliance', 'demo123');
 
       await waitFor(() => {
-        expect(app.router.state.location.pathname).toBe('/bienvenida');
+        expect(app.router.state.location.pathname).toBe('/dashboard');
       });
       const session = readStoredJson<{ email: string; role: string }>('user_session');
       expect(session?.email).toBe('student@demo.ipdcompliance');
@@ -167,7 +167,7 @@ describe('Tier 1 — Blank Login & Domain Authentication (F5–F6)', () => {
       await loginViaUI('maria.garcia@ipc.edu.pe', 'Password123!');
 
       await waitFor(() => {
-        expect(reloaded.router.state.location.pathname).toBe('/bienvenida');
+        expect(reloaded.router.state.location.pathname).toBe('/dashboard');
       });
       const session = readStoredJson<{ email: string }>('user_session');
       expect(session?.email.toLowerCase()).toBe('maria.garcia@ipc.edu.pe');

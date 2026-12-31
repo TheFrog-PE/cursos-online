@@ -54,17 +54,17 @@ describe('Tier 1 — Welcome Onboarding & Technical Constraints (F7–F9)', () =
       ).toBeInTheDocument();
     });
 
-    it('T1-F7-02: unconfigured enabled-domain STUDENT visiting /dashboard is gated to /bienvenida', async () => {
+    it('T1-F7-02: unconfigured enabled-domain STUDENT visiting /bienvenida is blocked and redirected to /dashboard', async () => {
       seedUnconfiguredDomainUser('STUDENT');
-      const app = renderApp({ initialPath: '/dashboard' });
+      const app = renderApp({ initialPath: '/bienvenida' });
       await waitForAuthSettled();
 
       await waitFor(() => {
-        expect(app.router.state.location.pathname).toBe('/bienvenida');
+        expect(app.router.state.location.pathname).toBe('/dashboard');
       });
       expect(
-        await screen.findByRole('button', { name: /Empresas e Instituciones Privadas/i }),
-      ).toBeInTheDocument();
+        screen.queryByRole('button', { name: /Empresas e Instituciones Privadas/i }),
+      ).not.toBeInTheDocument();
     });
 
     it('T1-F7-03: unconfigured enabled-domain ADMIN visiting /admin is gated to /bienvenida', async () => {
@@ -131,15 +131,27 @@ describe('Tier 1 — Welcome Onboarding & Technical Constraints (F7–F9)', () =
       expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
     });
 
-    it('T1-F8-02: selecting "Empresas e Instituciones Privadas" as STUDENT redirects to /dashboard with IPC applied', async () => {
-      seedUnconfiguredDomainUser('STUDENT');
+    it('T1-F8-02: after ADMIN selects "Empresas e Instituciones Privadas", STUDENT lands on /dashboard with IPC applied', async () => {
+      seedUnconfiguredDomainUser('ADMIN');
       const app = renderApp({ initialPath: '/bienvenida' });
       await waitForAuthSettled();
 
       await selectWelcomeOption(/Empresas e Instituciones Privadas/i);
+      await waitFor(() => {
+        expect(app.router.state.location.pathname).toBe('/admin');
+      });
+
+      seedSession({
+        id: 'ipc-student',
+        name: 'STUDENT IPC',
+        email: 'student@ipc.edu.pe',
+        role: 'STUDENT',
+      });
+      const studentApp = app.reload('/dashboard');
+      await waitForAuthSettled();
 
       await waitFor(() => {
-        expect(app.router.state.location.pathname).toBe('/dashboard');
+        expect(studentApp.router.state.location.pathname).toBe('/dashboard');
       });
       expect(getRootCssVarUpper('--primary')).toBe('#004EBB');
       const ipcMatches = await screen.findAllByText(/Instituto Peruano de Compliance/i);
@@ -184,14 +196,14 @@ describe('Tier 1 — Welcome Onboarding & Technical Constraints (F7–F9)', () =
       appA.unmount();
       resetDomAndStorage();
 
-      // Run B: Uso Personal / Independiente
-      seedUnconfiguredDomainUser('STUDENT');
+      // Run B: Uso Personal / Independiente (ADMIN initializes brand)
+      seedUnconfiguredDomainUser('ADMIN');
       const appB = renderApp({ initialPath: '/bienvenida' });
       await waitForAuthSettled();
 
       await selectWelcomeOption(/Uso Personal \/ Independiente/i);
       await waitFor(() => {
-        expect(appB.router.state.location.pathname).toBe('/dashboard');
+        expect(appB.router.state.location.pathname).toBe('/admin');
       });
       expect(readStoredString('ipc_brand_configured')).toBe('true');
       expect(readStoredString('ipc_brand_category')).toBe('personal');

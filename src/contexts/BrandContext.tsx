@@ -1,9 +1,10 @@
 /**
  * BrandContext.tsx
  * ----------------------------------------------------------------------------
- * Contexto React que expone la identidad institucional (nombre, logo, color)
- * a toda la aplicación. Reacciona a cambios en localStorage y al tema activo
- * (`data-theme`) para propagar los tokens CSS derivados de la marca.
+ * Contexto React que expone la identidad institucional (nombre, logo, color,
+ * moneda, cuentas bancarias, enlaces legales) a toda la aplicación.
+ * Hidrata desde Supabase (`brand_settings`) y reacciona a cambios en
+ * localStorage y al tema activo (`data-theme`) respetando contraste WCAG AA.
  * ----------------------------------------------------------------------------
  */
 import React, {
@@ -21,11 +22,16 @@ import {
   type BrandCategory,
   type BrandSettings,
 } from '../services/brandingService';
-import { deriveBrandTokens, normalizeHexColor } from '../utils/brandColor';
+import {
+  deriveBrandTokens,
+  normalizeHexColor,
+  getRelativeLuminance,
+  hexToRgb,
+} from '../utils/brandColor';
 
 interface BrandContextValue {
   brand: BrandSettings;
-  /** Guarda cambios parciales de la marca (nombre, logo, color). */
+  /** Guarda cambios parciales de la marca (nombre, logo, color, parámetros legales/bancarios). */
   setBrand: (partial: Partial<BrandSettings>) => void;
   /** Aplica una vista previa temporal en toda la ventana sin guardar en localStorage. Pasar null revierte. */
   previewBrand: (partial: Partial<BrandSettings> | null) => void;
@@ -69,25 +75,73 @@ function syncDocumentTitle(next: BrandSettings): void {
   }
 }
 
+function shiftHexLightness(hex: string, delta: number): string {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return hex;
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  const r = clamp(rgb.r + delta);
+  const g = clamp(rgb.g + delta);
+  const b = clamp(rgb.b + delta);
+  return `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+}
+
+/**
+ * Aplica colores personalizados de fondo/superficie manteniendo jerarquía visual
+ * distinta entre `--bg-card`, `--bg-card-alt` y `--overlay-light`, y recalculando
+ * `--text-main`, `--text-muted` y `--border-color` con contraste WCAG AA.
+ */
 function syncSurfaceTokens(next: BrandSettings): void {
   try {
     const root = document.documentElement.style;
     const bg = next.backgroundColor ? normalizeHexColor(next.backgroundColor) : null;
+    const surface = next.surfaceColor ? normalizeHexColor(next.surfaceColor) : null;
+
     if (bg) {
       root.setProperty('--bg-main', bg);
     } else {
       root.removeProperty('--bg-main');
     }
 
-    const surface = next.surfaceColor ? normalizeHexColor(next.surfaceColor) : null;
     if (surface) {
+      const lum = getRelativeLuminance(surface);
+      const isLightSurface = lum > 0.36;
+      const altSurface = isLightSurface
+        ? shiftHexLightness(surface, -12)
+        : shiftHexLightness(surface, 14);
+      const overlayLight = isLightSurface
+        ? 'rgba(15, 23, 42, 0.06)'
+        : 'rgba(255, 255, 255, 0.07)';
+      const overlayMedium = isLightSurface
+        ? 'rgba(15, 23, 42, 0.12)'
+        : 'rgba(255, 255, 255, 0.14)';
+
       root.setProperty('--bg-card', surface);
-      root.setProperty('--bg-card-alt', surface);
-      root.setProperty('--overlay-light', surface);
+      root.setProperty('--bg-card-alt', altSurface);
+      root.setProperty('--overlay-light', overlayLight);
+      root.setProperty('--overlay-medium', overlayMedium);
     } else {
       root.removeProperty('--bg-card');
       root.removeProperty('--bg-card-alt');
       root.removeProperty('--overlay-light');
+      root.removeProperty('--overlay-medium');
+    }
+
+    const referenceHex = surface || bg;
+    if (referenceHex) {
+      const lum = getRelativeLuminance(referenceHex);
+      const isLight = lum > 0.36;
+      root.setProperty('--text-main', isLight ? '#0F172A' : '#FFFFFF');
+      root.setProperty('--text-muted', isLight ? '#475569' : '#9CA3AF');
+      root.setProperty('--text-dim', isLight ? '#64748B' : '#6B7280');
+      root.setProperty(
+        '--border-color',
+        isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.12)'
+      );
+    } else {
+      root.removeProperty('--text-main');
+      root.removeProperty('--text-muted');
+      root.removeProperty('--text-dim');
+      root.removeProperty('--border-color');
     }
   } catch {
     // ignore
@@ -95,15 +149,7 @@ function syncSurfaceTokens(next: BrandSettings): void {
 }
 
 function isSameBrand(a: BrandSettings, b: BrandSettings): boolean {
-  return (
-    a.name === b.name &&
-    a.logoUrl === b.logoUrl &&
-    a.primaryColor === b.primaryColor &&
-    a.isConfigured === b.isConfigured &&
-    a.category === b.category &&
-    (a.backgroundColor ?? null) === (b.backgroundColor ?? null) &&
-    (a.surfaceColor ?? null) === (b.surfaceColor ?? null)
-  );
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -127,6 +173,9 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const tokens = deriveBrandTokens(normalized, getActiveTheme());
       for (const [key, value] of Object.entries(tokens)) {
         document.documentElement.style.setProperty(key, value);
+      }
+      if (tokens['--primary-tint']) {
+        document.documentElement.style.setProperty('--primary-subtle', tokens['--primary-tint']);
       }
     } catch {
       // ignore
@@ -184,6 +233,19 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     syncDocumentTitle(brand);
   }, [applyPrimaryColor, brand]);
 
+  // Hydrate brand settings & active modules from Supabase on mount
+  useEffect(() => {
+    let active = true;
+    void brandingService.syncFromSupabase().then((cloudBrand) => {
+      if (active && cloudBrand) {
+        syncAppliedBrand(cloudBrand);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [syncAppliedBrand]);
+
   useEffect(() => {
     const handleStorage = () => {
       const next = brandingService.getBrand();
@@ -205,6 +267,7 @@ export const BrandProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       for (const mutation of mutations) {
         if (mutation.type === 'attributes' && mutation.attributeName === 'data-theme') {
           applyPrimaryColor(appliedColorRef.current);
+          syncSurfaceTokens(brandRef.current);
           break;
         }
       }

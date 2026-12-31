@@ -178,7 +178,17 @@ export async function registerViaUI(opts: {
   fireEvent.change(passwordInputs[1], { target: { value: opts.password } });
 
   const submitBtn = screen.getByRole('button', { name: /registrarse|crear cuenta/i });
-  fireEvent.submit(submitBtn.closest('form')!);
+  const regForm = submitBtn.closest('form')!;
+  const checkboxes = Array.from(
+    regForm.querySelectorAll('input[type="checkbox"]'),
+  ) as HTMLInputElement[];
+  for (const cb of checkboxes) {
+    if (!cb.checked) {
+      fireEvent.click(cb);
+    }
+  }
+
+  fireEvent.submit(regForm);
   await waitFor(
     () => {
       expect(localStorage.getItem('user_session')).not.toBeNull();
@@ -241,6 +251,10 @@ export interface IdentityControls {
   nameInput: HTMLInputElement;
   colorPicker: HTMLInputElement;
   hexInput: HTMLInputElement | null;
+  bgColorPicker: HTMLInputElement | null;
+  bgHexInput: HTMLInputElement | null;
+  surfaceColorPicker: HTMLInputElement | null;
+  surfaceHexInput: HTMLInputElement | null;
   paletteButtons: HTMLButtonElement[];
   saveButton: HTMLButtonElement;
   previewContainer: HTMLElement | null;
@@ -255,16 +269,23 @@ export function getIdentityControls(section: HTMLElement): IdentityControls {
     throw new Error('Company name input not found in Identidad de la Empresa');
   }
 
-  const colorPicker = section.querySelector('input[type="color"]') as HTMLInputElement | null;
+  const colorPicker =
+    (section.querySelector('#brand-color-picker') as HTMLInputElement | null) ??
+    (section.querySelector('input[type="color"]') as HTMLInputElement | null);
   if (!colorPicker) {
     throw new Error('Visual color picker (<input type="color">) not found in Identidad de la Empresa');
   }
 
   const allTextInputs = Array.from(section.querySelectorAll('input[type="text"]')) as HTMLInputElement[];
   const hexInput =
-    (within(section).queryByPlaceholderText(/#|hex/i) as HTMLInputElement | null) ??
+    (section.querySelector('#brand-hex-input') as HTMLInputElement | null) ??
     allTextInputs.find((inp) => inp !== nameInput) ??
     null;
+
+  const bgColorPicker = section.querySelector('#brand-bg-picker') as HTMLInputElement | null;
+  const bgHexInput = section.querySelector('#brand-bg-hex-input') as HTMLInputElement | null;
+  const surfaceColorPicker = section.querySelector('#brand-surface-picker') as HTMLInputElement | null;
+  const surfaceHexInput = section.querySelector('#brand-surface-hex-input') as HTMLInputElement | null;
 
   const allButtons = Array.from(section.querySelectorAll('button')) as HTMLButtonElement[];
   const preferredPaletteButtons = Array.from(
@@ -293,18 +314,18 @@ export function getIdentityControls(section: HTMLElement): IdentityControls {
 
   const saveButton = screen.getByRole('button', { name: /guardar cambios/i }) as HTMLButtonElement;
 
-  const previewContainer =
-    (section.querySelector('[data-testid*="preview"]') as HTMLElement | null) ??
-    (Array.from(section.querySelectorAll('div, section, article')).find((el) =>
-      /vista previa|preview/i.test(el.textContent ?? ''),
-    ) as HTMLElement | null) ??
-    null;
+  // Bottom inline preview card was intentionally removed in favor of full-window live CSS preview
+  const previewContainer = section.querySelector('[data-testid="brand-live-preview"]') as HTMLElement | null;
 
   return {
     section,
     nameInput,
     colorPicker,
     hexInput,
+    bgColorPicker,
+    bgHexInput,
+    surfaceColorPicker,
+    surfaceHexInput,
     paletteButtons,
     saveButton,
     previewContainer,

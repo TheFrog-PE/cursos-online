@@ -15,6 +15,7 @@ dist-ssr
 # Environment variables — NEVER commit these
 .env
 .env.*
+.env*
 server/.env
 server/.env.*
 
@@ -31,4 +32,8 @@ server/.env.*
 
 .vercel
 .agents/
-.env*
+
+# Local screenshots and internal audit notes — do not publish
+capturas/
+BUGS_Y_VULNERABILIDADES.md
+eslint-report.json

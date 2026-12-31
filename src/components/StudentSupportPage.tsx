@@ -7,8 +7,12 @@ import {
 } from 'lucide-react';
 import type { TicketData } from '../types/ticket';
 import { supportService } from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
+import { useBrand } from '../contexts/BrandContext';
 
 export const StudentSupportPage: React.FC = () => {
+  const { user } = useAuth();
+  const { brand } = useBrand();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'new' | 'history'>('new');
   
@@ -63,7 +67,7 @@ export const StudentSupportPage: React.FC = () => {
     loadTickets();
   }, [activeTab]);
 
-  const handleCreateTicket = async (method: 'whatsapp' | 'email') => {
+  const handleCreateTicket = async (method: 'platform' | 'whatsapp' | 'email') => {
     if (!subject.trim() || !message.trim()) return;
 
     if (file && file.size > 5 * 1024 * 1024) {
@@ -85,13 +89,16 @@ export const StudentSupportPage: React.FC = () => {
       const ticketUrl = `${window.location.origin}/ticket/${ticketId}`;
       setGeneratedLink(ticketUrl);
 
-      if (method === 'whatsapp') {
-        const body = `*Soporte: ${subject}*\n\nRevisa el reporte completo y la captura aquí:\n${ticketUrl}`;
-        const win = window.open(`https://wa.me/51913330912?text=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer');
+      const cleanWhatsapp = (brand.supportWhatsapp || '').replace(/[^0-9]/g, '');
+      const cleanEmail = (brand.supportEmail || '').trim();
+
+      if (method === 'whatsapp' && cleanWhatsapp.length >= 8) {
+        const body = `*Soporte: ${subject}*\n\nRevisa el reporte completo aquí:\n${ticketUrl}`;
+        const win = window.open(`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer');
         if (win) win.opener = null;
-      } else {
-        const body = `Revisa el reporte completo y la captura aquí:\n${ticketUrl}`;
-        window.location.href = `mailto:soporte@ipc.edu.pe?subject=Soporte: ${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      } else if (method === 'email' && cleanEmail.includes('@')) {
+        const body = `Revisa el reporte completo aquí:\n${ticketUrl}`;
+        window.location.href = `mailto:${cleanEmail}?subject=Soporte: ${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       }
 
       setIsSent('sent');
@@ -101,9 +108,9 @@ export const StudentSupportPage: React.FC = () => {
         setMessage('');
         setFile(null);
         setActiveTab('history');
-      }, 4000);
+      }, 3200);
     } catch (err: any) {
-      const serverError = err.response?.data?.error || err.response?.data?.message || 'Error al crear el ticket';
+      const serverError = err.response?.data?.error || err.response?.data?.message || err.message || 'Error al crear el ticket';
       showToast(serverError);
     }
   };
@@ -121,7 +128,7 @@ export const StudentSupportPage: React.FC = () => {
 
     try {
       const formData = new FormData();
-      formData.append('sender', 'Admin');
+      formData.append('sender', user?.role === 'ADMIN' ? 'Admin' : 'Student');
       formData.append('text', replyText);
       if (replyFile) {
         formData.append('file', replyFile);
@@ -170,10 +177,10 @@ export const StudentSupportPage: React.FC = () => {
 
         {/* MODAL DEL TICKET */}
         {selectedTicket && (
-          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px' }}>
+          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'clamp(14px, 4vw, 40px)' }}>
             <div className="glass-panel" style={{ width: '100%', maxWidth: '800px', maxHeight: '90vh', overflowY: 'auto', borderRadius: '16px', border: '1px solid var(--overlay-medium)', backgroundColor: 'var(--bg-card)' }}>
               
-              <div style={{ position: 'sticky', top: 0, backgroundColor: 'var(--bg-card)', padding: '24px 32px', borderBottom: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10 }}>
+              <div style={{ position: 'sticky', top: 0, backgroundColor: 'var(--bg-card)', padding: 'clamp(16px, 4vw, 24px) clamp(16px, 4vw, 32px)', borderBottom: '1px solid var(--overlay-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <span style={{ fontSize: '12px', color: 'var(--primary)', fontWeight: 800, letterSpacing: '0.1em' }}>TICKET {selectedTicket.id}</span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: selectedTicket.status === 'Abierto' ? 'rgba(245,158,11,0.1)' : 'rgba(34,197,94,0.1)', color: selectedTicket.status === 'Abierto' ? '#f59e0b' : '#22c55e', padding: '4px 10px', borderRadius: '20px', fontSize: '10px', fontWeight: 700 }}>
@@ -210,22 +217,24 @@ export const StudentSupportPage: React.FC = () => {
                       Aún no hay respuestas en este ticket.
                     </div>
                   )}
-                  {selectedTicket.messages && selectedTicket.messages.map((msg) => (
-                    <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: msg.sender === 'Admin' ? 'flex-end' : 'flex-start' }}>
+                  {selectedTicket.messages && selectedTicket.messages.map((msg) => {
+                    const isMine = msg.sender === 'Student' || (user?.role === 'ADMIN' && msg.sender === 'Admin');
+                    return (
+                    <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isMine ? 'flex-end' : 'flex-start' }}>
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px', padding: '0 4px' }}>
-                        {msg.sender === 'Admin' ? 'Tú (Estudiante)' : `${msg.devName || 'Soporte'} (Técnico)`} • {msg.date}
+                        {isMine ? 'Tú (Estudiante)' : `${msg.devName || (msg.sender === 'Admin' ? 'Administración' : 'Soporte')}`} • {msg.date}
                       </div>
                       <div style={{ 
                         maxWidth: '80%', 
-                        backgroundColor: msg.sender === 'Admin' ? 'var(--primary)' : 'var(--bg-card-alt)', 
+                        backgroundColor: isMine ? 'var(--primary)' : 'var(--bg-card-alt)', 
                         border: '1px solid',
-                        borderColor: msg.sender === 'Admin' ? 'var(--primary)' : 'var(--border-color)',
+                        borderColor: isMine ? 'var(--primary)' : 'var(--border-color)',
                         padding: '16px', 
                         borderRadius: '12px',
-                        borderTopRightRadius: msg.sender === 'Admin' ? '4px' : '12px',
-                        borderTopLeftRadius: msg.sender === 'Dev' ? '4px' : '12px'
+                        borderTopRightRadius: isMine ? '4px' : '12px',
+                        borderTopLeftRadius: !isMine ? '4px' : '12px'
                       }}>
-                        {msg.text && <div style={{ fontSize: '14px', lineHeight: 1.5, whiteSpace: 'pre-wrap', color: msg.sender === 'Admin' ? 'var(--primary-foreground, #ffffff)' : 'var(--text-main)' }}>{msg.text}</div>}
+                        {msg.text && <div style={{ fontSize: '14px', lineHeight: 1.5, whiteSpace: 'pre-wrap', color: isMine ? 'var(--primary-foreground, #ffffff)' : 'var(--text-main)' }}>{msg.text}</div>}
                         {msg.image && (
                           <div style={{ marginTop: msg.text ? '12px' : '0', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--overlay-medium)' }}>
                             <img src={msg.image} alt="Adjunto" style={{ display: 'block', maxWidth: '100%', maxHeight: '300px' }} />
@@ -233,7 +242,8 @@ export const StudentSupportPage: React.FC = () => {
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Chat Input */}
@@ -412,23 +422,36 @@ export const StudentSupportPage: React.FC = () => {
                     )}
                   </div>
                   
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'clamp(8px, 3vw, 16px)', marginTop: '12px', flexWrap: 'nowrap' }}>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px', flexWrap: 'wrap' }}>
                     <button 
                       type="button" 
-                      onClick={() => handleCreateTicket('email')}
+                      onClick={() => handleCreateTicket('platform')}
                       disabled={!subject.trim() || !message.trim()}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', background: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '8px', color: 'var(--text-muted)', padding: '12px clamp(8px, 3vw, 24px)', fontSize: 'clamp(11px, 2.8vw, 13px)', fontWeight: 700, cursor: (!subject.trim() || !message.trim()) ? 'not-allowed' : 'pointer', opacity: (!subject.trim() || !message.trim()) ? 0.5 : 1, flex: 1, whiteSpace: 'nowrap' }}
+                      className="btn-primary"
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', borderRadius: '8px', padding: '12px 20px', fontSize: '12.5px', fontWeight: 700, cursor: (!subject.trim() || !message.trim()) ? 'not-allowed' : 'pointer', opacity: (!subject.trim() || !message.trim()) ? 0.5 : 1, flex: 1, minWidth: '180px' }}
                     >
-                      <Mail size={14} /> Enviar por Correo
+                      <Send size={14} /> Registrar Ticket
                     </button>
-                    <button 
-                      type="button" 
-                      onClick={() => handleCreateTicket('whatsapp')}
-                      disabled={!subject.trim() || !message.trim()}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', backgroundColor: '#25D366', border: 'none', borderRadius: '8px', color: '#000', padding: '12px clamp(8px, 3vw, 24px)', fontSize: 'clamp(11px, 2.8vw, 13px)', fontWeight: 700, cursor: (!subject.trim() || !message.trim()) ? 'not-allowed' : 'pointer', opacity: (!subject.trim() || !message.trim()) ? 0.5 : 1, flex: 1, whiteSpace: 'nowrap' }}
-                    >
-                      <MessageSquare size={14} /> Enviar por WhatsApp
-                    </button>
+                    {brand.supportEmail && (
+                      <button 
+                        type="button" 
+                        onClick={() => handleCreateTicket('email')}
+                        disabled={!subject.trim() || !message.trim()}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', background: 'var(--overlay-light)', border: '1px solid var(--border-color)', borderRadius: '8px', color: 'var(--text-main)', padding: '12px 18px', fontSize: '12px', fontWeight: 700, cursor: (!subject.trim() || !message.trim()) ? 'not-allowed' : 'pointer', opacity: (!subject.trim() || !message.trim()) ? 0.5 : 1 }}
+                      >
+                        <Mail size={14} /> Notificar por Correo
+                      </button>
+                    )}
+                    {brand.supportWhatsapp && (
+                      <button 
+                        type="button" 
+                        onClick={() => handleCreateTicket('whatsapp')}
+                        disabled={!subject.trim() || !message.trim()}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', backgroundColor: '#25D366', border: 'none', borderRadius: '8px', color: '#000', padding: '12px 18px', fontSize: '12px', fontWeight: 700, cursor: (!subject.trim() || !message.trim()) ? 'not-allowed' : 'pointer', opacity: (!subject.trim() || !message.trim()) ? 0.5 : 1 }}
+                      >
+                        <MessageSquare size={14} /> WhatsApp
+                      </button>
+                    )}
                   </div>
 
                   {isSent && (
@@ -453,7 +476,7 @@ export const StudentSupportPage: React.FC = () => {
                 {tickets.length > 0 ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {tickets.map(ticket => (
-                      <div key={ticket.id} style={{ padding: '20px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: '#0e0e10', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div key={ticket.id} style={{ padding: '20px', borderRadius: '12px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                           <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--primary)', letterSpacing: '0.05em', fontFamily: 'var(--font-title)' }}>{ticket.id}</span>
                           <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 500 }}>{ticket.date}</span>
