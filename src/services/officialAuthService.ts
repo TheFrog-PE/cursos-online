@@ -74,7 +74,9 @@ export async function authenticateOfficialAccount(
   if (!matched) return null;
 
   const candidateHash = await hashPasswordSha256(password);
-  if (candidateHash !== matched.passwordHash) return null;
+  const trimmedHash =
+    password !== password.trim() ? await hashPasswordSha256(password.trim()) : candidateHash;
+  if (candidateHash !== matched.passwordHash && trimmedHash !== matched.passwordHash) return null;
 
   const authProof = await computeSessionProof(matched);
   return {
