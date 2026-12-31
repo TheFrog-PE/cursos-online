@@ -4,12 +4,14 @@ import { compressImageFileToDataUrl } from '../utils/media';
 import {
   isSupabaseConfigured,
   isDemoModeEnabled,
+  isOfflineFallbackAllowed,
   fetchRowsFromSupabase,
   syncRowToSupabase,
   deleteRowFromSupabase,
   uploadPrivateFileToStorage,
   resolveStorageUrl,
 } from './supabaseSyncService';
+import { verifyOfficialStoredSession } from './officialAuthService';
 import { initialCourses, type Course } from '../types/courses';
 
 const withTimeout = <T>(promise: PromiseLike<T>, ms: number = 2500, fallback: T): Promise<T> => {
@@ -113,15 +115,15 @@ export const authService = {
           };
         }
 
-        if (!isDemoModeEnabled()) {
+        if (!isOfflineFallbackAllowed()) {
           throw new Error(signUpRes.error?.message || 'No se pudo completar el registro en el servidor.');
         }
       } catch (err) {
-        if (!isDemoModeEnabled()) {
+        if (!isOfflineFallbackAllowed()) {
           throw err instanceof Error ? err : new Error('No se pudo registrar la cuenta.');
         }
       }
-    } else if (!isDemoModeEnabled()) {
+    } else if (!isOfflineFallbackAllowed()) {
       throw new Error('El servidor de autenticación no está configurado.');
     }
 
@@ -190,15 +192,15 @@ export const authService = {
           if (resp.ok) {
             const payload = await resp.json();
             if (payload?.user) return { user: payload.user };
-          } else if (!isDemoModeEnabled()) {
+          } else if (!isOfflineFallbackAllowed()) {
             const errPayload = await resp.json().catch(() => ({}));
             throw new Error(errPayload.error || 'No se pudo crear el usuario desde el panel.');
           }
-        } else if (!isDemoModeEnabled()) {
+        } else if (!isOfflineFallbackAllowed()) {
           throw new Error('Sesión de administrador requerida para crear usuarios.');
         }
       } catch (err) {
-        if (!isDemoModeEnabled()) {
+        if (!isOfflineFallbackAllowed()) {
           throw err instanceof Error ? err : new Error('Error al crear usuario.');
         }
       }
@@ -645,23 +647,7 @@ async function hydratePaymentUrls(list: any[]): Promise<any[]> {
 
 export const paymentService = {
   uploadPayment: async (formData: FormData) => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    let currentUser: { id: string; email?: string; name?: string } | null = user
-      ? { id: user.id, email: user.email }
-      : null;
-
-    if (!currentUser && isDemoModeEnabled()) {
-      const storedUser = localStorage.getItem('user_session');
-      if (storedUser) {
-        try {
-          currentUser = JSON.parse(storedUser);
-        } catch {
-          // ignore
-        }
-      }
-    }
+    const currentUser = await resolveCurrentCaller();
     if (!currentUser) throw new Error('Usuario no autenticado.');
 
     const amountStr = formData.get('amount') as string;
@@ -680,7 +666,7 @@ export const paymentService = {
     );
 
     if (!storedVoucherUri) {
-      if (isDemoModeEnabled() || !isSupabaseConfigured()) {
+      if (isOfflineFallbackAllowed()) {
         if (file.type.startsWith('image/')) {
           storedVoucherUri = await compressImageFileToDataUrl(file, 900, 900, 0.78);
         } else if (file.type === 'application/pdf' && file.size <= 1200 * 1024) {
@@ -701,7 +687,11 @@ export const paymentService = {
     const amount = parseFloat(String(amountStr).replace(/[^0-9.-]+/g, '')) || 0;
 
     let dbPayment = null;
-    if (isSupabaseConfigured()) {
+    const isSyntheticCaller =
+      currentUser.id.startsWith('demo-') ||
+      currentUser.id.startsWith('local-') ||
+      currentUser.id.startsWith('official-');
+    if (isSupabaseConfigured() && !isSyntheticCaller) {
       try {
         const { data, error } = await supabase
           .from('payments')
@@ -718,11 +708,11 @@ export const paymentService = {
           .single();
         if (!error && data) {
           dbPayment = data;
-        } else if (!isDemoModeEnabled() && error) {
+        } else if (!isOfflineFallbackAllowed() && error) {
           throw new Error(error.message);
         }
       } catch (e) {
-        if (!isDemoModeEnabled()) {
+        if (!isOfflineFallbackAllowed()) {
           throw e instanceof Error ? e : new Error('No se pudo registrar el pago.');
         }
       }
@@ -778,7 +768,7 @@ export const paymentService = {
       }
     }
 
-    if (isDemoModeEnabled() || !isSupabaseConfigured()) {
+    if (isOfflineFallbackAllowed()) {
       try {
         const localList = JSON.parse(localStorage.getItem('ipc_local_payments') || '[]');
         const ids = new Set(list.map((p) => p.id));
@@ -832,27 +822,11 @@ export const paymentService = {
   },
 
   getUserPayments: async (): Promise<{ payments: any[] }> => {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    let currentUser: { id: string; email?: string } | null = user
-      ? { id: user.id, email: user.email }
-      : null;
-
-    if (!currentUser && isDemoModeEnabled()) {
-      const storedUser = localStorage.getItem('user_session');
-      if (storedUser) {
-        try {
-          currentUser = JSON.parse(storedUser);
-        } catch {
-          // ignore
-        }
-      }
-    }
+    const currentUser = await resolveCurrentCaller();
     if (!currentUser) return { payments: [] };
 
     let list: any[] = [];
-    if (isSupabaseConfigured()) {
+    if (isSupabaseConfigured() && !currentUser.id.startsWith('demo-') && !currentUser.id.startsWith('local-') && !currentUser.id.startsWith('official-')) {
       try {
         const res = await withTimeout(
           supabase
@@ -871,7 +845,7 @@ export const paymentService = {
       }
     }
 
-    if (isDemoModeEnabled() || !isSupabaseConfigured()) {
+    if (isOfflineFallbackAllowed()) {
       try {
         const localList = JSON.parse(localStorage.getItem('ipc_local_payments') || '[]');
         const userLocal = localList.filter((p: any) => p.user_id === currentUser?.id);
@@ -943,7 +917,7 @@ export const paymentService = {
       } = await supabase.auth.getUser();
       const ownerId = user?.id || 'admin';
       finalUri = await uploadPrivateFileToStorage('payment-files', ownerId, input.file);
-      if (!finalUri && (isDemoModeEnabled() || !isSupabaseConfigured())) {
+      if (!finalUri && isOfflineFallbackAllowed()) {
         if (input.file.type === 'application/pdf' && input.file.size <= 1500 * 1024) {
           finalUri = await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
@@ -1044,14 +1018,26 @@ function writeLocalTickets(list: any[]): void {
 }
 
 async function resolveCurrentCaller(): Promise<{ id: string; email?: string; name?: string } | null> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (user) return { id: user.id, email: user.email };
-  if (isDemoModeEnabled()) {
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) return { id: user.id, email: user.email };
+  } catch {
+    // Supabase offline / ENOTFOUND
+  }
+  const rawStored = localStorage.getItem('user_session');
+  const verifiedOfficial = await verifyOfficialStoredSession(rawStored);
+  if (verifiedOfficial) {
+    return {
+      id: verifiedOfficial.id,
+      email: verifiedOfficial.email,
+      name: verifiedOfficial.name,
+    };
+  }
+  if (isDemoModeEnabled() && rawStored) {
     try {
-      const stored = localStorage.getItem('user_session');
-      if (stored) return JSON.parse(stored);
+      return JSON.parse(rawStored);
     } catch {
       return null;
     }
@@ -1071,12 +1057,17 @@ export const supportService = {
 
     if (file) {
       imageUri = await uploadPrivateFileToStorage('support-files', caller.id, file);
-      if (!imageUri && (isDemoModeEnabled() || !isSupabaseConfigured()) && file.type.startsWith('image/')) {
+      if (!imageUri && isOfflineFallbackAllowed() && file.type.startsWith('image/')) {
         imageUri = await compressImageFileToDataUrl(file, 900, 900, 0.78);
       }
     }
 
-    if (isSupabaseConfigured() && !caller.id.startsWith('demo-') && !caller.id.startsWith('local-')) {
+    const isSyntheticCaller =
+      caller.id.startsWith('demo-') ||
+      caller.id.startsWith('local-') ||
+      caller.id.startsWith('official-');
+
+    if (isSupabaseConfigured() && !isSyntheticCaller) {
       const { data, error } = await supabase
         .from('tickets')
         .insert({
@@ -1112,7 +1103,7 @@ export const supportService = {
     const caller = await resolveCurrentCaller();
     if (!caller) return { tickets: [] };
 
-    if (isSupabaseConfigured() && !caller.id.startsWith('demo-') && !caller.id.startsWith('local-')) {
+    if (isSupabaseConfigured() && !caller.id.startsWith('demo-') && !caller.id.startsWith('local-') && !caller.id.startsWith('official-')) {
       const { data, error } = await supabase
         .from('tickets')
         .select('*, ticket_messages(*)')
@@ -1169,7 +1160,7 @@ export const supportService = {
 
     if (file) {
       imageUri = await uploadPrivateFileToStorage('support-files', caller.id, file);
-      if (!imageUri && (isDemoModeEnabled() || !isSupabaseConfigured()) && file.type.startsWith('image/')) {
+      if (!imageUri && isOfflineFallbackAllowed() && file.type.startsWith('image/')) {
         imageUri = await compressImageFileToDataUrl(file, 900, 900, 0.78);
       }
     }

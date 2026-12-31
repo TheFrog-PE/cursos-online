@@ -9,7 +9,7 @@ import {
   fetchRowsFromSupabase,
   syncRowToSupabase,
   deleteRowFromSupabase,
-  isDemoModeEnabled,
+  isOfflineFallbackAllowed,
   isSupabaseConfigured,
 } from './supabaseSyncService';
 
@@ -106,6 +106,21 @@ const SEED_MEMBERS: ClassroomMember[] = [
     subject: 'Matemática y Física',
   },
   {
+    id: 'mem-official-docente',
+    classroomId: 'salon-3a-2026',
+    userEmail: 'docente@thefrog.pe',
+    userName: 'Docente Oficial',
+    role: 'TEACHER',
+    subject: 'Matemática y Física',
+  },
+  {
+    id: 'mem-official-alumno',
+    classroomId: 'salon-3a-2026',
+    userEmail: 'alumno@thefrog.pe',
+    userName: 'Estudiante Oficial',
+    role: 'STUDENT',
+  },
+  {
     id: 'mem-2',
     classroomId: 'salon-3a-2026',
     userEmail: 'quimica@institucion.edu.pe',
@@ -195,7 +210,7 @@ const SEED_AGENDA: AgendaEntry[] = [
 ];
 
 function readList<T>(key: string, demoFallback: T[]): T[] {
-  const fallback = isDemoModeEnabled() || !isSupabaseConfigured() ? demoFallback : [];
+  const fallback = isOfflineFallbackAllowed() ? demoFallback : [];
   try {
     const raw = localStorage.getItem(key);
     if (!raw) {

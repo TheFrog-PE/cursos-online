@@ -9,6 +9,7 @@ import {
   syncRowToSupabase,
   deleteRowFromSupabase,
   isDemoModeEnabled,
+  isOfflineFallbackAllowed,
   isSupabaseConfigured,
 } from './supabaseSyncService';
 import { emailNotificationService } from './emailNotificationService';
@@ -89,7 +90,7 @@ export const communityService = {
     } catch {
       // fallback
     }
-    return isDemoModeEnabled() || !isSupabaseConfigured() ? [...initialBenefits] : [];
+    return isOfflineFallbackAllowed() ? [...initialBenefits] : [];
   },
 
   saveBenefits(list: Benefit[]): void {

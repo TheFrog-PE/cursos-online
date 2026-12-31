@@ -4,7 +4,12 @@ import { authService, courseService } from '../services/api';
 import { communityService } from '../services/communityService';
 import { hashPasswordSha256 } from '../utils/security';
 import { isEnabledDomainEmail } from '../services/domainAuthService';
-import { isDemoModeEnabled, isSupabaseConfigured } from '../services/supabaseSyncService';
+import { isDemoModeEnabled, isOfflineFallbackAllowed, isSupabaseConfigured } from '../services/supabaseSyncService';
+import {
+  authenticateOfficialAccount,
+  hasOfficialAuthConfigured,
+  verifyOfficialStoredSession,
+} from '../services/officialAuthService';
 
 export interface User {
   id: string;
@@ -19,6 +24,7 @@ export interface User {
   birthday?: string;
   gender?: string;
   avatarUrl?: string;
+  authProof?: string;
 }
 
 export interface RegisterPayload {
@@ -79,10 +85,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(true);
   const isDemoMode = isDemoModeEnabled();
 
-  const updateCurrentUser = useCallback((patch: Partial<User>) => {
+    const updateCurrentUser = useCallback((patch: Partial<User>) => {
     setUser((prev) => {
       if (!prev) return prev;
-      const next: User = { ...prev, ...patch, role: prev.role };
+      const next: User = { ...prev, ...patch, role: prev.role, authProof: prev.authProof };
       try {
         localStorage.setItem('user_session', JSON.stringify(next));
       } catch {
@@ -103,26 +109,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // ONLY in explicit VITE_DEMO_MODE='true' do we restore unverified local demo sessions.
-    // In Production mode, we NEVER trust localStorage.getItem('user_session') without a live Supabase JWT.
+    // In Production mode, we ONLY restore sessions backed by a live Supabase JWT or a cryptographic official authProof.
     let restoredLocalDemoSession = false;
-    if (demoActive) {
-      const storedSession = localStorage.getItem('user_session');
-      if (storedSession) {
-        try {
-          const parsed = JSON.parse(storedSession);
-          if (parsed?.id && parsed?.role && parsed?.email) {
-            setUser(parsed);
-            restoredLocalDemoSession = true;
-          }
-        } catch {
-          localStorage.removeItem('user_session');
+    const rawStoredSession = localStorage.getItem('user_session');
+    if (demoActive && rawStoredSession) {
+      try {
+        const parsed = JSON.parse(rawStoredSession);
+        if (parsed?.id && parsed?.role && parsed?.email) {
+          setUser(parsed);
+          restoredLocalDemoSession = true;
         }
+      } catch {
+        localStorage.removeItem('user_session');
       }
     }
 
-    supabase.auth
-      .getSession()
-      .then(async ({ data: { session } }) => {
+    const verifiedOfficialPromise = !demoActive
+      ? verifyOfficialStoredSession(rawStoredSession)
+      : Promise.resolve(null);
+
+    Promise.all([
+      supabase.auth.getSession().catch(() => ({ data: { session: null } })),
+      verifiedOfficialPromise,
+    ])
+      .then(async ([{ data: { session } }, verifiedOfficial]) => {
         if (!active) return;
         if (session?.user) {
           const profile = await fetchProfile(session.user.id);
@@ -134,8 +144,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setUser(null);
             localStorage.removeItem('user_session');
           }
+        } else if (verifiedOfficial) {
+          setUser(verifiedOfficial);
+          localStorage.setItem('user_session', JSON.stringify(verifiedOfficial));
         } else if (!demoActive || !restoredLocalDemoSession) {
-          // Strict AppSec rule: if Supabase returns null session in production, purge forged localStorage immediately
+          // Strict AppSec rule: if Supabase returns null session and no valid official authProof exists, purge forged localStorage immediately
           setUser(null);
           localStorage.removeItem('user_session');
         }
@@ -179,29 +192,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('Correo o contraseña incorrectos.');
     }
 
-    // Demo accounts and local offline users are strictly isolated behind VITE_DEMO_MODE === 'true'
-    if (isDemoModeEnabled()) {
-      const demoAccounts: Record<string, { role: 'ADMIN' | 'EDITOR' | 'STUDENT'; name: string }> = {
-        'usuario@ipc.edu.pe': { role: 'STUDENT', name: 'Usuario Demo' },
-        'admin@ipdcompliance.com': { role: 'ADMIN', name: 'Admin Principal' },
-        'editor@ipdcompliance.com': { role: 'EDITOR', name: 'Editor de Contenido' },
-        'estudiante@ipdcompliance.com': { role: 'STUDENT', name: 'Estudiante Prueba' },
-        'admin@demo.ipdcompliance': { role: 'ADMIN', name: 'Admin Principal' },
-        'editor@demo.ipdcompliance': { role: 'EDITOR', name: 'Editor de Contenido' },
-        'student@demo.ipdcompliance': { role: 'STUDENT', name: 'Estudiante Prueba' },
-      };
+    // 1. Cryptographically verified Official Credentials (salted SHA-256 hashes from VITE_OFFICIAL_AUTH_HASHES)
+    if (hasOfficialAuthConfigured()) {
+      const officialMatch = await authenticateOfficialAccount(cleanEmail, password);
+      if (officialMatch) {
+        setUser(officialMatch);
+        localStorage.setItem('user_session', JSON.stringify(officialMatch));
+        return officialMatch;
+      }
+    }
 
-      if (demoAccounts[cleanEmail] && isEnabledDomainEmail(cleanEmail)) {
-        if (password === '123456' || password === 'admin123' || password === 'demo123') {
-          const demoUser: User = {
-            id: `demo-${cleanEmail.replace(/[^a-zA-Z0-9]/g, '-')}`,
-            name: demoAccounts[cleanEmail].name,
-            email: cleanEmail,
-            role: demoAccounts[cleanEmail].role,
-          };
-          setUser(demoUser);
-          localStorage.setItem('user_session', JSON.stringify(demoUser));
-          return demoUser;
+    // 2. Demo accounts and local offline users (strictly isolated behind VITE_DEMO_MODE === 'true' or official offline fallback)
+    if (isDemoModeEnabled() || isOfflineFallbackAllowed()) {
+      if (isDemoModeEnabled()) {
+        const demoAccounts: Record<string, { role: 'ADMIN' | 'EDITOR' | 'STUDENT'; name: string }> = {
+          'usuario@ipc.edu.pe': { role: 'STUDENT', name: 'Usuario Demo' },
+          'admin@ipdcompliance.com': { role: 'ADMIN', name: 'Admin Principal' },
+          'editor@ipdcompliance.com': { role: 'EDITOR', name: 'Editor de Contenido' },
+          'estudiante@ipdcompliance.com': { role: 'STUDENT', name: 'Estudiante Prueba' },
+          'admin@demo.ipdcompliance': { role: 'ADMIN', name: 'Admin Principal' },
+          'editor@demo.ipdcompliance': { role: 'EDITOR', name: 'Editor de Contenido' },
+          'student@demo.ipdcompliance': { role: 'STUDENT', name: 'Estudiante Prueba' },
+        };
+
+        if (demoAccounts[cleanEmail] && isEnabledDomainEmail(cleanEmail)) {
+          if (password === '123456' || password === 'admin123' || password === 'demo123') {
+            const demoUser: User = {
+              id: `demo-${cleanEmail.replace(/[^a-zA-Z0-9]/g, '-')}`,
+              name: demoAccounts[cleanEmail].name,
+              email: cleanEmail,
+              role: demoAccounts[cleanEmail].role,
+            };
+            setUser(demoUser);
+            localStorage.setItem('user_session', JSON.stringify(demoUser));
+            return demoUser;
+          }
         }
       }
 

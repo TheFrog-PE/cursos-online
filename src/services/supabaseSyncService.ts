@@ -20,6 +20,12 @@ export function isDemoModeEnabled(): boolean {
   return String(import.meta.env.VITE_DEMO_MODE).toLowerCase() === 'true';
 }
 
+export function isOfflineFallbackAllowed(): boolean {
+  if (isDemoModeEnabled() || !isSupabaseConfigured()) return true;
+  const rawOfficial = import.meta.env.VITE_OFFICIAL_AUTH_HASHES;
+  return Boolean(rawOfficial && typeof rawOfficial === 'string' && rawOfficial.trim().startsWith('['));
+}
+
 export async function uploadMediaToStorage(
   file: File,
   folder: 'logos' | 'thumbnails' | 'avatars',

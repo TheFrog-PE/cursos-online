@@ -6,7 +6,7 @@
 import {
   fetchRowsFromSupabase,
   syncRowToSupabase,
-  isDemoModeEnabled,
+  isOfflineFallbackAllowed,
   isSupabaseConfigured,
 } from './supabaseSyncService';
 
@@ -83,7 +83,7 @@ const SEED_SUBMISSIONS: ClassroomSubmission[] = [
 ];
 
 function readList<T>(key: string, demoFallback: T[]): T[] {
-  const fallback = isDemoModeEnabled() || !isSupabaseConfigured() ? demoFallback : [];
+  const fallback = isOfflineFallbackAllowed() ? demoFallback : [];
   try {
     const raw = localStorage.getItem(key);
     if (!raw) {

@@ -206,4 +206,82 @@ describe('AuthContext', () => {
     expect(screen.getByTestId('user-email')).toHaveTextContent('none');
     vi.unstubAllEnvs();
   });
+
+  it('authenticates official hashed credentials in production mode and rejects tampered role in localStorage', async () => {
+    const strongPass = 'Tf#8Jw3X$';
+    const passHash = await hashPasswordSha256(strongPass);
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
+    vi.stubEnv(
+      'VITE_OFFICIAL_AUTH_HASHES',
+      JSON.stringify([
+        {
+          id: 'official-alumno-thefrog',
+          name: 'Estudiante Oficial',
+          email: 'alumno@thefrog.pe',
+          role: 'STUDENT',
+          passwordHash: passHash,
+        },
+      ]),
+    );
+
+    function OfficialHarness() {
+      const { user, isLoading, login } = useAuth();
+      return (
+        <div>
+          <span data-testid="off-loading">{String(isLoading)}</span>
+          <span data-testid="off-email">{user?.email ?? 'none'}</span>
+          <span data-testid="off-role">{user?.role ?? 'none'}</span>
+          <button
+            type="button"
+            onClick={() => {
+              void login('alumno@thefrog.pe', strongPass);
+            }}
+          >
+            Login Official
+          </button>
+        </div>
+      );
+    }
+
+    const { unmount } = render(
+      <AuthProvider>
+        <OfficialHarness />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('off-loading')).toHaveTextContent('false'));
+    await act(async () => {
+      screen.getByText('Login Official').click();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('off-email')).toHaveTextContent('alumno@thefrog.pe');
+      expect(screen.getByTestId('off-role')).toHaveTextContent('STUDENT');
+    });
+
+    // Remount preserves cryptographically proven session
+    unmount();
+    const remounted = render(
+      <AuthProvider>
+        <OfficialHarness />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('off-loading')).toHaveTextContent('false'));
+    expect(screen.getByTestId('off-email')).toHaveTextContent('alumno@thefrog.pe');
+    remounted.unmount();
+
+    // Tampering role STUDENT -> ADMIN in DevTools invalidates authProof and purges session
+    const stored = JSON.parse(localStorage.getItem('user_session')!);
+    stored.role = 'ADMIN';
+    localStorage.setItem('user_session', JSON.stringify(stored));
+
+    render(
+      <AuthProvider>
+        <OfficialHarness />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('off-loading')).toHaveTextContent('false'));
+    expect(screen.getByTestId('off-email')).toHaveTextContent('none');
+    expect(localStorage.getItem('user_session')).toBeNull();
+    vi.unstubAllEnvs();
+  });
 });

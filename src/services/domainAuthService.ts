@@ -9,6 +9,7 @@
 const ENABLED_DOMAINS_KEY = 'ipc_enabled_domains';
 
 export const DEFAULT_ENABLED_DOMAINS: ReadonlyArray<string> = [
+  'thefrog.pe',
   'ipc.edu.pe',
   'ipdcompliance.com',
   'demo.ipdcompliance',
