@@ -133,6 +133,132 @@ export function getContrastTextColor(hex: string): '#ffffff' | '#0f172a' {
   return contrastWhite >= contrastDark ? '#ffffff' : '#0f172a';
 }
 
+export function getContrastRatio(hexA: string, hexB: string): number {
+  const lumA = getRelativeLuminance(hexA);
+  const lumB = getRelativeLuminance(hexB);
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function getWcagContrastBadge(primaryHex: string): {
+  ratio: number;
+  ratioText: string;
+  grade: 'AAA' | 'AA' | 'AA+';
+} {
+  const normalized = normalizeHexColor(primaryHex) ?? DEFAULT_FALLBACK_HEX;
+  const fg = getContrastTextColor(normalized);
+  const ratio = getContrastRatio(normalized, fg);
+  const ratioText = `${ratio.toFixed(2)}:1`;
+  const grade = ratio >= 7 ? 'AAA' : ratio >= 4.5 ? 'AA' : 'AA+';
+  return { ratio, ratioText, grade };
+}
+
+export function hexToHsv(hex: string): { h: number; s: number; v: number } {
+  const rgb = hexToRgb(hex) ?? { r: 0, g: 78, b: 187 };
+  const r = rgb.r / 255;
+  const g = rgb.g / 255;
+  const b = rgb.b / 255;
+
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) {
+      h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    } else if (max === g) {
+      h = ((b - r) / d + 2) * 60;
+    } else {
+      h = ((r - g) / d + 4) * 60;
+    }
+  }
+
+  const s = max === 0 ? 0 : (d / max) * 100;
+  const v = max * 100;
+  return { h, s, v };
+}
+
+export function hsvToHex(h: number, s: number, v: number): string {
+  const hue = ((h % 360) + 360) % 360;
+  const sat = Math.max(0, Math.min(100, s)) / 100;
+  const val = Math.max(0, Math.min(100, v)) / 100;
+
+  const c = val * sat;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = val - c;
+
+  let r1 = 0;
+  let g1 = 0;
+  let b1 = 0;
+
+  if (hue < 60) {
+    r1 = c;
+    g1 = x;
+  } else if (hue < 120) {
+    r1 = x;
+    g1 = c;
+  } else if (hue < 180) {
+    g1 = c;
+    b1 = x;
+  } else if (hue < 240) {
+    g1 = x;
+    b1 = c;
+  } else if (hue < 300) {
+    r1 = x;
+    b1 = c;
+  } else {
+    r1 = c;
+    b1 = x;
+  }
+
+  return rgbToHex((r1 + m) * 255, (g1 + m) * 255, (b1 + m) * 255);
+}
+
+export function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const rgb = hexToRgb(hex) ?? { r: 0, g: 78, b: 187 };
+  const r = rgb.r / 255;
+  const g = rgb.g / 255;
+  const b = rgb.b / 255;
+
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+
+  let h = 0;
+  let s = 0;
+
+  if (d !== 0) {
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) {
+      h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    } else if (max === g) {
+      h = ((b - r) / d + 2) * 60;
+    } else {
+      h = ((r - g) / d + 4) * 60;
+    }
+  }
+
+  return {
+    h: Math.round(h),
+    s: Math.round(s * 100),
+    l: Math.round(l * 100),
+  };
+}
+
+export function getBrandTonalScale(hex: string): string[] {
+  const normalized = normalizeHexColor(hex) ?? DEFAULT_FALLBACK_HEX;
+  return [
+    mixHex(normalized, '#050B18', 0.42),
+    normalized,
+    mixHex(normalized, '#FFFFFF', 0.26),
+    mixHex(normalized, '#FFFFFF', 0.56),
+    mixHex(normalized, '#FFFFFF', 0.84),
+  ];
+}
+
 function ensureReadableOnDark(hex: string): string {
   if (getRelativeLuminance(hex) >= 0.3) return hex;
   let low = 0;

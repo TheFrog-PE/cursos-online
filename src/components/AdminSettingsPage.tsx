@@ -19,6 +19,8 @@ import {
   BookMarked,
   Plus,
   Trash2,
+  Upload,
+  Copy,
 } from 'lucide-react';
 import { communityService } from '../services/communityService';
 import {
@@ -42,6 +44,12 @@ import {
   BRAND_COLOR_PALETTES,
   normalizeHexColor,
   getContrastTextColor,
+  getWcagContrastBadge,
+  hexToRgb,
+  hexToHsv,
+  hsvToHex,
+  hexToHsl,
+  getBrandTonalScale,
 } from '../utils/brandColor';
 
 export const AdminSettingsPage: React.FC = () => {
@@ -400,6 +408,68 @@ export const AdminSettingsPage: React.FC = () => {
   };
 
   const activeLogoSrc = logoPreview || brandLogo;
+  const [colorFormat, setColorFormat] = useState<'HEX' | 'RGB' | 'HSL'>('HEX');
+  const [copiedHex, setCopiedHex] = useState(false);
+  const svPlaneRef = useRef<HTMLDivElement>(null);
+  const isDraggingSvRef = useRef(false);
+  const hueMemoryRef = useRef<number>(hexToHsv(initialColor).h);
+
+  const hsv = hexToHsv(previewColor);
+  if (hsv.s > 0.5 && hsv.v > 0.5) {
+    hueMemoryRef.current = hsv.h;
+  }
+  const activeHue = hsv.s > 0.5 && hsv.v > 0.5 ? hsv.h : hueMemoryRef.current;
+  const activeRgb = hexToRgb(previewColor) ?? { r: 0, g: 78, b: 187 };
+  const activeHsl = hexToHsl(previewColor);
+  const wcagBadge = getWcagContrastBadge(previewColor);
+  const tonalScale = getBrandTonalScale(previewColor);
+  const previewForeground = getContrastTextColor(previewColor);
+  const liveCompanyName = brandName.trim() || DEFAULT_BRAND.name;
+  const liveCompanyInitials =
+    liveCompanyName
+      .split(/\s+/)
+      .filter((w) => w.length > 0 && !['de', 'del', 'la', 'el', 'los', 'las', 'y', 'e'].includes(w.toLowerCase()))
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join('') || liveCompanyName.slice(0, 2).toUpperCase();
+
+  const formattedStudioValue =
+    colorFormat === 'HEX'
+      ? previewColor
+      : colorFormat === 'RGB'
+        ? `${activeRgb.r}, ${activeRgb.g}, ${activeRgb.b}`
+        : `${activeHsl.h}°, ${activeHsl.s}%, ${activeHsl.l}%`;
+
+  const handleCopyValue = (val: string) => {
+    navigator.clipboard?.writeText(val);
+    setCopiedHex(true);
+    window.setTimeout(() => setCopiedHex(false), 1600);
+  };
+
+  const applySvFromClientCoords = (clientX: number, clientY: number) => {
+    const el = svPlaneRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const nextS = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    const nextV = Math.max(0, Math.min(100, 100 - ((clientY - rect.top) / rect.height) * 100));
+    const nextHex = hsvToHex(activeHue, nextS, nextV);
+    setPreviewColor(nextHex);
+    setHexInput(nextHex);
+    setColorError(null);
+  };
+
+  const handleHueRangeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextHue = Number(e.target.value);
+    if (Number.isNaN(nextHue)) return;
+    hueMemoryRef.current = nextHue;
+    const nextS = hsv.s < 4 ? 85 : hsv.s;
+    const nextV = hsv.v < 6 ? 85 : hsv.v;
+    const nextHex = hsvToHex(nextHue, nextS, nextV);
+    setPreviewColor(nextHex);
+    setHexInput(nextHex);
+    setColorError(null);
+  };
 
   return (
     <div
@@ -594,24 +664,71 @@ export const AdminSettingsPage: React.FC = () => {
           className="settings-section"
           style={{
             backgroundColor: 'var(--overlay-light)',
-            border: '1px solid var(--overlay-light)',
-            borderRadius: '16px',
-            padding: '32px 40px',
+            border: '1px solid var(--border-color)',
+            borderRadius: '18px',
+            padding: '28px 32px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-            <Palette size={20} color="var(--primary)" />
-            <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
-              Identidad de la Empresa
-            </h2>
+          {/* Header + WCAG Contrast Pill */}
+          <div className="brand-identity-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--primary-tint)',
+                  border: '1px solid var(--primary-border)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Palette size={15} color="var(--primary-text, var(--primary))" />
+              </span>
+              <h2
+                style={{
+                  fontSize: '15px',
+                  fontWeight: 800,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: 'var(--text-main)',
+                  margin: 0,
+                }}
+              >
+                Identidad de la Empresa
+              </h2>
+            </div>
+
+            <span
+              className={`brand-wcag-badge${wcagBadge.grade === 'AA' ? ' is-aa' : wcagBadge.grade === 'AA+' ? ' is-warn' : ''}`}
+              title="Relación de contraste WCAG 2.1 entre el color primario y su texto sobre botones"
+            >
+              <CheckCircle2 size={12} />
+              <span>
+                {wcagBadge.ratioText} {wcagBadge.grade}
+              </span>
+            </span>
           </div>
-          <p style={{ margin: '0 0 24px 0', fontSize: '13px', color: 'var(--text-muted)' }}>
+
+          <p
+            style={{
+              margin: '0 0 22px 0',
+              paddingBottom: '18px',
+              borderBottom: '1px solid var(--border-color)',
+              fontSize: '13px',
+              lineHeight: 1.55,
+              color: 'var(--text-muted)',
+            }}
+          >
             Personaliza el nombre, el logo y la paleta primaria de la institución. Los cambios se
             previsualizan en tiempo real y se aplican globalmente al guardar.
           </p>
 
+          {/* Upper 2-column grid: Left (Name + 2x4 Palettes) | Right (Logo Dropzone + Compact Live Preview) */}
           <div className="brand-settings-grid">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div>
                 <label
                   htmlFor="brand-name-input"
@@ -635,12 +752,13 @@ export const AdminSettingsPage: React.FC = () => {
                   placeholder="Nombre de la empresa"
                   style={{
                     width: '100%',
-                    backgroundColor: 'var(--overlay-light)',
+                    backgroundColor: 'var(--bg-main)',
                     border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                    padding: '14px 16px',
+                    borderRadius: '10px',
+                    padding: '13px 16px',
                     color: 'var(--text-main)',
                     fontSize: '14px',
+                    fontWeight: 500,
                     outline: 'none',
                   }}
                 />
@@ -676,7 +794,7 @@ export const AdminSettingsPage: React.FC = () => {
                           style={{ backgroundColor: palette.primaryColor }}
                         >
                           {isActive && (
-                            <Check size={14} color={getContrastTextColor(palette.primaryColor)} />
+                            <Check size={15} strokeWidth={2.5} color={getContrastTextColor(palette.primaryColor)} />
                           )}
                         </span>
                         <span className="brand-palette-meta">
@@ -688,250 +806,497 @@ export const AdminSettingsPage: React.FC = () => {
                   })}
                 </div>
               </div>
+            </div>
 
-              <div>
+            {/* Right column stack: Logo Card + Compact Live Preview Card */}
+            <div className="brand-side-stack">
+              <div className="brand-side-card">
+                <div
+                  className="brand-logo-dropzone"
+                  onClick={() => logoInputRef.current?.click()}
+                  title="Haz clic para subir o reemplazar el logo institucional"
+                >
+                  {activeLogoSrc ? (
+                    <img
+                      src={activeLogoSrc}
+                      alt="Logo de la empresa"
+                      style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '10px' }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '7px',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      <Image size={24} />
+                      <span style={{ fontSize: '11.5px', fontWeight: 600 }}>Sin logo · PNG o WEBP</span>
+                    </div>
+                  )}
+                  {activeLogoSrc ? (
+                    <button
+                      type="button"
+                      aria-label="Eliminar logo"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveLogo();
+                      }}
+                      style={{
+                        position: 'absolute',
+                        top: '8px',
+                        right: '8px',
+                        background: 'rgba(0, 0, 0, 0.65)',
+                        border: 'none',
+                        borderRadius: '50%',
+                        width: '26px',
+                        height: '26px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#fff',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <ImageMinus size={13} />
+                    </button>
+                  ) : null}
+                </div>
+
                 <label
-                  htmlFor="brand-hex-input"
                   style={{
                     display: 'block',
                     fontSize: '10px',
                     color: 'var(--text-muted)',
                     letterSpacing: '0.15em',
                     fontWeight: 700,
-                    marginBottom: '8px',
+                    margin: 0,
                     textTransform: 'uppercase',
+                    textAlign: 'center',
                   }}
                 >
-                  COLOR PRIMARIO DE MARCA (SELECTOR Y HEXADECIMAL)
+                  LOGO DE LA EMPRESA
                 </label>
-                <div className="brand-color-inputs-row">
-                  <div className="brand-color-picker-wrap">
-                    <input
-                      id="brand-color-picker"
-                      type="color"
-                      aria-label="Selector visual de color primario"
-                      className="brand-color-picker"
-                      value={previewColor}
-                      onChange={handleVisualColorChange}
-                    />
-                  </div>
-                  <input
-                    id="brand-hex-input"
-                    type="text"
-                    aria-label="Código hexadecimal del color primario"
-                    aria-invalid={colorError ? 'true' : 'false'}
-                    className={`brand-hex-input${colorError ? ' is-invalid' : ''}`}
-                    value={hexInput}
-                    onChange={handleHexInputChange}
-                    onBlur={handleHexInputBlur}
-                    placeholder="#004EBB"
-                  />
-                  <button
-                    type="button"
-                    className="brand-reset-color-btn"
-                    onClick={handleResetDraftColor}
-                    title="Restablecer color por defecto"
-                  >
-                    <RotateCcw size={14} /> Restablecer
-                  </button>
-                </div>
-                {colorError && (
+
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept={ALLOWED_LOGO_TYPES.join(',')}
+                  onChange={handleImageChange}
+                  style={{ display: 'none' }}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => logoInputRef.current?.click()}
+                  style={{
+                    background: 'var(--primary)',
+                    border: 'none',
+                    borderRadius: '9px',
+                    color: 'var(--primary-foreground, #ffffff)',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    padding: '10px 18px',
+                    cursor: 'pointer',
+                    width: '100%',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    transition: 'background 0.2s',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = 'var(--primary-hover)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'var(--primary)';
+                  }}
+                >
+                  <Upload size={14} /> Seleccionar logo
+                </button>
+
+                {logoError && (
                   <div className="brand-color-error" role="alert">
                     <AlertCircle size={14} />
-                    <span>{colorError}</span>
+                    <span>{logoError}</span>
                   </div>
                 )}
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>
-                  Acepta códigos hexadecimales #RRGGBB o #RGB. Se refleja en botones, navegación y
-                  acentos tras guardar.
-                </div>
+                {removingLogo && (
+                  <span style={{ fontSize: '11.5px', color: '#ef4444', fontWeight: 600, textAlign: 'center' }}>
+                    (se eliminará al guardar)
+                  </span>
+                )}
               </div>
 
-              {/* Fondos y Overlays personalizados */}
-              <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid var(--border-color)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
-                  <label style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, textTransform: 'uppercase', margin: 0 }}>
-                    FONDOS Y OVERLAYS (OPCIONAL)
-                  </label>
-                  {(bgColorDraft || surfaceColorDraft) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBgColorDraft('');
-                        setSurfaceColorDraft('');
-                      }}
-                      style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                    >
-                      <RotateCcw size={12} /> Usar tema por defecto
-                    </button>
-                  )}
+              {/* Compact Right-Column Live Preview Card */}
+              <div className="brand-side-card" data-testid="brand-compact-preview">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      letterSpacing: '0.14em',
+                      textTransform: 'uppercase',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    VISTA PREVIA EN VIVO
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      padding: '2px 9px',
+                      borderRadius: '999px',
+                      backgroundColor: 'var(--primary-tint)',
+                      color: 'var(--primary-text, var(--primary))',
+                      border: '1px solid var(--primary-border)',
+                    }}
+                  >
+                    Activo
+                  </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
-                  <div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>Fondo principal</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <input
-                        id="brand-bg-picker"
-                        type="color"
-                        aria-label="Color de fondo principal"
-                        value={normalizeHexColor(bgColorDraft) || (theme === 'light' ? '#F8FAFC' : '#0A0D14')}
-                        onChange={e => setBgColorDraft(e.target.value.toUpperCase())}
-                        style={{ width: '38px', height: '38px', padding: '2px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)', cursor: 'pointer' }}
-                      />
-                      <input
-                        id="brand-bg-hex-input"
-                        type="text"
-                        placeholder="#0A0D14"
-                        value={bgColorDraft}
-                        onChange={e => setBgColorDraft(e.target.value)}
-                        style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '9px 10px', color: 'var(--text-main)', fontSize: '12px', fontFamily: 'monospace', outline: 'none' }}
-                      />
+                <div className="brand-mini-preview-inner">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    <div
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '50%',
+                        backgroundColor: previewColor,
+                        color: previewForeground,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '11px',
+                        fontWeight: 800,
+                        flexShrink: 0,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {activeLogoSrc ? (
+                        <img
+                          src={activeLogoSrc}
+                          alt=""
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                        />
+                      ) : (
+                        liveCompanyInitials
+                      )}
                     </div>
+                    <span
+                      style={{
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        color: 'var(--text-main)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {liveCompanyName}
+                    </span>
                   </div>
 
-                  <div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>Tarjetas y Overlays</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <input
-                        id="brand-surface-picker"
-                        type="color"
-                        aria-label="Color de tarjetas y overlays"
-                        value={normalizeHexColor(surfaceColorDraft) || (theme === 'light' ? '#FFFFFF' : '#111622')}
-                        onChange={e => setSurfaceColorDraft(e.target.value.toUpperCase())}
-                        style={{ width: '38px', height: '38px', padding: '2px', borderRadius: '8px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-main)', cursor: 'pointer' }}
-                      />
-                      <input
-                        id="brand-surface-hex-input"
-                        type="text"
-                        placeholder="#111622"
-                        value={surfaceColorDraft}
-                        onChange={e => setSurfaceColorDraft(e.target.value)}
-                        style={{ flex: 1, minWidth: 0, backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '9px 10px', color: 'var(--text-main)', fontSize: '12px', fontFamily: 'monospace', outline: 'none' }}
-                      />
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '6px 13px',
+                        borderRadius: '7px',
+                        backgroundColor: previewColor,
+                        color: previewForeground,
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                      }}
+                    >
+                      Acción primaria
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '11.5px',
+                        fontWeight: 600,
+                        color: 'var(--primary-text, var(--primary))',
+                      }}
+                    >
+                      Enlace activo
+                    </span>
                   </div>
                 </div>
               </div>
             </div>
+          </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', alignItems: 'center' }}>
-              <div
-                style={{
-                  width: '150px',
-                  height: '150px',
-                  borderRadius: '16px',
-                  backgroundColor: 'var(--overlay-light)',
-                  border: '1px solid var(--border-color)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
-                  position: 'relative',
-                }}
+          {/* Middle Section: Primary Color Selector + Interactive 2D Studio */}
+          <div style={{ marginTop: '24px', paddingTop: '22px', borderTop: '1px solid var(--border-color)' }}>
+            <label
+              htmlFor="brand-hex-input"
+              style={{
+                display: 'block',
+                fontSize: '10px',
+                color: 'var(--text-muted)',
+                letterSpacing: '0.15em',
+                fontWeight: 700,
+                marginBottom: '10px',
+                textTransform: 'uppercase',
+              }}
+            >
+              COLOR PRIMARIO DE MARCA (SELECTOR Y HEXADECIMAL)
+            </label>
+
+            <div className="brand-color-inputs-row">
+              <div className="brand-color-picker-wrap">
+                <input
+                  id="brand-color-picker"
+                  type="color"
+                  aria-label="Selector visual de color primario"
+                  className="brand-color-picker"
+                  value={previewColor}
+                  onChange={handleVisualColorChange}
+                />
+              </div>
+
+              <div className="brand-hex-input-shell">
+                <input
+                  id="brand-hex-input"
+                  type="text"
+                  aria-label="Código hexadecimal del color primario"
+                  aria-invalid={colorError ? 'true' : 'false'}
+                  className={`brand-hex-input${colorError ? ' is-invalid' : ''}`}
+                  value={hexInput}
+                  onChange={handleHexInputChange}
+                  onBlur={handleHexInputBlur}
+                  placeholder="#004EBB"
+                />
+                <button
+                  type="button"
+                  className="brand-hex-copy-btn"
+                  onClick={() => handleCopyValue(previewColor)}
+                  title="Copiar código hexadecimal"
+                >
+                  {copiedHex ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="brand-reset-color-btn"
+                onClick={handleResetDraftColor}
+                title="Restablecer color por defecto"
               >
-                {activeLogoSrc ? (
-                  <img
-                    src={activeLogoSrc}
-                    alt="Logo de la empresa"
-                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                  />
-                ) : (
-                  <div
+                <RotateCcw size={14} /> Restablecer
+              </button>
+            </div>
+
+            {colorError && (
+              <div className="brand-color-error" role="alert">
+                <AlertCircle size={14} />
+                <span>{colorError}</span>
+              </div>
+            )}
+
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>
+              Acepta códigos hexadecimales #RRGGBB o #RGB. Se refleja en botones, navegación y
+              acentos tras guardar.
+            </div>
+
+            {/* Interactive 2D Color Studio Card (SV Plane + Rainbow Hue + HEX/RGB/HSL + Tonal Scale) */}
+            <div className="brand-color-studio-card">
+              <div>
+                <div
+                  ref={svPlaneRef}
+                  className="brand-sv-plane"
+                  style={{
+                    backgroundColor: `hsl(${Math.round(activeHue)}, 100%, 50%)`,
+                    backgroundImage:
+                      'linear-gradient(to top, #000000, transparent), linear-gradient(to right, #ffffff, transparent)',
+                  }}
+                  onPointerDown={(e) => {
+                    isDraggingSvRef.current = true;
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    applySvFromClientCoords(e.clientX, e.clientY);
+                  }}
+                  onPointerMove={(e) => {
+                    if (!isDraggingSvRef.current) return;
+                    applySvFromClientCoords(e.clientX, e.clientY);
+                  }}
+                  onPointerUp={(e) => {
+                    isDraggingSvRef.current = false;
+                    e.currentTarget.releasePointerCapture?.(e.pointerId);
+                  }}
+                  onPointerCancel={() => {
+                    isDraggingSvRef.current = false;
+                  }}
+                >
+                  <span
+                    className="brand-sv-cursor"
                     style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: '8px',
+                      left: `${hsv.s}%`,
+                      top: `${100 - hsv.v}%`,
+                      backgroundColor: previewColor,
+                    }}
+                  />
+                </div>
+
+                <input
+                  type="range"
+                  min={0}
+                  max={360}
+                  value={Math.round(activeHue)}
+                  onChange={handleHueRangeChange}
+                  aria-label="Matiz del color primario"
+                  className="brand-hue-range"
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      letterSpacing: '0.14em',
+                      textTransform: 'uppercase',
                       color: 'var(--text-muted)',
                     }}
                   >
-                    <Image size={32} />
-                    <span style={{ fontSize: '12px', fontWeight: 600 }}>Sin logo</span>
+                    VALORES
+                  </span>
+
+                  <div className="brand-format-tabs">
+                    {(['HEX', 'RGB', 'HSL'] as const).map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        className={`brand-format-tab${colorFormat === fmt ? ' is-selected' : ''}`}
+                        onClick={() => setColorFormat(fmt)}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
                   </div>
-                )}
-                {activeLogoSrc ? (
-                  <button
-                    type="button"
-                    aria-label="Eliminar logo"
-                    onClick={handleRemoveLogo}
+                </div>
+
+                <button
+                  type="button"
+                  className="brand-studio-readout"
+                  onClick={() => handleCopyValue(formattedStudioValue)}
+                  title="Haz clic para copiar valor"
+                >
+                  <span
                     style={{
-                      position: 'absolute',
-                      top: '8px',
-                      right: '8px',
-                      background: 'rgba(0, 0, 0, 0.6)',
-                      border: 'none',
-                      borderRadius: '50%',
-                      width: '28px',
-                      height: '28px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#fff',
-                      cursor: 'pointer',
-                      fontSize: '12px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      letterSpacing: '0.08em',
+                      color: 'var(--text-muted)',
                     }}
                   >
-                    <ImageMinus size={14} />
-                  </button>
-                ) : null}
-              </div>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '10px',
-                  color: 'var(--text-muted)',
-                  letterSpacing: '0.15em',
-                  fontWeight: 700,
-                  marginBottom: '4px',
-                  textTransform: 'uppercase',
-                  textAlign: 'center',
-                }}
-              >
-                LOGO DE LA EMPRESA
-              </label>
-              <input
-                ref={logoInputRef}
-                type="file"
-                accept={ALLOWED_LOGO_TYPES.join(',')}
-                onChange={handleImageChange}
-                style={{ display: 'none' }}
-              />
-              <button
-                type="button"
-                onClick={() => logoInputRef.current?.click()}
-                style={{
-                  background: 'var(--primary)',
-                  border: 'none',
-                  borderRadius: '8px',
-                  color: 'var(--primary-foreground, #ffffff)',
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  padding: '12px 24px',
-                  cursor: 'pointer',
-                  width: '100%',
-                  transition: 'background 0.2s',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'var(--primary-hover)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'var(--primary)';
-                }}
-              >
-                Seleccionar logo
-              </button>
-              {logoError && (
-                <div className="brand-color-error" role="alert">
-                  <AlertCircle size={14} />
-                  <span>{logoError}</span>
+                    {colorFormat}
+                  </span>
+                  <span style={{ fontSize: '13px', fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-main)' }}>
+                    {formattedStudioValue}
+                  </span>
+                </button>
+
+                <div>
+                  <div
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      letterSpacing: '0.14em',
+                      textTransform: 'uppercase',
+                      color: 'var(--text-muted)',
+                      marginBottom: '8px',
+                    }}
+                  >
+                    ESCALA TONAL
+                  </div>
+                  <div className="brand-tonal-scale-row">
+                    {tonalScale.map((toneHex, idx) => (
+                      <button
+                        key={`${toneHex}-${idx}`}
+                        type="button"
+                        className="brand-tonal-swatch"
+                        style={{ backgroundColor: toneHex }}
+                        onClick={() => handleSelectPalette(toneHex)}
+                        title={`Aplicar tono ${toneHex}`}
+                      />
+                    ))}
+                  </div>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Section: Fondos y Overlays personalizados */}
+          <div style={{ marginTop: '22px', paddingTop: '20px', borderTop: '1px solid var(--border-color)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
+              <label style={{ fontSize: '10px', color: 'var(--text-muted)', letterSpacing: '0.15em', fontWeight: 700, textTransform: 'uppercase', margin: 0 }}>
+                FONDOS Y OVERLAYS (OPCIONAL)
+              </label>
+              {(bgColorDraft || surfaceColorDraft) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBgColorDraft('');
+                    setSurfaceColorDraft('');
+                  }}
+                  style={{ background: 'none', border: 'none', color: 'var(--primary-text, var(--primary))', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                >
+                  <RotateCcw size={12} /> Usar tema por defecto
+                </button>
               )}
-              {removingLogo && (
-                <span style={{ fontSize: '12px', color: '#ef4444', fontWeight: 600 }}>
-                  (se eliminará al guardar)
-                </span>
-              )}
+            </div>
+
+            <div className="brand-surfaces-grid">
+              <div>
+                <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginBottom: '7px', fontWeight: 600 }}>Fondo principal</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <input
+                    id="brand-bg-picker"
+                    type="color"
+                    aria-label="Color de fondo principal"
+                    value={normalizeHexColor(bgColorDraft) || (theme === 'light' ? '#F8FAFC' : '#0A0D14')}
+                    onChange={(e) => setBgColorDraft(e.target.value.toUpperCase())}
+                    style={{ width: '40px', height: '40px', padding: '3px', borderRadius: '9px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-card)', cursor: 'pointer', flexShrink: 0 }}
+                  />
+                  <input
+                    id="brand-bg-hex-input"
+                    type="text"
+                    placeholder="#0A0D14"
+                    value={bgColorDraft}
+                    onChange={(e) => setBgColorDraft(e.target.value)}
+                    style={{ flex: 1, minWidth: 0, height: '40px', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '9px', padding: '0 14px', color: 'var(--text-main)', fontSize: '12.5px', fontFamily: 'monospace', fontWeight: 600, outline: 'none' }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginBottom: '7px', fontWeight: 600 }}>Tarjetas y Overlays</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <input
+                    id="brand-surface-picker"
+                    type="color"
+                    aria-label="Color de tarjetas y overlays"
+                    value={normalizeHexColor(surfaceColorDraft) || (theme === 'light' ? '#FFFFFF' : '#111622')}
+                    onChange={(e) => setSurfaceColorDraft(e.target.value.toUpperCase())}
+                    style={{ width: '40px', height: '40px', padding: '3px', borderRadius: '9px', border: '1px solid var(--border-color)', backgroundColor: 'var(--bg-card)', cursor: 'pointer', flexShrink: 0 }}
+                  />
+                  <input
+                    id="brand-surface-hex-input"
+                    type="text"
+                    placeholder="#111622"
+                    value={surfaceColorDraft}
+                    onChange={(e) => setSurfaceColorDraft(e.target.value)}
+                    style={{ flex: 1, minWidth: 0, height: '40px', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '9px', padding: '0 14px', color: 'var(--text-main)', fontSize: '12.5px', fontFamily: 'monospace', fontWeight: 600, outline: 'none' }}
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </section>
