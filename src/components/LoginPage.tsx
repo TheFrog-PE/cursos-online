@@ -177,6 +177,7 @@ export const LoginPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [legalNoticeModal, setLegalNoticeModal] = useState<'terms' | 'privacy' | null>(null);
+  const [honeypotTrap, setHoneypotTrap] = useState('');
 
   const isIpcBrand = brand.name.toLowerCase().includes('compliance');
 
@@ -280,16 +281,58 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+
+    // Anti-bot Honeypot protection: automated bots filling hidden inputs are rejected before hitting Supabase
+    if (honeypotTrap.trim().length > 0) {
+      setErrorMsg('Solicitud bloqueada por protección anti-bots.');
+      return;
+    }
+
+    const LOCKOUT_UNTIL_KEY = 'tf_auth_lockout_until';
+    const FAILED_COUNT_KEY = 'tf_auth_failed_count';
+    const RECOVER_LAST_KEY = 'tf_recover_last_ts';
+
+    try {
+      const lockedUntil = Number(sessionStorage.getItem(LOCKOUT_UNTIL_KEY) || '0');
+      if (lockedUntil > Date.now()) {
+        const remainingSec = Math.max(1, Math.ceil((lockedUntil - Date.now()) / 1000));
+        setErrorMsg(`Demasiados intentos fallidos. Espera ${remainingSec}s antes de volver a intentar.`);
+        return;
+      }
+    } catch {
+      // ignore sessionStorage restrictions
+    }
+
     setLoading(true);
     try {
       if (authMode === 'login') {
-        const loggedUser = await login(email, password);
-        if (loggedUser.role === 'ADMIN' && isEnabledDomainEmail(loggedUser.email) && !brand.isConfigured) {
-          navigate('/bienvenida');
-        } else if (loggedUser.role === 'ADMIN' || loggedUser.role === 'EDITOR') {
-          navigate('/admin');
-        } else {
-          navigate('/dashboard');
+        try {
+          const loggedUser = await login(email, password);
+          try {
+            sessionStorage.removeItem(FAILED_COUNT_KEY);
+            sessionStorage.removeItem(LOCKOUT_UNTIL_KEY);
+          } catch {
+            // ignore
+          }
+          if (loggedUser.role === 'ADMIN' && isEnabledDomainEmail(loggedUser.email) && !brand.isConfigured) {
+            navigate('/bienvenida');
+          } else if (loggedUser.role === 'ADMIN' || loggedUser.role === 'EDITOR') {
+            navigate('/admin');
+          } else {
+            navigate('/dashboard');
+          }
+        } catch (loginErr) {
+          try {
+            const nextCount = Number(sessionStorage.getItem(FAILED_COUNT_KEY) || '0') + 1;
+            sessionStorage.setItem(FAILED_COUNT_KEY, String(nextCount));
+            if (nextCount >= 5) {
+              sessionStorage.setItem(LOCKOUT_UNTIL_KEY, String(Date.now() + 30_000));
+              sessionStorage.setItem(FAILED_COUNT_KEY, '0');
+            }
+          } catch {
+            // ignore
+          }
+          throw loginErr;
         }
       } else if (authMode === 'register') {
         if (regPassword.length < 6) {
@@ -327,6 +370,18 @@ export const LoginPage: React.FC = () => {
         const targetEmail = recoverEmail.trim().toLowerCase();
         if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
           throw new Error('Ingresa un correo electrónico válido para recuperar tu contraseña.');
+        }
+        try {
+          const lastRecoverTs = Number(sessionStorage.getItem(RECOVER_LAST_KEY) || '0');
+          if (Date.now() - lastRecoverTs < 45_000) {
+            const waitSec = Math.max(1, Math.ceil((45_000 - (Date.now() - lastRecoverTs)) / 1000));
+            throw new Error(`Por seguridad anti-spam, espera ${waitSec}s antes de solicitar otro enlace.`);
+          }
+          sessionStorage.setItem(RECOVER_LAST_KEY, String(Date.now()));
+        } catch (rateErr) {
+          if (rateErr instanceof Error && rateErr.message.includes('anti-spam')) {
+            throw rateErr;
+          }
         }
         if (isSupabaseConfigured()) {
           const { error } = await supabase.auth.resetPasswordForEmail(targetEmail, {
@@ -970,6 +1025,29 @@ export const LoginPage: React.FC = () => {
                   </button>
                 </>
               )}
+
+              {/* Anti-bot Honeypot Trap (invisible to humans & screen readers, catches form-stuffing bots) */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: '-9999px',
+                  width: '1px',
+                  height: '1px',
+                  overflow: 'hidden',
+                  opacity: 0,
+                  pointerEvents: 'none',
+                }}
+              >
+                <input
+                  type="url"
+                  name="organization_website_url"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={honeypotTrap}
+                  onChange={(e) => setHoneypotTrap(e.target.value)}
+                />
+              </div>
             </form>
           </div>
 

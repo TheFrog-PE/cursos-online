@@ -20,6 +20,8 @@ import {
   Headphones,
   CheckCircle2,
   AlertCircle,
+  Download,
+  ShieldCheck,
 } from 'lucide-react';
 
 const ROLE_TRANSLATIONS: Record<string, string> = {
@@ -781,6 +783,92 @@ export const ProfilePage: React.FC = () => {
                 >
                   <Headphones size={16} /> IR A SOPORTE
                 </button>
+              </div>
+
+              {/* Ley N.° 29733 — Privacidad y Derechos ARCO */}
+              <div
+                className="glass-panel"
+                style={{
+                  padding: 'clamp(20px, 4vw, 28px)',
+                  borderRadius: '16px',
+                  border: '1px solid var(--border-color)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                  <ShieldCheck size={17} color="var(--primary)" />
+                  <h4 style={{ fontSize: '14px', fontWeight: 700, margin: 0 }}>
+                    Privacidad y Derechos ARCO (Ley N.° 29733)
+                  </h4>
+                </div>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '16px' }}>
+                  Puedes descargar una copia estructurada de tus datos personales registrados o solicitar la baja y cancelación de tu cuenta mediante Mesa de Ayuda.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const exportPayload = {
+                        exportedAt: new Date().toISOString(),
+                        legalBasis: 'Ley N.° 29733 - Ley de Protección de Datos Personales (Perú) - Derecho de Acceso',
+                        profile: {
+                          id: user?.id,
+                          name: name || user?.name,
+                          lastName,
+                          email: user?.email,
+                          role: user?.role,
+                          phone: phone || null,
+                          country: country || null,
+                          dni: dni || null,
+                          birthday: birthday || null,
+                          gender: gender || null,
+                        },
+                      };
+                      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+                        type: 'application/json;charset=utf-8',
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `mis-datos-personales-${(user?.email || 'cuenta').replace(/[^a-z0-9]/gi, '-')}.json`;
+                      a.click();
+                      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    }}
+                    style={{
+                      padding: '11px 14px',
+                      borderRadius: '8px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      cursor: 'pointer',
+                      backgroundColor: 'var(--bg-card-alt)',
+                      border: '1px solid var(--border-color)',
+                      color: 'var(--text-main)',
+                    }}
+                  >
+                    <Download size={14} /> DESCARGAR MIS DATOS (JSON)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/soporte')}
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      fontSize: '11.5px',
+                      fontWeight: 600,
+                      width: '100%',
+                      cursor: 'pointer',
+                      backgroundColor: 'transparent',
+                      border: '1px solid rgba(239, 68, 68, 0.35)',
+                      color: '#f87171',
+                    }}
+                  >
+                    Solicitar baja o cancelación ARCO
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -49,34 +49,54 @@ CREATE INDEX IF NOT EXISTS idx_profiles_role ON public.profiles(role);
 -- 2.1 FUNCIONES AUXILIARES DE SEGURIDAD (Separación estricta ADMIN vs EDITOR)
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION public.is_admin()
-RETURNS BOOLEAN AS $$
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.profiles
     WHERE id = auth.uid()
       AND role = 'ADMIN'
       AND COALESCE(status, 'Activo') = 'Activo'
   );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$;
 
 CREATE OR REPLACE FUNCTION public.is_editor()
-RETURNS BOOLEAN AS $$
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.profiles
     WHERE id = auth.uid()
       AND role = 'EDITOR'
       AND COALESCE(status, 'Activo') = 'Activo'
   );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$;
 
 CREATE OR REPLACE FUNCTION public.is_admin_or_editor()
-RETURNS BOOLEAN AS $$
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
   SELECT public.is_admin() OR public.is_editor();
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$;
 
 CREATE OR REPLACE FUNCTION public.current_user_email()
-RETURNS TEXT AS $$
+RETURNS TEXT
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
   SELECT LOWER(email) FROM public.profiles WHERE id = auth.uid();
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$;
 
 -- Políticas RLS de profiles
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -171,7 +191,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
@@ -192,7 +212,7 @@ BEGIN
   SET role = target_role
   WHERE id = target_user_id;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- ==============================================================================
 -- 3. TABLA: brand_settings (Configuración Global White-Label y Cumplimiento Perú)
@@ -549,6 +569,32 @@ CREATE POLICY "Autores y moderadores actualizan o eliminan comentarios"
   USING (auth.uid() IS NOT NULL)
   WITH CHECK (auth.uid() IS NOT NULL);
 
+-- Trigger que impide a usuarios no moderadores alterar el texto, autor o fijado de comentarios ajenos (solo permite agregar respuestas)
+CREATE OR REPLACE FUNCTION public.protect_course_comment_fields()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT public.is_admin_or_editor() AND (OLD.user_id IS DISTINCT FROM auth.uid()) THEN
+    IF NEW.content IS DISTINCT FROM OLD.content
+       OR NEW.is_pinned IS DISTINCT FROM OLD.is_pinned
+       OR NEW.user_id IS DISTINCT FROM OLD.user_id
+       OR NEW.user_name IS DISTINCT FROM OLD.user_name
+       OR NEW.course_id IS DISTINCT FROM OLD.course_id THEN
+      RAISE EXCEPTION 'Solo el autor o un moderador puede modificar el contenido principal del comentario.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_protect_course_comment_fields ON public.course_comments;
+CREATE TRIGGER trg_protect_course_comment_fields
+  BEFORE UPDATE ON public.course_comments
+  FOR EACH ROW EXECUTE FUNCTION public.protect_course_comment_fields();
+
 DROP POLICY IF EXISTS "Autores y moderadores eliminan comentarios" ON public.course_comments;
 CREATE POLICY "Autores y moderadores eliminan comentarios"
   ON public.course_comments FOR DELETE
@@ -734,7 +780,12 @@ CREATE INDEX IF NOT EXISTS idx_submissions_aid ON public.classroom_submissions(a
 
 -- Función de verificación de Docente asignado al salón (EDITOR solo opera en sus propios salones)
 CREATE OR REPLACE FUNCTION public.is_classroom_teacher(target_classroom_id TEXT)
-RETURNS BOOLEAN AS $$
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
   SELECT public.is_admin() OR (
     public.is_editor() AND EXISTS (
       SELECT 1 FROM public.classroom_members cm
@@ -743,16 +794,21 @@ RETURNS BOOLEAN AS $$
         AND cm.role IN ('TEACHER', 'TUTOR')
     )
   );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$;
 
 CREATE OR REPLACE FUNCTION public.is_classroom_member(target_classroom_id TEXT)
-RETURNS BOOLEAN AS $$
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+STABLE
+AS $$
   SELECT public.is_admin() OR EXISTS (
     SELECT 1 FROM public.classroom_members cm
     WHERE cm.classroom_id = target_classroom_id
       AND LOWER(cm.user_email) = public.current_user_email()
   );
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+$$;
 
 ALTER TABLE public.classrooms ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.classroom_members ENABLE ROW LEVEL SECURITY;

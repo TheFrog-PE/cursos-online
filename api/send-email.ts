@@ -1,12 +1,26 @@
 /**
  * Vercel Serverless Function ($0 Hobby tier) for transactional emails via Resend Free (3,000/mo).
- * Hardened against Open Relay: requires valid Supabase JWT Bearer token, validates caller role,
- * restricts allowed subject prefixes, and limits STUDENTS to sending only to their own verified email.
+ * Hardened against Open Relay, Bot Abuse, CSRF & Information Disclosure:
+ * - Same-origin verification & honeypot anti-bot trap
+ * - Sliding-window rate limiting per IP and per authenticated user (429 Too Many Requests)
+ * - Strict Supabase JWT Bearer validation + UUID validation before PostgREST lookup
+ * - Allowed subject prefix whitelist + STUDENT self-recipient restriction
+ * - Sanitized error responses (never leaks upstream API keys or provider internals)
  */
+import {
+  checkSlidingRateLimit,
+  getClientIp,
+  isTrustedSameOrigin,
+  isValidUuid,
+  type ServerlessRequestLike,
+  type ServerlessResponseLike,
+} from './_security';
+
 interface EmailRequestBody {
   to?: string;
   subject?: string;
   html?: string;
+  _hp?: string;
 }
 
 const ALLOWED_SUBJECT_PREFIXES = [
@@ -18,11 +32,33 @@ const ALLOWED_SUBJECT_PREFIXES = [
 ];
 
 export default async function handler(
-  req: { method?: string; headers?: Record<string, string | string[] | undefined>; body?: EmailRequestBody },
-  res: { status: (code: number) => { json: (data: unknown) => void } }
+  req: ServerlessRequestLike & { body?: EmailRequestBody },
+  res: ServerlessResponseLike
 ) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
+    return;
+  }
+
+  if (!isTrustedSameOrigin(req)) {
+    res.status(403).json({ error: 'Solicitud bloqueada por política de origen.' });
+    return;
+  }
+
+  // Anti-bot honeypot trap
+  if (typeof req.body?._hp === 'string' && req.body._hp.trim().length > 0) {
+    res.status(400).json({ error: 'Solicitud inválida.' });
+    return;
+  }
+
+  // IP-level rate limit: max 10 email requests per minute per IP
+  const clientIp = getClientIp(req);
+  const ipLimit = checkSlidingRateLimit(`email:ip:${clientIp}`, 10, 60_000);
+  if (!ipLimit.allowed) {
+    res.setHeader?.('Retry-After', String(ipLimit.retryAfterSeconds));
+    res.status(429).json({
+      error: `Demasiadas solicitudes. Intenta nuevamente en ${ipLimit.retryAfterSeconds}s.`,
+    });
     return;
   }
 
@@ -33,8 +69,8 @@ export default async function handler(
     return;
   }
   const jwt = authHeader.slice('Bearer '.length).trim();
-  if (!jwt) {
-    res.status(401).json({ error: 'Token Bearer vacío.' });
+  if (!jwt || jwt.length > 4096) {
+    res.status(401).json({ error: 'Token Bearer inválido.' });
     return;
   }
 
@@ -42,7 +78,7 @@ export default async function handler(
   const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey || supabaseUrl.includes('placeholder')) {
-    res.status(503).json({ error: 'Supabase no configurado en el servidor.' });
+    res.status(503).json({ error: 'Servicio de autenticación no configurado en el servidor.' });
     return;
   }
 
@@ -61,18 +97,28 @@ export default async function handler(
       return;
     }
     const authUser = (await userRes.json()) as { id?: string; email?: string };
-    if (!authUser?.id || !authUser?.email) {
+    if (!isValidUuid(authUser?.id) || !authUser?.email) {
       res.status(401).json({ error: 'No se pudo verificar la identidad del usuario.' });
       return;
     }
-    callerId = authUser.id;
+    callerId = authUser.id.trim();
     callerEmail = authUser.email.toLowerCase().trim();
   } catch {
-    res.status(401).json({ error: 'Fallo al validar token con Supabase Auth.' });
+    res.status(401).json({ error: 'Fallo al validar token de sesión.' });
     return;
   }
 
-  // 2. Fetch caller role from public.profiles under caller's RLS context
+  // Per-user rate limit: max 6 emails per minute per authenticated user
+  const userLimit = checkSlidingRateLimit(`email:user:${callerId}`, 6, 60_000);
+  if (!userLimit.allowed) {
+    res.setHeader?.('Retry-After', String(userLimit.retryAfterSeconds));
+    res.status(429).json({
+      error: `Límite de envíos alcanzado. Espera ${userLimit.retryAfterSeconds}s.`,
+    });
+    return;
+  }
+
+  // 2. Fetch caller role from public.profiles under caller's RLS context (callerId validated as strict UUID)
   let callerRole = 'STUDENT';
   try {
     const profileRes = await fetch(
@@ -101,7 +147,13 @@ export default async function handler(
   const cleanSubject = typeof subject === 'string' ? subject.trim() : '';
   const cleanHtml = typeof html === 'string' ? html.trim() : '';
 
-  if (!cleanTo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanTo) || !cleanSubject || !cleanHtml) {
+  if (
+    !cleanTo ||
+    cleanTo.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanTo) ||
+    !cleanSubject ||
+    !cleanHtml
+  ) {
     res.status(400).json({ error: 'Campos requeridos inválidos (to, subject, html).' });
     return;
   }
@@ -130,7 +182,7 @@ export default async function handler(
     res.status(200).json({
       queued: false,
       mode: 'demo',
-      message: 'RESEND_API_KEY no configurada; correo omitido.',
+      message: 'Servicio de correo en modo sin proveedor configurado.',
     });
     return;
   }
@@ -145,14 +197,13 @@ export default async function handler(
       body: JSON.stringify({ from, to: [cleanTo], subject: cleanSubject, html: cleanHtml }),
     });
 
-    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      res.status(response.status).json({ error: 'Error al enviar correo', details: data });
+      res.status(502).json({ error: 'El proveedor de correo rechazó temporalmente el envío.' });
       return;
     }
 
-    res.status(200).json({ queued: true, data });
-  } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Error interno' });
+    res.status(200).json({ queued: true });
+  } catch {
+    res.status(500).json({ error: 'Error interno al procesar la notificación.' });
   }
 }

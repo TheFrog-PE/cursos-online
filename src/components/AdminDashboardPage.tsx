@@ -183,13 +183,21 @@ export const AdminDashboardPage: React.FC = () => {
     localStorage.setItem('ipc_dismissed_notifications', JSON.stringify(updated));
   };
 
+  // Strict role isolation inside /admin: EDITOR can never view or stay on ADMIN-only sections
+  useEffect(() => {
+    const adminOnlySections: AdminSection[] = ['dashboard', 'users', 'payments', 'settings', 'support'];
+    if (role !== 'ADMIN' && adminOnlySections.includes(section)) {
+      setSection('courses');
+    }
+  }, [role, section]);
+
   useEffect(() => {
     const loadData = async () => {
       try {
         const [usersRes, coursesRes, paymentsRes] = await Promise.allSettled([
-          authService.getUsers(),
+          role === 'ADMIN' ? authService.getUsers() : Promise.resolve({ users: [] }),
           courseService.getCourses(),
-          paymentService.getPayments()
+          role === 'ADMIN' ? paymentService.getPayments() : Promise.resolve({ payments: [] })
         ]);
 
         if (usersRes.status === 'fulfilled') {
@@ -757,7 +765,7 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="admin-content-pad" style={{ flexGrow: 1 }}>
 
           {/* ─── DASHBOARD ─── */}
-          {section === 'dashboard' && (
+          {section === 'dashboard' && role === 'ADMIN' && (
             <>
               <div className="admin-header-wrap" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '40px' }}>
                 <div>
@@ -1280,7 +1288,7 @@ export const AdminDashboardPage: React.FC = () => {
           )}
 
           {/* ─── USUARIOS Y ROLES ─── */}
-          {section === 'users' && (
+          {section === 'users' && role === 'ADMIN' && (
             <Suspense fallback={<AdminUsersSkeleton />}>
               <AdminUsersPage 
                 initialViewingUser={dashboardViewingUser} 
@@ -1324,14 +1332,14 @@ export const AdminDashboardPage: React.FC = () => {
           )}
 
           {/* ─── PAGOS ─── */}
-          {section === 'payments' && (
+          {section === 'payments' && role === 'ADMIN' && (
             <Suspense fallback={<AdminPaymentsSkeleton />}>
               <AdminPaymentsPage initialOpenPaymentId={paymentsInitialOpenId} />
             </Suspense>
           )}
 
           {/* ─── SETTINGS ─── */}
-          {section === 'settings' && (
+          {section === 'settings' && role === 'ADMIN' && (
             <Suspense fallback={<AdminDashboardSkeleton />}>
               <AdminSettingsPage />
             </Suspense>
@@ -1345,7 +1353,7 @@ export const AdminDashboardPage: React.FC = () => {
           )}
 
           {/* ─── SUPPORT ─── */}
-          {section === 'support' && (
+          {section === 'support' && role === 'ADMIN' && (
             <Suspense fallback={<AdminDashboardSkeleton />}>
               <AdminSupportPage />
             </Suspense>
